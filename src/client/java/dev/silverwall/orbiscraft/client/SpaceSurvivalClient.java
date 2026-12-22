@@ -50,7 +50,7 @@ public final class SpaceSurvivalClient {
         var player = mc.player;
         int asphyxia = player.getAttachedOrElse(PlayerAirSystem.ASPHYXIATION_TICKS, 0);
         int oxygen = player.getAttachedOrElse(PlayerAirSystem.SUIT_OXYGEN, PlayerAirSystem.MAX_OXYGEN);
-        int recovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERY_DURATION_TICKS, 0);
+        int recovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERY_TICKS, 0);
         boolean audible = player.getAttachedOrElse(PlayerAirSystem.ASPHYXIATION_AUDIBLE, false);
         boolean phaseTwoRecovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERED_FROM_PHASE_TWO, false);
         boolean helmet = player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET);
@@ -126,7 +126,7 @@ public final class SpaceSurvivalClient {
         } else if (recovery > 0) {
             float start = fadeFrom >= PlayerAirSystem.PHASE_TWO_START_TICK ? 1.0F
                     : Math.min(1.0F, Math.max(0.0F, fadeFrom - 1.0F) / PlayerAirSystem.PHASE_ONE_TICKS);
-            alpha = start * recovery / PlayerAirSystem.RECOVERY_TICKS;
+            alpha = start * recovery / PlayerAirSystem.RECOVERY_DURATION_TICKS;
         }
         if (alpha > 0.0F) {
             int opacity = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
