@@ -69,22 +69,72 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 ## Fase 4: Nave (1.0.0)
 
-- **4.1** Plataforma que delimita y muestra el área.
-- **4.2** Validar asiento, oxigenador, sala sellada y propulsores (1 por cada 32 bloques, redondeando hacia arriba).
-- **4.3** Copiar bloques con su orientación.
-- **4.4** Copiar cofres, hornos y entidades.
-- **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra.
-- **4.6** Aterrizar, revisando que el destino esté libre.
-- **4.7** Viajar a otro planeta en 4 pasos:
-  1. Despegar del planeta hacia el espacio.
-  2. Viajar hasta otro planeta.
-  3. Quedarse en su órbita, sin obligación de aterrizar.
-  4. Pulsar “Aterrizar” en el menú.
-- **4.8** Secuencia de viaje de unos 60 segundos (por ejemplo, de la Tierra a la luna).
-  - La nave no se mueve: se animan los astros en el cielo.
-  - La Tierra, debajo de la nave, se aleja y se hace pequeña; la luna crece y termina debajo.
-  - Mostrar en pantalla el destino y el tiempo restante.
-  - El servidor guarda el inicio y la duración del viaje, para que todos vean lo mismo y se retome al volver a entrar.
+**Fase 4: Nave (1.0.0)**
+
+* 4.1 Plataforma que delimita y muestra el área.
+* 4.2 Validar asiento, oxigenador, sala sellada y propulsores (1 por cada 32 bloques, redondeando hacia arriba).
+* 4.3 Copiar bloques con su orientación.
+* 4.4 Copiar cofres, hornos y entidades.
+* 4.5 Guardar el estado del viaje para recuperarlo si el juego se cierra.
+* 4.6 Aterrizar, revisando que el destino esté libre.
+
+**4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
+
+**Paso A: precargar en el servidor.** Un *chunk ticket* le pide al servidor que cargue los chunks del destino. El ticket `PORTAL` caduca a los 15 segundos, así que se renueva mientras dura la cinemática.
+
+```java
+public static void precargar(ServerWorld destino, BlockPos pos) {
+    destino.getChunkManager().addTicket(
+        ChunkTicketType.PORTAL, new ChunkPos(pos), 3, pos);
+}
+
+public static boolean listo(ServerWorld destino, BlockPos pos) {
+    ChunkPos c = new ChunkPos(pos);
+    return destino.isChunkLoaded(c.x, c.z); // revisa solo el chunk central
+}
+```
+
+Llama a `precargar` al empezar y cada 100 ticks desde `ServerTickEvents.END_SERVER_TICK`. Si la nave ocupa varios chunks, revísalos todos antes de pegarla.
+
+**Paso B: capturar el último fotograma en el cliente.** Antes, oculta el HUD con `mc.options.hudHidden = true` y espera a que se dibuje al menos un fotograma. Después restaura el valor anterior.
+
+```java
+NativeImage img = ScreenshotRecorder.takeScreenshot(mc.getFramebuffer());
+mc.getTextureManager().registerTexture(
+    FOTO, new NativeImageBackedTexture(img));
+activo = true;
+```
+
+**Paso C: teletransportar.** El cliente avisa con un paquete (`CustomPayload`) que ya capturó la imagen. El servidor teletransporta solo cuando recibió ese aviso y `listo` devuelve `true`.
+
+```java
+player.teleportTo(new TeleportTarget(
+    destino, Vec3d.ofBottomCenter(pos), Vec3d.ZERO,
+    player.getYaw(), player.getPitch(), TeleportTarget.NO_OP));
+```
+
+**Paso D: usar la foto como pantalla de carga.** Un mixin en `DownloadingTerrainScreen.render` dibuja la imagen a pantalla completa y cancela el dibujo original.
+
+```java
+ctx.drawTexture(RenderLayer::getGuiTextured, FOTO,
+    0, 0, 0, 0, w, h, w, h);
+ci.cancel();
+```
+
+**Paso E: llegar.** Cuando `client.currentScreen == null`, empieza la cinemática de llegada y pon `activo = false`.
+
+* 4.7 Viajar a otro planeta en 4 pasos:
+   1. **Despegar:** los propulsores se encienden, la nave sube y una cámara estática la muestra alejándose hacia el espacio. El último fotograma cubre la carga.
+   2. **Viajar** hasta el otro planeta (4.8).
+   3. **Quedarse en órbita**, sin obligación de aterrizar.
+   4. **Aterrizar** desde el menú, con cinemática de descenso y revisando el destino.
+* 4.8 Viaje de unos 60 segundos:
+   * La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.
+   * Mostrar destino y tiempo restante.
+   * El servidor guarda inicio y duración, para que todos vean lo mismo y se retome al volver a entrar.
+* 4.9 **Todo cambio de dimensión lleva cinemática**, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
+
+El código es un esquema que no he compilado, así que pide que se pruebe primero solo el cambio de dimensión, antes de añadir las cinemáticas.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
 
