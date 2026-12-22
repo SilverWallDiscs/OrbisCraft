@@ -1,7 +1,11 @@
 package dev.silverwall.orbiscraft.command;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
+import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
+import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -53,8 +57,7 @@ public final class OrbisCraftCommands {
                                                                     BlockPos targetAnchor = BlockPosArgument.getBlockPos(
                                                                             context, "target");
 
-                                                                    if (!level.getServer().getPlayerList()
-                                                                            .isOp(player.nameAndId())) {
+                                                                    if (!isOperator(player)) {
                                                                         context.getSource().sendFailure(
                                                                                 Component.translatable(
                                                                                         "message.orbiscraft.ship.copy.permission"));
@@ -78,9 +81,154 @@ public final class OrbisCraftCommands {
                                                         )
                                                 )
                                         )
+                                        .then(Commands.literal("travel")
+                                                .then(Commands.literal("status")
+                                                        .executes(context -> {
+                                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                                            if (!isOperator(player)) {
+                                                                context.getSource().sendFailure(Component.translatable(
+                                                                        "message.orbiscraft.ship.travel.permission"));
+                                                                return 0;
+                                                            }
+
+                                                            ShipTravelSavedData data = ShipTravelSavedData.get(
+                                                                    context.getSource().getServer());
+                                                            Component message;
+                                                            if (!data.hasRecord()) {
+                                                                message = Component.translatable(
+                                                                        "message.orbiscraft.ship.travel.empty");
+                                                            } else {
+                                                                message = Component.translatable(
+                                                                        "message.orbiscraft.ship.travel.status",
+                                                                        data.getPhase(),
+                                                                        data.getSourceDimension(),
+                                                                        formatPos(data.getSourceAnchor()),
+                                                                        data.getDestinationDimension(),
+                                                                        formatPos(data.getDestinationAnchor()),
+                                                                        data.getElapsedSeconds(),
+                                                                        data.getDurationSeconds(),
+                                                                        data.getProgressPercent(),
+                                                                        data.isActive()
+                                                                );
+                                                            }
+
+                                                            context.getSource().sendSuccess(() -> message, false);
+                                                            return 1;
+                                                        })
+                                                )
+                                                .then(Commands.literal("debug")
+                                                        .then(Commands.literal("start")
+                                                                .then(Commands.argument("sourceDimension",
+                                                                                StringArgumentType.word())
+                                                                        .then(Commands.argument("sourceAnchor",
+                                                                                        BlockPosArgument.blockPos())
+                                                                                .then(Commands.argument("destinationDimension",
+                                                                                                StringArgumentType.word())
+                                                                                        .then(Commands.argument("destinationAnchor",
+                                                                                                        BlockPosArgument.blockPos())
+                                                                                                .then(Commands.argument("durationTicks",
+                                                                                                                IntegerArgumentType.integer(20, 72000))
+                                                                                                        .executes(context -> {
+                                                                                                            ServerPlayer player = context.getSource()
+                                                                                                                    .getPlayerOrException();
+                                                                                                            ServerLevel level = context.getSource().getLevel();
+                                                                                                            if (!isOperator(player)) {
+                                                                                                                context.getSource().sendFailure(
+                                                                                                                        Component.translatable(
+                                                                                                                                "message.orbiscraft.ship.travel.permission"));
+                                                                                                                return 0;
+                                                                                                            }
+
+                                                                                                            BlockPos sourceAnchor =
+                                                                                                                    BlockPosArgument.getBlockPos(
+                                                                                                                            context, "sourceAnchor");
+                                                                                                            if (!level.isInWorldBounds(sourceAnchor)
+                                                                                                                    || !level.hasChunkAt(sourceAnchor)
+                                                                                                                    || !level.getBlockState(sourceAnchor)
+                                                                                                                            .is(ModBlocks.LAUNCH_PLATFORM)) {
+                                                                                                                context.getSource().sendFailure(
+                                                                                                                        Component.translatable(
+                                                                                                                                "message.orbiscraft.ship.travel.no_anchor"));
+                                                                                                                return 0;
+                                                                                                            }
+
+                                                                                                            String sourceDimension =
+                                                                                                                    StringArgumentType.getString(
+                                                                                                                            context, "sourceDimension");
+                                                                                                            String destinationDimension =
+                                                                                                                    StringArgumentType.getString(
+                                                                                                                            context, "destinationDimension");
+                                                                                                            BlockPos destinationAnchor =
+                                                                                                                    BlockPosArgument.getBlockPos(
+                                                                                                                            context, "destinationAnchor");
+                                                                                                            int durationTicks =
+                                                                                                                    IntegerArgumentType.getInteger(
+                                                                                                                            context, "durationTicks");
+
+                                                                                                            ShipTravelSavedData data =
+                                                                                                                    ShipTravelSavedData.get(
+                                                                                                                            context.getSource().getServer());
+                                                                                                            boolean started = data.beginSimulation(
+                                                                                                                    sourceDimension,
+                                                                                                                    sourceAnchor,
+                                                                                                                    destinationDimension,
+                                                                                                                    destinationAnchor,
+                                                                                                                    durationTicks,
+                                                                                                                    context.getSource().getServer()
+                                                                                                                            .overworld().getGameTime()
+                                                                                                            );
+                                                                                                            if (!started) {
+                                                                                                                context.getSource().sendFailure(
+                                                                                                                        Component.translatable(
+                                                                                                                                "message.orbiscraft.ship.travel.already_active"));
+                                                                                                                return 0;
+                                                                                                            }
+
+                                                                                                            Component message = Component.translatable(
+                                                                                                                    "message.orbiscraft.ship.travel.started",
+                                                                                                                    durationTicks / 20);
+                                                                                                            context.getSource().sendSuccess(() -> message, false);
+                                                                                                            return 1;
+                                                                                                        })
+                                                                                                )
+                                                                                        )
+                                                                                )
+                                                                        )
+                                                                )
+                                                        )
+                                                        .then(Commands.literal("clear")
+                                                                .executes(context -> {
+                                                                    ServerPlayer player = context.getSource()
+                                                                            .getPlayerOrException();
+                                                                    if (!isOperator(player)) {
+                                                                        context.getSource().sendFailure(Component.translatable(
+                                                                                "message.orbiscraft.ship.travel.permission"));
+                                                                        return 0;
+                                                                    }
+
+                                                                    ShipTravelSavedData.get(
+                                                                            context.getSource().getServer()).clear();
+                                                                    context.getSource().sendSuccess(
+                                                                            () -> Component.translatable(
+                                                                                    "message.orbiscraft.ship.travel.cleared"),
+                                                                            false
+                                                                    );
+                                                                    return 1;
+                                                                })
+                                                        )
+                                                )
+                                        )
                                 )
                 )
         );
+    }
+
+    private static boolean isOperator(ServerPlayer player) {
+        return player.serverLevel().getServer().getPlayerList().isOp(player.nameAndId());
+    }
+
+    private static String formatPos(BlockPos pos) {
+        return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
     }
 
     private static Component copyFailureMessage(ShipBlueprint.Failure failure) {
