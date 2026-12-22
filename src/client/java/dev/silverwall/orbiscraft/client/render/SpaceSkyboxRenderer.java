@@ -17,9 +17,9 @@ import dev.silverwall.orbiscraft.registry.ModDimensions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.texture.TextureHandle;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -35,22 +35,27 @@ public final class SpaceSkyboxRenderer {
     private static final Vector4f WHITE = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
     private static final Vector3f ZERO = new Vector3f();
     private static final Matrix4f IDENTITY_TEXTURE = new Matrix4f();
+    private static final Identifier TEXTURED_SKYBOX_SHADER =
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "core/space_skybox");
 
     /*
-     * This pipeline is intentionally independent from world/entity pipelines:
-     * it has a texture sampler and projection transforms only, no fog or
-     * directional-light bind groups, and no depth attachment/test/write.
+     * Follow the sky-only layout used by Nuit: the shader consumes projection,
+     * dynamic transforms, globals and a texture sampler, but no fog or lighting.
      */
-    private static final RenderPipeline SKYBOX_PIPELINE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "pipeline/space_skybox"))
+    private static final RenderPipeline.Snippet MATRICES_PROJECTION_SNIPPET = RenderPipeline.builder()
+            .withBindGroupLayout(BindGroupLayouts.GLOBALS)
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-            .withFragmentShader("core/position_tex_color")
-            .withCull(false)
-            .withVertexShader("core/position_tex_color")
-            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+            .buildSnippet();
+
+    private static final RenderPipeline SKYBOX_PIPELINE = RenderPipeline.builder(MATRICES_PROJECTION_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "pipeline/space_skybox"))
+            .withVertexShader(TEXTURED_SKYBOX_SHADER)
+            .withFragmentShader(TEXTURED_SKYBOX_SHADER)
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withCull(false)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
             .withDepthStencilState(Optional.empty())
             .build();
 
@@ -60,14 +65,12 @@ public final class SpaceSkyboxRenderer {
     };
     private static final TextureHandle[] TEXTURES = new TextureHandle[FACE_COUNT];
 
-    // Immutable geometry is allocated/uploaded once, before the first sky pass.
+    // The vertex data is immutable and uploaded once, before Minecraft opens the sky pass.
     private static GpuBuffer vertexBuffer;
-    // Minecraft's shared index buffer is requested again for every pre-sky prepare.
+    // The shared quad index buffer is requested/resized on every pre-sky preparation.
     private static GpuBuffer indexBuffer;
     private static IndexType indexType;
-    private static GpuBufferSlice dynamicTransforms;
 
-    // One-time diagnostics for the next in-game log.
     private static boolean vanillaPrepareObserved;
     private static boolean vanillaPrepareLogWritten;
     private static boolean prepareLogWritten;
@@ -76,10 +79,6 @@ public final class SpaceSkyboxRenderer {
     private SpaceSkyboxRenderer() {
     }
 
-    /**
-     * Records whether vanilla reaches SkyRenderer.prepare(). Actual preparation
-     * is performed from LevelRenderer.addSkyPass, a reliable pre-pass hook.
-     */
     public static void markVanillaPrepareReached() {
         vanillaPrepareObserved = true;
         if (!vanillaPrepareLogWritten) {
@@ -91,10 +90,8 @@ public final class SpaceSkyboxRenderer {
     }
 
     /**
-     * Called at the head of LevelRenderer.addSkyPass, before the sky RenderPass
-     * is opened. Builds the static mesh once, requests the shared quad-index
-     * buffer each frame, resolves all texture handles, and prepares this frame's
-     * sky model-view transform while no RenderPass is active.
+     * Called from LevelRenderer.addSkyPass, before the sky RenderPass is opened.
+     * All geometry uploads, index-buffer resizing and lazy texture lookups happen here.
      */
     public static void prepareBeforeSkyPass() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -108,52 +105,47 @@ public final class SpaceSkyboxRenderer {
 
         RenderSystem.AutoStorageIndexBuffer indices =
                 RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-        indexBuffer = indices.getBuffer(TOTAL_INDEX_COUNT);
+        indices.requestIndexCount(TOTAL_INDEX_COUNT);
+        indices.resizeToRequestedIndexCount();
+        indexBuffer = indices.getBuffer();
         indexType = indices.type();
 
-        // TextureManager.getTexture can create/upload on first lookup. Resolve all six pre-pass.
+        // TextureManager.getTexture may lazily create/upload a texture: resolve all six pre-pass.
         for (int face = 0; face < FACE_COUNT; face++) {
             TEXTURES[face] = minecraft.getTextureManager().getTexture(FACES[face]);
         }
 
-        // addSkyPass runs while the renderer has the current sky view matrix set up.
-        Matrix4f skyModelView = RenderSystem.getModelViewMatrixCopy();
-        dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(
-                skyModelView,
-                WHITE,
-                ZERO,
-                IDENTITY_TEXTURE
-        );
-
         if (!prepareLogWritten) {
             prepareLogWritten = true;
             OrbisCraft.LOGGER.info(
-                    "[SpaceSkybox] prepareBeforeSkyPass() ran. vanilla SkyRenderer.prepare observed={}, " +
-                            "vertexBuffer={}, indexBuffer={}, indexType={}, dynamicTransforms={}, textures={}/{}, skyModelView={}",
+                    "[SpaceSkybox] Prepared before sky pass. vanilla SkyRenderer.prepare observed={}, " +
+                            "vertexBuffer={}, indexBuffer={}, indexType={}, textures={}/{}",
                     vanillaPrepareObserved,
                     vertexBuffer != null,
                     indexBuffer != null,
                     indexType != null,
-                    dynamicTransforms != null,
                     countLoadedTextures(),
-                    FACE_COUNT,
-                    skyModelView
+                    FACE_COUNT
             );
         }
     }
 
     /**
-     * Draw-only stage. Returns true only when every resource needed for all six
-     * faces is ready; the mixin must leave vanilla sky rendering intact otherwise.
+     * Draws directly into the RenderPass supplied by LevelRenderer's sky-pass call site.
+     * The matrix is captured at that exact point and has already had camera translation removed.
+     *
+     * @return true only when all custom resources were ready and all six faces were submitted
      */
-    public static boolean render(RenderPass renderPass) {
+    public static boolean render(RenderPass renderPass, Matrix4fStack skyModelViewStack) {
         String missing = describeMissingResources();
+        Matrix4f skyModelView = new Matrix4f(skyModelViewStack);
+
         if (!renderLogWritten) {
             renderLogWritten = true;
             OrbisCraft.LOGGER.info(
-                    "[SpaceSkybox] render() reached. vanilla SkyRenderer.prepare observed={}, missing={}",
-                    vanillaPrepareObserved,
-                    missing.isEmpty() ? "none" : missing
+                    "[SpaceSkybox] Render wrapper reached. missing={}, skyModelView={}",
+                    missing.isEmpty() ? "none" : missing,
+                    skyModelView
             );
         }
 
@@ -161,8 +153,17 @@ public final class SpaceSkyboxRenderer {
             return false;
         }
 
+        // Nuit creates per-draw dynamic transforms from the live sky matrix at the render call site.
+        GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(
+                skyModelView,
+                WHITE,
+                ZERO,
+                IDENTITY_TEXTURE
+        );
+
         renderPass.setPipeline(RenderSystem.getCompiledPipeline(SKYBOX_PIPELINE, renderPass.activeSubpass()));
-        RenderSystem.bindDefaultUniforms(renderPass);
+        renderPass.setUniform("Globals", RenderSystem.getGlobalSettingsUniform());
+        renderPass.setUniform("Projection", RenderSystem.getProjectionMatrixBuffer());
         renderPass.setUniform("DynamicTransforms", dynamicTransforms);
         renderPass.setVertexBuffer(0, vertexBuffer.slice());
         renderPass.setIndexBuffer(indexBuffer, indexType);
@@ -176,10 +177,6 @@ public final class SpaceSkyboxRenderer {
         return true;
     }
 
-    /**
-     * Releases the owned static vertex buffer when Minecraft disposes SkyRenderer.
-     * The index buffer is RenderSystem's shared sequential-quad buffer and is not owned here.
-     */
     public static void close() {
         if (vertexBuffer != null) {
             vertexBuffer.close();
@@ -188,7 +185,6 @@ public final class SpaceSkyboxRenderer {
 
         indexBuffer = null;
         indexType = null;
-        dynamicTransforms = null;
 
         for (int face = 0; face < TEXTURES.length; face++) {
             TEXTURES[face] = null;
@@ -200,7 +196,6 @@ public final class SpaceSkyboxRenderer {
         appendMissing(missing, vertexBuffer == null, "vertexBuffer");
         appendMissing(missing, indexBuffer == null, "indexBuffer");
         appendMissing(missing, indexType == null, "indexType");
-        appendMissing(missing, dynamicTransforms == null, "dynamicTransforms");
 
         for (int face = 0; face < FACE_COUNT; face++) {
             appendMissing(missing, TEXTURES[face] == null, "texture[" + FACE_NAMES[face] + "]");
@@ -231,17 +226,17 @@ public final class SpaceSkyboxRenderer {
     }
 
     private static GpuBuffer buildVertexBuffer() {
-        int vertexSize = DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize();
+        int vertexSize = DefaultVertexFormat.POSITION_TEX.getVertexSize();
         try (ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(
                 FACE_COUNT * VERTICES_PER_FACE * vertexSize
         )) {
             BufferBuilder builder = new BufferBuilder(
                     bytes,
                     PrimitiveTopology.QUADS,
-                    DefaultVertexFormat.POSITION_TEX_COLOR
+                    DefaultVertexFormat.POSITION_TEX
             );
 
-            // Preserve the exact face order and UV mapping from the previous renderer.
+            // Preserve the current face order and UV mapping exactly.
             writeFace(builder,
                     -RADIUS, -RADIUS, -RADIUS, RADIUS, -RADIUS, -RADIUS,
                     RADIUS, RADIUS, -RADIUS, -RADIUS, RADIUS, -RADIUS);
@@ -285,7 +280,7 @@ public final class SpaceSkyboxRenderer {
     }
 
     private static void vertex(VertexConsumer buffer, float x, float y, float z, float u, float v) {
-        buffer.addVertex(x, y, z).setUv(u, v).setColor(0xFFFFFFFF);
+        buffer.addVertex(x, y, z).setUv(u, v);
     }
 
     private static Identifier texture(String face) {

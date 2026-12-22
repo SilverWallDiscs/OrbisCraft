@@ -55,7 +55,8 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Documentar el comando de acceso para pruebas: `/execute in orbiscraft:space run tp @s 0 100 0`.~~
   - ~~Reescritura 0.5.4: integrar el skybox en el pase `SkyRenderer` de Minecraft 26.4 mediante mixin, con pipeline de textura sin profundidad, niebla ni iluminación direccional.~~
   - ~~Corrección 0.5.5: crear el vertex buffer estático, preparar índices, texturas y transforms antes del pase; dibujar sin uploads dentro de `render()`.~~
-  - Corrección 0.5.6: registrar una sola vez si vanilla ejecuta `SkyRenderer.prepare()`; preparar desde `LevelRenderer.addSkyPass` antes de abrir el pase, diagnosticar recursos nulos y no cancelar el cielo vanilla si el skybox no está listo.
+  - ~~Corrección 0.5.6: añadir diagnóstico de una sola ejecución para `SkyRenderer.prepare()`, inventariar recursos nulos y conservar el cielo vanilla cuando el skybox no esté listo.~~
+  - Corrección 0.5.7: integrar el dibujo mediante `@WrapOperation` en las llamadas de `LevelRenderer` al cielo; capturar la matriz model-view del cielo en el punto de dibujo, quitar la traslación, dimensionar el índice secuencial antes del pase y usar pipeline/shaders `POSITION_TEX` dedicados inspirados en Nuit.
 - **2.2** ~~Comprobar si el jugador está en una sala con oxígeno.~~
   - ~~Mantener un índice de las posiciones interiores de cada sala sellada.~~
   - ~~Consultar si la posición del jugador pertenece a una sala sellada con reserva de oxígeno mayor que cero.~~
@@ -66,7 +67,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
 
-**Estado:** las fases 2.1 y 2.2 están implementadas y tienen CI aprobada. La dimensión y sus seis texturas ya fueron validadas manualmente, pero la nueva integración del pase `SkyRenderer` todavía necesita validación manual después del diagnóstico 0.5.6. La fase 2.2 está implementada, tiene CI aprobada y fue validada manualmente por el usuario. Las fases 2.3 a 2.6 siguen pendientes.
+**Estado:** las fases 2.1 y 2.2 están implementadas y tienen CI aprobada. La dimensión y sus seis texturas ya fueron validadas manualmente, pero la integración del pase `SkyRenderer` y la corrección basada en el patrón de Nuit (0.5.7) todavía necesitan validación manual. La fase 2.2 está implementada, tiene CI aprobada y fue validada manualmente por el usuario. Las fases 2.3 a 2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
@@ -141,4 +142,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Instalar 0.5.6 y revisar en `latest.log` las líneas [SpaceSkybox]: comprobar si se llamó `SkyRenderer.prepare()`, qué recursos quedan ausentes en `render()`, y después validar que aparecen las seis caras sin cancelar el cielo vanilla cuando falte cualquier recurso.
+Instalar 0.5.7 y entrar a `orbiscraft:space`: comprobar que aparecen las seis caras, que el cielo permanece centrado al moverse, y que el log no registra recursos faltantes ni errores de renderizado.
