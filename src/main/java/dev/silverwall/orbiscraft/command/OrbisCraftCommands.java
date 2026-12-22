@@ -54,7 +54,7 @@ public final class OrbisCraftCommands {
                                                                             context, "target");
 
                                                                     if (!level.getServer().getPlayerList()
-                                                                            .isOp(player.getGameProfile())) {
+                                                                            .isOp(player.nameAndId())) {
                                                                         context.getSource().sendFailure(
                                                                                 Component.translatable(
                                                                                         "message.orbiscraft.ship.copy.permission"));
