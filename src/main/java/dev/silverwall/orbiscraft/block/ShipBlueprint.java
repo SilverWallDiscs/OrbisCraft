@@ -272,7 +272,10 @@ public final class ShipBlueprint {
             return CaptureResult.failure(Failure.NO_ANCHOR);
         }
 
-        List<BlueprintEntity> entities = captureEntities(level, capturedBlocks, finalAnchorPos);
+        List<AbsoluteBlock> shipBlocks = capturedBlocks.stream()
+                .filter(block -> !block.pos().equals(finalIgnoredGroundPos))
+                .toList();
+        List<BlueprintEntity> entities = captureEntities(level, shipBlocks, finalAnchorPos);
         if (entities == null) {
             return CaptureResult.failure(Failure.TOO_MANY_ENTITIES);
         }
