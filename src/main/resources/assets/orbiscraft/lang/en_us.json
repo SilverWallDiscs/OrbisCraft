@@ -56,5 +56,10 @@
   "message.orbiscraft.ship.travel.destination_out_of_bounds": "Landing check cancelled: part of the ship would be outside the destination world bounds.",
   "message.orbiscraft.ship.travel.destination_occupied": "Landing area is occupied. Clear every block position required by the ship and try again. Nothing was changed.",
   "message.orbiscraft.ship.travel.destination_entity_out_of_bounds": "Landing check cancelled: an entity aboard the ship would be outside the destination world bounds.",
-  "message.orbiscraft.ship.travel.preflight_failed": "Landing preflight failed. The source ship and destination were left unchanged."
+  "message.orbiscraft.ship.travel.preflight_failed": "Landing preflight failed. The source ship and destination were left unchanged.",
+  "message.orbiscraft.ship.travel.source_dimension_required": "Run this command while standing in the source dimension near the complete ship. The source ship chunks must be loaded.",
+  "message.orbiscraft.ship.travel.preparing_destination": "Preparing %1$s destination chunks with temporary loading tickets...",
+  "message.orbiscraft.ship.travel.destination_loading_failed": "The destination chunks could not be prepared. No travel was started and the ship was not changed.",
+  "message.orbiscraft.ship.travel.source_unloaded": "Part of the source ship is in an unloaded chunk. Stand closer so the entire ship is loaded, then try again.",
+  "message.orbiscraft.ship.travel.destination_too_many_chunks": "The ship footprint spans too many destination chunks to prepare safely (limit: 256)."
 }
