@@ -90,16 +90,21 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Generar UUID nuevos y excluir jugadores para evitar duplicados de usuarios.~~
   - ~~Prevalidar los chunks de destino y revertir la copia si falla la restauración de bloques de entidad o entidades.~~
   - ~~Validación manual completada por el usuario.~~
-- **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra. (referir a 4.6.1)
+- **4.5** ~~Guardar el estado del viaje para recuperarlo si el juego se cierra.~~ (referir a 4.6.1)
   - ~~Persistir fase, dimensiones, anclajes, duración y progreso en datos compartidos del mundo.~~
   - ~~Usar el tiempo de juego del mundo para que el progreso se pause cuando el servidor está apagado.~~
   - ~~Actualizar y marcar como modificados los datos del viaje durante el progreso, para que el guardado normal los escriba.~~
   - ~~Restaurar el viaje activo al reiniciar el servidor y notificar a los jugadores que vuelvan a entrar.~~
   - ~~Añadir comandos de operador para iniciar una simulación, consultar el estado y limpiar el registro.~~
-  - La fase queda pendiente de validación manual tras reiniciar el mundo.
+  - ~~Validación manual completada: tras reiniciar el mundo, el viaje, el destino, los anclajes, la fase y el progreso se recuperaron correctamente.~~
 - **4.6** Aterrizar, revisando que el destino esté libre.
+  - Capturar la nave conectada desde su plataforma de lanzamiento y confirmar que contiene un asiento de piloto.
+  - Revisar el espacio ocupado por todos los bloques de la nave en la dimensión de destino, incluidos bloques de entidad como cofres y máquinas.
+  - Comprobar límites del mundo y chunks cargados para cada bloque y posición de entidad, sin forzar cargas.
+  - Rechazar el inicio del viaje si alguna posición está ocupada o no puede validarse; el origen y el destino deben permanecer intactos.
+  - Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3 y 4.4 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.5 implementada en la versión 0.10.0 con CI aprobada; queda pendiente la prueba manual de persistencia tras reiniciar el mundo.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4 y 4.5 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.6 incorpora la prevalidación completa del área de aterrizaje antes de registrar el viaje; su validación manual queda pendiente.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -214,4 +219,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la fase 4.5: iniciar una simulación de viaje, cerrar el servidor normalmente, volver a abrir el mismo mundo y comprobar que se recuperan el destino, los anclajes, la fase y el progreso.
+Validar en juego la fase 4.6: probar una zona de aterrizaje despejada, otra ocupada y una ubicación con chunks sin cargar; comprobar que solo la zona despejada permite iniciar el viaje y que ningún intento modifica la nave de origen.
