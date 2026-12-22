@@ -70,8 +70,15 @@ public final class PlayerAirSystem {
                     || level.getBiome(pos).is(ModBiomeTags.NO_ATMOSPHERE));
     }
 
-    public static boolean isWearingSpaceHelmet(net.minecraft.world.entity.LivingEntity player) {
-        return player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET);
+    /**
+     * Life support only works when all four space suit pieces are equipped.
+     * An incomplete suit is treated as having no functioning helmet.
+     */
+    public static boolean isWearingCompleteSpaceSuit(net.minecraft.world.entity.LivingEntity player) {
+        return player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET)
+                && player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SPACE_CHESTPLATE)
+                && player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SPACE_LEGGINGS)
+                && player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.SPACE_BOOTS);
     }
 
     private static void tickLevel(ServerLevel level) {
@@ -86,7 +93,7 @@ public final class PlayerAirSystem {
     }
 
     private static void tickPlayer(ServerLevel level, ServerPlayer player, BlockPos pos) {
-        boolean helmet = isWearingSpaceHelmet(player);
+        boolean completeSuit = isWearingCompleteSpaceSuit(player);
         boolean breathable = RoomScanTracker.isPositionInOxygenatedRoom(level, pos);
         int oxygen = player.getAttachedOrCreate(SUIT_OXYGEN);
         int asphyxia = player.getAttachedOrCreate(ASPHYXIATION_TICKS);
@@ -104,7 +111,7 @@ public final class PlayerAirSystem {
             return;
         }
 
-        if (helmet && oxygen > 0) {
+        if (completeSuit && oxygen > 0) {
             int remaining = oxygen - 1;
             player.setAttached(SUIT_OXYGEN, remaining);
             if (asphyxia > 0) {
@@ -122,7 +129,7 @@ public final class PlayerAirSystem {
             clearRecovery(player);
             asphyxia = 0;
         }
-        if (advanceAsphyxiation(level, player, helmet, asphyxia) > 0) applySlowdown(player);
+        if (advanceAsphyxiation(level, player, completeSuit, asphyxia) > 0) applySlowdown(player);
         else removeSlowdown(player);
     }
 

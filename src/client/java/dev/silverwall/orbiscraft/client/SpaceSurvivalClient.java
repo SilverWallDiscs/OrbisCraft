@@ -2,7 +2,6 @@ package dev.silverwall.orbiscraft.client;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.registry.ModDimensions;
-import dev.silverwall.orbiscraft.registry.ModItems;
 import dev.silverwall.orbiscraft.registry.ModSounds;
 import dev.silverwall.orbiscraft.survival.PlayerAirSystem;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -14,7 +13,6 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EquipmentSlot;
 
 public final class SpaceSurvivalClient {
     private static final Identifier HELMET_OVERLAY = Identifier.fromNamespaceAndPath(
@@ -53,17 +51,17 @@ public final class SpaceSurvivalClient {
         int recovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERY_TICKS, 0);
         boolean audible = player.getAttachedOrElse(PlayerAirSystem.ASPHYXIATION_AUDIBLE, false);
         boolean phaseTwoRecovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERED_FROM_PHASE_TWO, false);
-        boolean helmet = player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET);
+        boolean completeSuit = PlayerAirSystem.isWearingCompleteSpaceSuit(player);
 
         if (asphyxia > 0) {
-            if (previousAsphyxia == 0 && audible && helmet) playDistress(mc);
+            if (previousAsphyxia == 0 && audible && completeSuit) playDistress(mc);
             stopCalm(mc);
         } else if (previousAsphyxia > 0) {
             stopDistress(mc);
-            if (recovery > 0 && phaseTwoRecovery && audible && helmet) playRegain(mc);
+            if (recovery > 0 && phaseTwoRecovery && audible && completeSuit) playRegain(mc);
         }
 
-        if (!helmet) {
+        if (!completeSuit) {
             stopDistress(mc);
             if (regain != null) {
                 mc.getSoundManager().stop(regain);
@@ -72,7 +70,7 @@ public final class SpaceSurvivalClient {
         }
 
         boolean calmAllowed = mc.level.dimension().equals(ModDimensions.SPACE)
-                && helmet && oxygen > 0 && asphyxia == 0 && recovery == 0
+                && completeSuit && oxygen > 0 && asphyxia == 0 && recovery == 0
                 && !player.isCreative() && !player.isSpectator();
         if (calmAllowed) {
             if (!wasBreathingCalmly) calmCountdown = CALM_INTERVAL;
@@ -121,7 +119,7 @@ public final class SpaceSurvivalClient {
 
     private static void renderHelmetOverlay(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !mc.player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET)) return;
+        if (mc.player == null || !PlayerAirSystem.isWearingCompleteSpaceSuit(mc.player)) return;
         // Source dimensions match the 240x135 PNG; destination dimensions fill the GUI,
         // intentionally stretching the helmet glass to the current screen aspect ratio.
         graphics.blit(GuiPipeline.TEXTURED, HELMET_OVERLAY, 0, 0, 0.0F, 0.0F,
