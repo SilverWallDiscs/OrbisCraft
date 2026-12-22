@@ -10,10 +10,10 @@ import java.util.Set;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.server.level.ServerLevel;
 
 /**
  * Captures and duplicates the block-state layout of a connected spacecraft.
@@ -86,7 +86,7 @@ public final class ShipBlueprint {
 
         ArrayDeque<BlockPos> pending = new ArrayDeque<>();
         Set<Long> discovered = new HashSet<>();
-        List<BlueprintBlock> blocks = new ArrayList<>();
+        List<AbsoluteBlock> capturedBlocks = new ArrayList<>();
 
         BlockPos anchorPos = null;
         BlockPos ignoredGroundPos = null;
@@ -116,7 +116,7 @@ public final class ShipBlueprint {
                 continue;
             }
 
-            if (blocks.size() >= ShipValidator.MAX_CONNECTED_BLOCKS) {
+            if (capturedBlocks.size() >= ShipValidator.MAX_CONNECTED_BLOCKS) {
                 return CaptureResult.failure(Failure.TOO_LARGE);
             }
 
@@ -125,14 +125,10 @@ public final class ShipBlueprint {
                 ignoredGroundPos = anchorPos.below().immutable();
             }
 
-            // Store the original immutable state, including all orientation and
-            // multipart properties, relative to the single anchor block.
-            if (anchorPos != null) {
-                blocks.add(new BlueprintBlock(
-                        current.subtract(anchorPos).immutable(),
-                        state
-                ));
-            }
+            // Keep every absolute source position until the anchor is known.
+            // This also preserves blocks visited before a non-adjacent anchor
+            // is found while traversing the same connected ship.
+            capturedBlocks.add(new AbsoluteBlock(current.immutable(), state));
 
             for (Direction direction : DIRECTIONS) {
                 if (anchorPos != null && current.equals(anchorPos) && direction == Direction.DOWN) {
@@ -157,11 +153,26 @@ public final class ShipBlueprint {
             }
         }
 
-        if (anchorPos == null || blocks.isEmpty()) {
+        if (anchorPos == null || capturedBlocks.isEmpty()) {
             return CaptureResult.failure(Failure.NO_ANCHOR);
         }
 
-        return CaptureResult.success(new ShipBlueprintData(List.copyOf(blocks)));
+        List<BlueprintBlock> blocks = capturedBlocks.stream()
+                .filter(block -> !block.pos().equals(ignoredGroundPos))
+                .map(block -> new BlueprintBlock(
+                        block.pos().subtract(anchorPos).immutable(),
+                        block.state()
+                ))
+                .toList();
+
+        if (blocks.isEmpty()) {
+            return CaptureResult.failure(Failure.NO_ANCHOR);
+        }
+
+        return CaptureResult.success(new ShipBlueprintData(blocks));
+    }
+
+    private record AbsoluteBlock(BlockPos pos, BlockState state) {
     }
 
     private record BlueprintBlock(BlockPos relativePos, BlockState state) {
