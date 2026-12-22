@@ -27,6 +27,10 @@ import net.minecraft.world.level.ChunkPos;
  * Diagnostic commands for OrbisCraft survival systems and ship construction.
  */
 public final class OrbisCraftCommands {
+    // Unique, short-lived ticket so cleanup cannot remove a vanilla portal ticket.
+    private static final TicketType LANDING_PREFLIGHT_TICKET =
+            new TicketType(12000L, TicketType.FLAG_LOADING);
+
     private OrbisCraftCommands() {
     }
 
@@ -240,7 +244,7 @@ public final class OrbisCraftCommands {
         List<CompletableFuture<?>> loading = new ArrayList<>();
         for (ChunkPos chunkPos : plan.requiredChunks()) {
             loading.add(destinationLevel.getChunkSource().addTicketAndLoadWithRadius(
-                    TicketType.PORTAL,
+                    LANDING_PREFLIGHT_TICKET,
                     chunkPos,
                     0
             ));
@@ -315,7 +319,7 @@ public final class OrbisCraftCommands {
                         // These are temporary loading tickets, not persistent /forceload chunks.
                         for (ChunkPos chunkPos : plan.requiredChunks()) {
                             destinationLevel.getChunkSource().removeTicketWithRadius(
-                                    TicketType.PORTAL,
+                                    LANDING_PREFLIGHT_TICKET,
                                     chunkPos,
                                     0
                             );
