@@ -198,7 +198,7 @@ public final class ShipBlueprint {
             if (!destinationLevel.isInWorldBounds(destination)) {
                 return DestinationPlan.failure(Failure.TARGET_OUT_OF_BOUNDS);
             }
-            requiredChunks.add(new ChunkPos(destination));
+            requiredChunks.add(new ChunkPos(destination.getX() >> 4, destination.getZ() >> 4));
         }
 
         for (BlueprintEntity entity : blueprint.entities()) {
@@ -207,7 +207,7 @@ public final class ShipBlueprint {
                 if (!destinationLevel.isInWorldBounds(destination)) {
                     return DestinationPlan.failure(Failure.ENTITY_OUT_OF_BOUNDS);
                 }
-                requiredChunks.add(new ChunkPos(destination));
+                requiredChunks.add(new ChunkPos(destination.getX() >> 4, destination.getZ() >> 4));
             }
         }
 
