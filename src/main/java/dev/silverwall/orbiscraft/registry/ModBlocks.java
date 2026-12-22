@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
@@ -21,31 +21,31 @@ public final class ModBlocks {
     public static final Block OXYGENATOR = register(
             "oxygenator",
             Block::new,
-            BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL)
+            BlockBehaviour.Properties.of().strength(3.5F).sound(BlockSoundSets.METAL)
     );
 
     public static final Block PILOT_SEAT = register(
             "pilot_seat",
             Block::new,
-            BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL)
+            BlockBehaviour.Properties.of().strength(2.0F).sound(BlockSoundSets.METAL)
     );
 
     public static final Block THRUSTER = register(
             "thruster",
             Block::new,
-            BlockBehaviour.Properties.of().strength(4.0F).sound(SoundType.METAL)
+            BlockBehaviour.Properties.of().strength(4.0F).sound(BlockSoundSets.METAL)
     );
 
     public static final Block SEALED_DOOR = register(
             "sealed_door",
             Block::new,
-            BlockBehaviour.Properties.of().strength(3.0F).sound(SoundType.METAL)
+            BlockBehaviour.Properties.of().strength(3.0F).sound(BlockSoundSets.METAL)
     );
 
     public static final Block LAUNCH_PLATFORM = register(
             "launch_platform",
             Block::new,
-            BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL)
+            BlockBehaviour.Properties.of().strength(2.0F).sound(BlockSoundSets.METAL)
     );
 
     private ModBlocks() {
