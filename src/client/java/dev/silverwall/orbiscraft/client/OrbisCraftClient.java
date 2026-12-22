@@ -4,6 +4,7 @@ import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
 import dev.silverwall.orbiscraft.block.OxygenatorBlockEntity;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
+import dev.silverwall.orbiscraft.client.render.ShipReplicaClient;
 import dev.silverwall.orbiscraft.client.hud.AirBarHud;
 import dev.silverwall.orbiscraft.client.render.LaunchPlatformBlockEntityRenderer;
 import dev.silverwall.orbiscraft.client.render.LaunchPlatformRenderState;
@@ -34,6 +35,7 @@ public final class OrbisCraftClient implements ClientModInitializer {
         ClientChunkEvents.CHUNK_LOAD.register(RoomScanTracker::onChunkLoaded);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "air_bar"), AirBarHud::render);
+        ShipReplicaClient.register();
         SpaceSurvivalClient.register();
         OrbisCraft.LOGGER.info("OrbisCraft client initialized.");
     }

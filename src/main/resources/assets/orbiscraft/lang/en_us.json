@@ -74,5 +74,9 @@
   "message.orbiscraft.ship.launch.too_many_entities": "The connected ship contains too many entities for a safe launch preview.",
   "message.orbiscraft.ship.launch.no_thrusters": "No connected Thruster blocks were found on this ship.",
   "message.orbiscraft.ship.launch.invalid": "The ship could not be captured for launch ignition.",
-  "message.orbiscraft.ship.launch.already_active": "A launch ignition sequence is already active. Check its status or clear it first."
+  "message.orbiscraft.ship.launch.already_active": "A launch ignition sequence is already active. Check its status or clear it first.",
+  "message.orbiscraft.ship.replica.started": "Visual ship replica created for %1$s connected blocks. It is shown above the source ship; the real ship was not modified. Clients reached: %2$s.",
+  "message.orbiscraft.ship.replica.stopped": "The temporary ship replica was removed.",
+  "message.orbiscraft.ship.replica.not_active": "There is no active ship replica to remove.",
+  "message.orbiscraft.ship.replica.invalid": "The connected ship could not be captured for a visual replica."
 }

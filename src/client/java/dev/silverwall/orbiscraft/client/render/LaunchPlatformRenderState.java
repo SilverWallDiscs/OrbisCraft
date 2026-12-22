@@ -1,5 +1,6 @@
 package dev.silverwall.orbiscraft.client.render;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 
 /**
@@ -11,4 +12,6 @@ public final class LaunchPlatformRenderState extends BlockEntityRenderState {
     public boolean southEdge;
     public boolean westEdge;
     public int borderColor;
+    public BlockPos anchorPos = BlockPos.ZERO;
+    public String dimension = "";
 }

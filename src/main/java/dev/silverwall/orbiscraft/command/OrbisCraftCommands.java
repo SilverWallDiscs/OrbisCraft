@@ -10,6 +10,7 @@ import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
+import dev.silverwall.orbiscraft.block.ShipReplicaController;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
@@ -202,6 +203,67 @@ public final class OrbisCraftCommands {
                                                                                         )
                                                                                 )
                                                                         )
+                                                                )
+                                                        )
+                                                        .then(Commands.literal("replica")
+                                                                .then(Commands.literal("start")
+                                                                        .then(Commands.argument("anchor", BlockPosArgument.blockPos())
+                                                                                .executes(context -> {
+                                                                                    ServerPlayer player = context.getSource()
+                                                                                            .getPlayerOrException();
+                                                                                    MinecraftServer server = context.getSource().getServer();
+                                                                                    if (!isOperator(player, server)) {
+                                                                                        context.getSource().sendFailure(Component.translatable(
+                                                                                                "message.orbiscraft.ship.travel.permission"));
+                                                                                        return 0;
+                                                                                    }
+
+                                                                                    ServerLevel level = context.getSource().getLevel();
+                                                                                    BlockPos anchor = BlockPosArgument.getBlockPos(
+                                                                                            context, "anchor");
+                                                                                    ShipBlueprint.ReplicaPlan plan =
+                                                                                            ShipBlueprint.prepareReplica(level, anchor);
+                                                                                    if (!plan.success()) {
+                                                                                        String key = switch (plan.failure()) {
+                                                                                            case NO_ANCHOR -> "message.orbiscraft.ship.launch.no_anchor";
+                                                                                            case NO_PILOT_SEAT -> "message.orbiscraft.ship.launch.no_seat";
+                                                                                            case SOURCE_UNLOADED_CHUNK, UNLOADED_CHUNK ->
+                                                                                                    "message.orbiscraft.ship.launch.unloaded";
+                                                                                            case TOO_LARGE -> "message.orbiscraft.ship.launch.too_large";
+                                                                                            case TOO_MANY_ENTITIES ->
+                                                                                                    "message.orbiscraft.ship.launch.too_many_entities";
+                                                                                            default -> "message.orbiscraft.ship.replica.invalid";
+                                                                                        };
+                                                                                        context.getSource().sendFailure(Component.translatable(key));
+                                                                                        return 0;
+                                                                                    }
+
+                                                                                    int recipients = ShipReplicaController.start(
+                                                                                            level, anchor, plan.blocks());
+                                                                                    context.getSource().sendSuccess(() -> Component.translatable(
+                                                                                            "message.orbiscraft.ship.replica.started",
+                                                                                            plan.connectedBlocks(), recipients), false);
+                                                                                    return 1;
+                                                                                })
+                                                                        )
+                                                                )
+                                                                .then(Commands.literal("stop")
+                                                                        .executes(context -> {
+                                                                            ServerPlayer player = context.getSource()
+                                                                                    .getPlayerOrException();
+                                                                            MinecraftServer server = context.getSource().getServer();
+                                                                            if (!isOperator(player, server)) {
+                                                                                context.getSource().sendFailure(Component.translatable(
+                                                                                        "message.orbiscraft.ship.travel.permission"));
+                                                                                return 0;
+                                                                            }
+                                                                            boolean stopped = ShipReplicaController.stop(server);
+                                                                            context.getSource().sendSuccess(() -> Component.translatable(
+                                                                                    stopped
+                                                                                            ? "message.orbiscraft.ship.replica.stopped"
+                                                                                            : "message.orbiscraft.ship.replica.not_active"), false);
+                                                                            return stopped ? 1 : 0;
+                                                                        })
                                                                 )
                                                         )
                                                         .then(Commands.literal("clear")

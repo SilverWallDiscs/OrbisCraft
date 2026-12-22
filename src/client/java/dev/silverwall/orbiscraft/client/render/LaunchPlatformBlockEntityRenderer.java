@@ -3,6 +3,7 @@ package dev.silverwall.orbiscraft.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
+import dev.silverwall.orbiscraft.client.render.ShipReplicaClient;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -47,6 +48,8 @@ public final class LaunchPlatformBlockEntityRenderer
         );
 
         state.borderColor = blockEntity.isConnectedToWorld() ? WORLD_CONNECTED_COLOR : BORDER_COLOR;
+        state.anchorPos = blockEntity.getBlockPos().immutable();
+        state.dimension = levelDimension(blockEntity);
 
         Level level = blockEntity.getLevel();
         BlockPos pos = blockEntity.getBlockPos();
@@ -71,6 +74,8 @@ public final class LaunchPlatformBlockEntityRenderer
             SubmitNodeCollector collector,
             CameraRenderState camera
     ) {
+        ShipReplicaClient.submit(state.anchorPos, state.dimension, poseStack, collector);
+
         if (!state.northEdge && !state.eastEdge && !state.southEdge && !state.westEdge) {
             return;
         }
@@ -93,6 +98,11 @@ public final class LaunchPlatformBlockEntityRenderer
                         RAIL_WIDTH, 1.0F, 1.0F, state.borderColor);
             }
         });
+    }
+
+    private static String levelDimension(LaunchPlatformBlockEntity blockEntity) {
+        Level level = blockEntity.getLevel();
+        return level == null ? "" : level.dimension().identifier().toString();
     }
 
     private static boolean isPlatform(Level level, BlockPos pos) {

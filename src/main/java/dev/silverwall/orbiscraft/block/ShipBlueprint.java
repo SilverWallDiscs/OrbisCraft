@@ -196,6 +196,22 @@ public final class ShipBlueprint {
     }
 
     /**
+     * Captures the connected ship as immutable block-state data for the client
+     * replica. This method performs no world writes and never copies inventories.
+     */
+    public static ReplicaPlan prepareReplica(ServerLevel level, BlockPos sourceAnchorPos) {
+        CaptureResult capture = captureFromAnchor(level, sourceAnchorPos);
+        if (!capture.success()) {
+            return new ReplicaPlan(capture.failure(), 0, List.of());
+        }
+
+        List<ReplicaBlock> blocks = capture.blueprint().blocks().stream()
+                .map(block -> new ReplicaBlock(block.relativePos(), block.state()))
+                .toList();
+        return new ReplicaPlan(Failure.NONE, blocks.size(), blocks);
+    }
+
+    /**
      * Captures the complete ship while the player is near its source, then
      * calculates the exact destination chunks that must be prepared.
      */
@@ -629,6 +645,18 @@ public final class ShipBlueprint {
 
         private static DestinationPlan failure(Failure failure) {
             return new DestinationPlan(failure, null, List.of(), 0, 0);
+        }
+    }
+
+    public record ReplicaBlock(BlockPos relativePos, BlockState state) {
+        public ReplicaBlock {
+            relativePos = relativePos.immutable();
+        }
+    }
+
+    public record ReplicaPlan(Failure failure, int connectedBlocks, List<ReplicaBlock> blocks) {
+        public boolean success() {
+            return failure == Failure.NONE && !blocks.isEmpty();
         }
     }
 

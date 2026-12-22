@@ -106,7 +106,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 (ignición sincronizada con registro persistente y partículas de propulsor) está implementada en 0.12.0+26.4, con validación manual pendiente. La réplica visual, el ascenso y la transferencia cinematográfica siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada de estados de bloque) está implementada en 0.13.0+26.4 con validación manual pendiente. El ascenso y la transferencia cinematográfica siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -158,9 +158,13 @@ ci.cancel();
     - ~~Capturar la nave conectada desde el anclaje, contar bloques y localizar todos los propulsores sin forzar chunks.~~
     - ~~Guardar fase, dimensión, anclaje, temporizador y posiciones de propulsores en datos del mundo; reanudar tras reiniciar el servidor.~~
     - ~~Emitir llamas y humo desde cada propulsor con autoridad del servidor, sincronizados para todos los jugadores y sin modificar bloques, inventarios ni entidades de la nave original.~~
-    - Validación manual pendiente: iniciar la ignición desde el anclaje, observar partículas en todos los propulsores, comprobar el estado/tiempo y verificar que cofres y bloques siguen intactos.
-  - **4.7.2 Réplica visual agrupada**: representar todos los bloques y orientaciones de la nave como una única estructura temporal, sin teletransportar los bloques reales.
-  - **4.7.3 Ascenso cinematográfico**: elevación continua con aceleración suave, cámara de observación fija y efectos de propulsión sincronizados.
+    - ~~Validación manual completada por el usuario: ignición, estado/progreso, preservación de cofres y bloques, multijugador y recuperación tras reinicio.~~
+  - **4.7.2 Réplica visual agrupada**:
+    - ~~Capturar todos los estados de bloque y sus posiciones relativas al anclaje, respetando orientaciones y propiedades.~~
+    - ~~Enviar una instantánea de réplica a los clientes compatibles y dibujarla con los modelos de bloque del juego bajo una transformación de grupo.~~
+    - ~~Mostrar la réplica elevada sobre la nave original; mantener intactos los bloques, inventarios y entidades reales.~~
+    - Validación manual pendiente: iniciar la réplica, comparar forma/orientaciones con la nave original, probar con un segundo jugador y detenerla; confirmar que el mundo y los inventarios no cambian.
+  - **4.7.3 Ascenso cinematográfico**: animar el desplazamiento vertical del grupo con aceleración suave, cámara de observación fija y efectos de propulsión sincronizados; ocultar visualmente la nave original durante la subida.
   - **4.7.4 Transición segura**: cubrir el último fotograma, transferir la nave real con inventarios y entidades, y retirar la réplica.
   - **4.7.5 Recuperación**: reanudar o revertir el proceso tras reinicios sin duplicar la nave.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
@@ -221,4 +225,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la subfase 4.7.1 (ignición sincronizada). Después implementar la réplica visual agrupada de la nave, el ascenso sincronizado con cámara estable y la transición segura. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
+Validar manualmente la subfase 4.7.2: comparar la réplica de bloques con la nave real, comprobar orientaciones, multijugador y que no se modifica el origen. Después implementar el ascenso sincronizado con cámara estable y la transición segura. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.

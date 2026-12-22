@@ -74,5 +74,9 @@
   "message.orbiscraft.ship.launch.too_many_entities": "La nave conectada contiene demasiadas entidades para una vista previa segura.",
   "message.orbiscraft.ship.launch.no_thrusters": "No se encontraron bloques Propulsor conectados a esta nave.",
   "message.orbiscraft.ship.launch.invalid": "No se pudo capturar la nave para la ignición.",
-  "message.orbiscraft.ship.launch.already_active": "Ya hay una secuencia de ignición activa. Consulta su estado o bórrala primero."
+  "message.orbiscraft.ship.launch.already_active": "Ya hay una secuencia de ignición activa. Consulta su estado o bórrala primero.",
+  "message.orbiscraft.ship.replica.started": "Se creó una réplica visual de %1$s bloques conectados. Se muestra sobre la nave original; la nave real no fue modificada. Clientes alcanzados: %2$s.",
+  "message.orbiscraft.ship.replica.stopped": "Se eliminó la réplica temporal de la nave.",
+  "message.orbiscraft.ship.replica.not_active": "No hay ninguna réplica activa para eliminar.",
+  "message.orbiscraft.ship.replica.invalid": "No se pudo capturar la nave conectada para crear la réplica visual."
 }
