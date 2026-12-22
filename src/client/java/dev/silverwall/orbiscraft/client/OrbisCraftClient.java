@@ -1,9 +1,12 @@
 package dev.silverwall.orbiscraft.client;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
 import dev.silverwall.orbiscraft.block.OxygenatorBlockEntity;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.client.hud.AirBarHud;
+import dev.silverwall.orbiscraft.client.render.LaunchPlatformBlockEntityRenderer;
+import dev.silverwall.orbiscraft.client.render.LaunchPlatformRenderState;
 import dev.silverwall.orbiscraft.client.render.OxygenatorBlockEntityRenderer;
 import dev.silverwall.orbiscraft.client.render.OxygenatorRenderState;
 import net.fabricmc.api.ClientModInitializer;
@@ -18,10 +21,16 @@ import net.minecraft.resources.Identifier;
 public final class OrbisCraftClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        BlockEntityRendererProvider<OxygenatorBlockEntity, OxygenatorRenderState> renderer =
+        BlockEntityRendererProvider<OxygenatorBlockEntity, OxygenatorRenderState> oxygenatorRenderer =
                 OxygenatorBlockEntityRenderer::new;
         Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
-                Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "oxygenator"), renderer);
+                Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "oxygenator"), oxygenatorRenderer);
+
+        BlockEntityRendererProvider<LaunchPlatformBlockEntity, LaunchPlatformRenderState> platformRenderer =
+                LaunchPlatformBlockEntityRenderer::new;
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+                Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "launch_platform"), platformRenderer);
+
         ClientChunkEvents.CHUNK_LOAD.register(RoomScanTracker::onChunkLoaded);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "air_bar"), AirBarHud::render);

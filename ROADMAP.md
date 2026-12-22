@@ -25,7 +25,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Burbuja translúcida blanca (5% de opacidad) que crece desde el oxigenador y se adapta al contorno de los bloques interiores, expandiéndose según la reserva de oxígeno.~~
   - ~~Porcentaje de llenado sobre el oxigenador, sincronizado desde el servidor.~~
   - ~~Puerta sellada de dos bloques de alto, con apertura/cierre manual y geometría de puerta. Cerrada cuenta como pared hermética; abierta permite el paso del aire.~~
-- **Ajuste 0.4.1:** la reserva de oxígeno se actualiza cuatro veces por segundo para acelerar el llenado de la burbuja.
+- **Ajuste 0.4.1:** ~~la reserva de oxígeno se actualiza cuatro veces por segundo para acelerar el llenado de la burbuja.~~
 - **1.3** ~~Recalcular únicamente cuando cambie un bloque de la sala, sin temporizadores de escaneo periódicos en el servidor ni en el cliente.~~
   - ~~Registrar como dependencias las celdas interiores, las paredes herméticas inspeccionadas y las posiciones que pertenecen a chunks aún no cargados.~~
   - ~~Detectar cambios de estado del mundo y marcar únicamente los oxigenadores cuyos escaneos dependían de esa posición.~~
@@ -42,7 +42,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Validar el marco de pared de cada apertura también en los eventos de cambios de bloque, incluidas las puertas selladas.~~
   - ~~Reconstruir las posiciones activas de partículas en cada escaneo y descartar marcadores obsoletos.~~
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. La corrección 0.4.5 está implementada, tiene CI aprobada y fue validada manualmente. La corrección 0.4.6 está implementada, tiene CI aprobada y fue validada manualmente.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. Las correcciones 0.4.5 y 0.4.6 tienen CI aprobada y fueron validadas manualmente.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
@@ -59,24 +59,21 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 ## Fase 3: Esclusa (0.6.0)
 
-- **3.1** Tratar cada lado de una puerta sellada como una habitación distinta. Con la puerta abierta, el oxígeno pasa a la otra sala. Al cerrarla, la sala que no tiene oxigenador se queda sin oxígeno.
-- **3.2** Despresurizar al conectar con el vacío.
-- **3.3** Indicador HUD de pérdida de presión para los jugadores afectados. El sonido espacial `Compressed_air_in_void.ogg` se reproduce una sola vez en el bloque roto, únicamente cuando una pared hermética se rompe y el siguiente escaneo confirma que la sala con oxígeno quedó abierta al vacío; no se reproduce por abrir una puerta ni durante escaneos posteriores.
+- **3.1** ~~Tratar cada lado de una puerta sellada como una habitación distinta. Con la puerta abierta, el oxígeno pasa a la otra sala. Al cerrarla, la sala que no tiene oxigenador se queda sin oxígeno.~~
+- **3.2** ~~Despresurizar al conectar con el vacío.~~
+- **3.3** ~~Indicador HUD de pérdida de presión para los jugadores afectados. El sonido espacial `Compressed_air_in_void.ogg` se reproduce una sola vez en el bloque roto, únicamente cuando una pared hermética se rompe y el siguiente escaneo confirma que la sala con oxígeno quedó abierta al vacío; no se reproduce por abrir una puerta ni durante escaneos posteriores.~~
 
-**Estado:** 3.3 implementada y con CI aprobada; sonido de despresurización corregido para dispararse tras confirmar la rotura de una pared hermética hacia el vacío; validación manual pendiente. Validación manual pendiente. Las fases 3.1 y 3.2 siguen pendientes.
-
+**Estado:** fase 3 completa, con implementación, CI aprobada y validación manual confirmada por el usuario el 22 de diciembre de 2026.
 **Listo cuando:** sales y entras sin vaciar la cabina.
 
 ## Fase 4: Nave (1.0.0)
 
-**Fase 4: Nave (1.0.0)**
-
-* 4.1 Plataforma que delimita y muestra el área.
-* 4.2 Validar asiento, oxigenador, sala sellada y propulsores (1 por cada 32 bloques, redondeando hacia arriba).
-* 4.3 Copiar bloques con su orientación.
-* 4.4 Copiar cofres, hornos y entidades.
-* 4.5 Guardar el estado del viaje para recuperarlo si el juego se cierra.
-* 4.6 Aterrizar, revisando que el destino esté libre.
+- **4.1** Plataforma de construcción formada por bloques contiguos en un mismo nivel; los bordes compartidos se ocultan y un borde luminoso cian muestra el perímetro exterior del área.
+- **4.2** Validar asiento, oxigenador, sala sellada y propulsores (1 por cada 32 bloques, redondeando hacia arriba).
+- **4.3** Copiar bloques con su orientación.
+- **4.4** Copiar cofres, hornos y entidades.
+- **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra.
+- **4.6** Aterrizar, revisando que el destino esté libre.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -123,18 +120,18 @@ ci.cancel();
 
 **Paso E: llegar.** Cuando `client.currentScreen == null`, empieza la cinemática de llegada y pon `activo = false`.
 
-* 4.7 Viajar a otro planeta en 4 pasos:
-   1. **Despegar:** los propulsores se encienden, la nave sube y una cámara estática la muestra alejándose hacia el espacio. El último fotograma cubre la carga.
-   2. **Viajar** hasta el otro planeta (4.8).
-   3. **Quedarse en órbita**, sin obligación de aterrizar.
-   4. **Aterrizar** desde el menú, con cinemática de descenso y revisando el destino.
-* 4.8 Viaje de unos 60 segundos:
-   * La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.
-   * Mostrar destino y tiempo restante.
-   * El servidor guarda inicio y duración, para que todos vean lo mismo y se retome al volver a entrar.
-* 4.9 **Todo cambio de dimensión lleva cinemática**, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
+- **4.7** Viajar a otro planeta en 4 pasos:
+  1. **Despegar:** los propulsores se encienden, la nave sube y una cámara estática la muestra alejándose hacia el espacio. El último fotograma cubre la carga.
+  2. **Viajar** hasta el otro planeta (4.8).
+  3. **Quedarse en órbita**, sin obligación de aterrizar.
+  4. **Aterrizar** desde el menú, con cinemática de descenso y revisando el destino.
+- **4.8** Viaje de unos 60 segundos:
+  - La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.
+  - Mostrar destino y tiempo restante.
+  - El servidor guarda inicio y duración, para que todos vean lo mismo y se retome al volver a entrar.
+- **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
-El código es un esquema que no he compilado, así que pide que se pruebe primero solo el cambio de dimensión, antes de añadir las cinemáticas.
+El código de cambio de dimensión anterior es un esquema todavía no integrado. Primero hay que probar la transferencia segura a los dos destinos fijos antes de añadir las cinemáticas.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
 
@@ -185,4 +182,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar el indicador HUD y que el sonido de aire saliendo al vacío se reproduzca una sola vez al romper un bloque que conecta con el vacío, sin sonar al abrir puertas ni durante escaneos posteriores. Después, continuar con la lógica de habitaciones independientes de la fase 3.1 y la despresurización de la fase 3.2.
+Validar en juego la plataforma conectada de la fase 4.1: el perímetro luminoso debe seguir exactamente el contorno de las losetas, ocultar bordes compartidos y actualizarse al colocar o romper plataformas. Después, continuar con la validación de nave de la fase 4.2.

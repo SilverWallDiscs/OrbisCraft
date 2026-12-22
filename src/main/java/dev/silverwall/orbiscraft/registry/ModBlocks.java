@@ -3,6 +3,7 @@ package dev.silverwall.orbiscraft.registry;
 import java.util.function.Function;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.block.LaunchPlatformBlock;
 import dev.silverwall.orbiscraft.block.OxygenatorBlock;
 import dev.silverwall.orbiscraft.block.SealedDoorBlock;
 import net.minecraft.core.Registry;
@@ -48,8 +49,11 @@ public final class ModBlocks {
 
     public static final Block LAUNCH_PLATFORM = register(
             "launch_platform",
-            Block::new,
-            BlockBehaviour.Properties.of().strength(2.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
+            LaunchPlatformBlock::new,
+            BlockBehaviour.Properties.of()
+                    .strength(2.0F)
+                    .noOcclusion()
+                    .sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
     private ModBlocks() {
