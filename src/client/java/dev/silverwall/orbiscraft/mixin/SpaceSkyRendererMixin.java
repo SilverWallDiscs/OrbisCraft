@@ -15,10 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(SkyRenderer.class)
 public abstract class SpaceSkyRendererMixin {
     @Inject(method = "prepare", at = @At("HEAD"))
-    private void orbiscraft$prepareSpaceSky(SkyRenderState skyState, CallbackInfo callback) {
+    private void orbiscraft$trackVanillaPrepare(SkyRenderState skyState, CallbackInfo callback) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level != null && minecraft.level.dimension().equals(ModDimensions.SPACE)) {
-            SpaceSkyboxRenderer.prepare();
+            SpaceSkyboxRenderer.markVanillaPrepareReached();
         }
     }
 
@@ -34,8 +34,10 @@ public abstract class SpaceSkyRendererMixin {
             return;
         }
 
-        SpaceSkyboxRenderer.render(renderPass);
-        callback.cancel();
+        // Never blank the vanilla sky unless every custom resource is drawable.
+        if (SpaceSkyboxRenderer.render(renderPass)) {
+            callback.cancel();
+        }
     }
 
     @Inject(method = "close", at = @At("HEAD"))

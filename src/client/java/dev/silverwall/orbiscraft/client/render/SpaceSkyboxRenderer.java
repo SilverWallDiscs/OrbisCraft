@@ -13,6 +13,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.registry.ModDimensions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.texture.TextureHandle;
@@ -30,6 +31,7 @@ public final class SpaceSkyboxRenderer {
     private static final int VERTICES_PER_FACE = 4;
     private static final int INDICES_PER_FACE = 6;
     private static final int TOTAL_INDEX_COUNT = FACE_COUNT * INDICES_PER_FACE;
+    private static final String[] FACE_NAMES = {"north", "south", "east", "west", "up", "down"};
     private static final Vector4f WHITE = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
     private static final Vector3f ZERO = new Vector3f();
     private static final Matrix4f IDENTITY_TEXTURE = new Matrix4f();
@@ -58,22 +60,45 @@ public final class SpaceSkyboxRenderer {
     };
     private static final TextureHandle[] TEXTURES = new TextureHandle[FACE_COUNT];
 
-    // Created once during SkyRenderer.prepare(), never while a RenderPass is open.
+    // Immutable geometry is allocated/uploaded once, before the first sky pass.
     private static GpuBuffer vertexBuffer;
+    // Minecraft's shared index buffer is requested again for every pre-sky prepare.
     private static GpuBuffer indexBuffer;
     private static IndexType indexType;
     private static GpuBufferSlice dynamicTransforms;
+
+    // One-time diagnostics for the next in-game log.
+    private static boolean vanillaPrepareObserved;
+    private static boolean vanillaPrepareLogWritten;
+    private static boolean prepareLogWritten;
+    private static boolean renderLogWritten;
 
     private SpaceSkyboxRenderer() {
     }
 
     /**
-     * Runs from SkyRenderer.prepare(), before Minecraft opens the sky RenderPass.
-     * All GPU allocations/uploads and lazy texture lookups belong here.
+     * Records whether vanilla reaches SkyRenderer.prepare(). Actual preparation
+     * is performed from LevelRenderer.addSkyPass, a reliable pre-pass hook.
      */
-    public static void prepare() {
+    public static void markVanillaPrepareReached() {
+        vanillaPrepareObserved = true;
+        if (!vanillaPrepareLogWritten) {
+            vanillaPrepareLogWritten = true;
+            OrbisCraft.LOGGER.info(
+                    "[SpaceSkybox] SkyRenderer.prepare() was invoked for the current client session."
+            );
+        }
+    }
+
+    /**
+     * Called at the head of LevelRenderer.addSkyPass, before the sky RenderPass
+     * is opened. Builds the static mesh once, requests the shared quad-index
+     * buffer each frame, resolves all texture handles, and prepares this frame's
+     * sky model-view transform while no RenderPass is active.
+     */
+    public static void prepareBeforeSkyPass() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
+        if (minecraft.level == null || !minecraft.level.dimension().equals(ModDimensions.SPACE)) {
             return;
         }
 
@@ -81,34 +106,59 @@ public final class SpaceSkyboxRenderer {
             vertexBuffer = buildVertexBuffer();
         }
 
-        if (indexBuffer == null) {
-            RenderSystem.AutoStorageIndexBuffer indices =
-                    RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-            indexBuffer = indices.getBuffer(TOTAL_INDEX_COUNT);
-            indexType = indices.type();
-        }
+        RenderSystem.AutoStorageIndexBuffer indices =
+                RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        indexBuffer = indices.getBuffer(TOTAL_INDEX_COUNT);
+        indexType = indices.type();
 
-        // TextureManager.getTexture can create/upload a texture on first lookup.
-        // Resolve every handle before SkyRenderer.render() starts its RenderPass.
+        // TextureManager.getTexture can create/upload on first lookup. Resolve all six pre-pass.
         for (int face = 0; face < FACE_COUNT; face++) {
             TEXTURES[face] = minecraft.getTextureManager().getTexture(FACES[face]);
         }
 
-        // Dynamic uniform allocation may also grow GPU storage; do it pre-pass.
+        // addSkyPass runs while the renderer has the current sky view matrix set up.
+        Matrix4f skyModelView = RenderSystem.getModelViewMatrixCopy();
         dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(
-                RenderSystem.getModelViewMatrixCopy(),
+                skyModelView,
                 WHITE,
                 ZERO,
                 IDENTITY_TEXTURE
         );
+
+        if (!prepareLogWritten) {
+            prepareLogWritten = true;
+            OrbisCraft.LOGGER.info(
+                    "[SpaceSkybox] prepareBeforeSkyPass() ran. vanilla SkyRenderer.prepare observed={}, " +
+                            "vertexBuffer={}, indexBuffer={}, indexType={}, dynamicTransforms={}, textures={}/{}, skyModelView={}",
+                    vanillaPrepareObserved,
+                    vertexBuffer != null,
+                    indexBuffer != null,
+                    indexType != null,
+                    dynamicTransforms != null,
+                    countLoadedTextures(),
+                    FACE_COUNT,
+                    skyModelView
+            );
+        }
     }
 
     /**
-     * Draw-only stage. It must not build meshes, upload buffers, or resolve textures.
+     * Draw-only stage. Returns true only when every resource needed for all six
+     * faces is ready; the mixin must leave vanilla sky rendering intact otherwise.
      */
-    public static void render(RenderPass renderPass) {
-        if (vertexBuffer == null || indexBuffer == null || indexType == null || dynamicTransforms == null) {
-            return;
+    public static boolean render(RenderPass renderPass) {
+        String missing = describeMissingResources();
+        if (!renderLogWritten) {
+            renderLogWritten = true;
+            OrbisCraft.LOGGER.info(
+                    "[SpaceSkybox] render() reached. vanilla SkyRenderer.prepare observed={}, missing={}",
+                    vanillaPrepareObserved,
+                    missing.isEmpty() ? "none" : missing
+            );
+        }
+
+        if (!missing.isEmpty()) {
+            return false;
         }
 
         renderPass.setPipeline(RenderSystem.getCompiledPipeline(SKYBOX_PIPELINE, renderPass.activeSubpass()));
@@ -119,19 +169,11 @@ public final class SpaceSkyboxRenderer {
 
         for (int face = 0; face < FACE_COUNT; face++) {
             TextureHandle texture = TEXTURES[face];
-            if (texture == null) {
-                continue;
-            }
-
             renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
-            renderPass.drawIndexed(
-                    INDICES_PER_FACE,
-                    1,
-                    face * INDICES_PER_FACE,
-                    0,
-                    0
-            );
+            renderPass.drawIndexed(INDICES_PER_FACE, 1, face * INDICES_PER_FACE, 0, 0);
         }
+
+        return true;
     }
 
     /**
@@ -151,6 +193,41 @@ public final class SpaceSkyboxRenderer {
         for (int face = 0; face < TEXTURES.length; face++) {
             TEXTURES[face] = null;
         }
+    }
+
+    private static String describeMissingResources() {
+        StringBuilder missing = new StringBuilder();
+        appendMissing(missing, vertexBuffer == null, "vertexBuffer");
+        appendMissing(missing, indexBuffer == null, "indexBuffer");
+        appendMissing(missing, indexType == null, "indexType");
+        appendMissing(missing, dynamicTransforms == null, "dynamicTransforms");
+
+        for (int face = 0; face < FACE_COUNT; face++) {
+            appendMissing(missing, TEXTURES[face] == null, "texture[" + FACE_NAMES[face] + "]");
+        }
+
+        return missing.toString();
+    }
+
+    private static void appendMissing(StringBuilder missing, boolean isMissing, String name) {
+        if (!isMissing) {
+            return;
+        }
+
+        if (missing.length() > 0) {
+            missing.append(", ");
+        }
+        missing.append(name);
+    }
+
+    private static int countLoadedTextures() {
+        int loaded = 0;
+        for (TextureHandle texture : TEXTURES) {
+            if (texture != null) {
+                loaded++;
+            }
+        }
+        return loaded;
     }
 
     private static GpuBuffer buildVertexBuffer() {
