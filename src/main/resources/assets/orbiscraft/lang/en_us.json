@@ -27,13 +27,17 @@
   "message.orbiscraft.ship.validation.too_large": "Ship validation stopped: the connected platform exceeds the 4,096-tile safety limit.",
   "message.orbiscraft.ship.validation.no_anchor": "Place a Launch Platform anchor connected to the ship, then validate again from the pilot seat.",
   "message.orbiscraft.ship.validation.world_connected": "Ship rejected: more than %1$s blocks are connected. It appears attached to the world; the anchor is now red.",
-  "message.orbiscraft.ship.copy.success": "Copied %1$s connected blocks. Their orientations and block states were preserved.",
+  "message.orbiscraft.ship.copy.success": "Copied %1$s blocks, %2$s block entities and %3$s non-player entities. Inventories and block data were preserved.",
   "message.orbiscraft.ship.copy.no_seat": "No pilot seat was found at the source position.",
   "message.orbiscraft.ship.copy.no_anchor": "The connected structure does not contain a ship anchor.",
   "message.orbiscraft.ship.copy.unloaded": "Copy cancelled: the source or destination reaches an unloaded chunk.",
   "message.orbiscraft.ship.copy.too_large": "The ship exceeds the 4,096 connected-block limit.",
+  "message.orbiscraft.ship.copy.too_many_entities": "The ship contains too many entities to copy safely (limit: 512). No changes were made.",
   "message.orbiscraft.ship.copy.out_of_bounds": "The copy would extend outside the world bounds.",
+  "message.orbiscraft.ship.copy.entity_out_of_bounds": "A copied entity would be outside the destination world bounds.",
   "message.orbiscraft.ship.copy.target_occupied": "The destination area is not empty. No blocks were changed.",
+  "message.orbiscraft.ship.copy.block_entity_failed": "A block inventory or block entity could not be restored. The block copy was rolled back.",
+  "message.orbiscraft.ship.copy.entity_failed": "An entity could not be copied. Spawned copies and destination blocks were rolled back.",
   "message.orbiscraft.ship.copy.placement_failed": "The copy could not be completed. Partial placement was rolled back.",
   "message.orbiscraft.ship.copy.permission": "Only an operator can copy ships."
 }
