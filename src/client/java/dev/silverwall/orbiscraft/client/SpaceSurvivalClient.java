@@ -76,6 +76,10 @@ public final class SpaceSurvivalClient {
             calmCountdown = CALM_INTERVAL;
             stopCalm(mc);
         }
+        if (!PlayerAirSystem.hasNoAtmosphere(mc.level, player.blockPosition())) {
+            stopAll(mc);
+        }
+
         previousAsphyxia = asphyxia;
         wasBreathingCalmly = calmAllowed;
     }
