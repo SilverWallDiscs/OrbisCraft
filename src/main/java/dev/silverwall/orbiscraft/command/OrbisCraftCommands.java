@@ -1,11 +1,17 @@
 package dev.silverwall.orbiscraft.command;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+import dev.silverwall.orbiscraft.OrbisCraft;
 import net.minecraft.commands.arguments.IntegerArgument;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -14,6 +20,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * Diagnostic commands for OrbisCraft survival systems and ship construction.
@@ -139,80 +147,50 @@ public final class OrbisCraftCommands {
                                                                                                                 return 0;
                                                                                                             }
 
-                                                                                                            ServerLevel sourceLevel = DimensionArgument.getDimension(context, "sourceDimension");
+                                                                                                            ServerLevel sourceLevel = DimensionArgument.getDimension(
+                                                                                                                    context, "sourceDimension");
                                                                                                             ServerLevel destinationLevel = DimensionArgument.getDimension(
                                                                                                                     context, "destinationDimension");
-                                                                                                            BlockPos sourceAnchor =
-                                                                                                                    BlockPosArgument.getBlockPos(
-                                                                                                                            context, "sourceAnchor");
-                                                                                                            if (!sourceLevel.isInWorldBounds(sourceAnchor)
-                                                                                                                    || !sourceLevel.hasChunkAt(sourceAnchor)
-                                                                                                                    || !sourceLevel.getBlockState(sourceAnchor)
-                                                                                                                            .is(ModBlocks.LAUNCH_PLATFORM)) {
+                                                                                                            if (player.level() != sourceLevel) {
                                                                                                                 context.getSource().sendFailure(
                                                                                                                         Component.translatable(
-                                                                                                                                "message.orbiscraft.ship.travel.no_anchor"));
+                                                                                                                                "message.orbiscraft.ship.travel.source_dimension_required"));
                                                                                                                 return 0;
                                                                                                             }
 
-                                                                                                            String sourceDimension = sourceLevel.dimension().identifier().toString();
-                                                                                                            String destinationDimension =
-                                                                                                                    destinationLevel.dimension().identifier().toString();
+                                                                                                            BlockPos sourceAnchor =
+                                                                                                                    BlockPosArgument.getBlockPos(
+                                                                                                                            context, "sourceAnchor");
                                                                                                             BlockPos destinationAnchor =
                                                                                                                     BlockPosArgument.getBlockPos(
                                                                                                                             context, "destinationAnchor");
-                                                                                                            ShipBlueprint.DestinationCheck destinationCheck =
-                                                                                                                    ShipBlueprint.validateDestination(
+                                                                                                            int durationTicks = IntegerArgument.getInteger(
+                                                                                                                    context, "durationTicks");
+
+                                                                                                            ShipBlueprint.DestinationPlan plan =
+                                                                                                                    ShipBlueprint.prepareDestination(
                                                                                                                             sourceLevel,
                                                                                                                             sourceAnchor,
                                                                                                                             destinationLevel,
                                                                                                                             destinationAnchor
                                                                                                                     );
-                                                                                                            if (!destinationCheck.success()) {
+                                                                                                            if (!plan.success()) {
                                                                                                                 context.getSource().sendFailure(
-                                                                                                                        travelDestinationFailureMessage(
-                                                                                                                                destinationCheck.failure()
-                                                                                                                        )
+                                                                                                                        travelDestinationFailureMessage(plan.failure())
                                                                                                                 );
                                                                                                                 return 0;
                                                                                                             }
 
-                                                                                                            int durationTicks =
-                                                                                                                    IntegerArgument.getInteger(
-                                                                                                                            context, "durationTicks");
-
-                                                                                                            ShipTravelSavedData data =
-                                                                                                                    ShipTravelSavedData.get(
-                                                                                                                            context.getSource().getServer());
-                                                                                                            boolean started = data.beginSimulation(
-                                                                                                                    sourceDimension,
-                                                                                                                    sourceAnchor,
-                                                                                                                    destinationDimension,
+                                                                                                            startTravelDestinationPreflight(
+                                                                                                                    context.getSource(),
+                                                                                                                    destinationLevel,
                                                                                                                     destinationAnchor,
-                                                                                                                    durationTicks,
-                                                                                                                    context.getSource().getServer()
-                                                                                                                            .overworld().getGameTime()
+                                                                                                                    plan,
+                                                                                                                    sourceLevel.dimension().identifier().toString(),
+                                                                                                                    destinationLevel.dimension().identifier().toString(),
+                                                                                                                    sourceAnchor,
+                                                                                                                    durationTicks
                                                                                                             );
-                                                                                                            if (!started) {
-                                                                                                                context.getSource().sendFailure(
-                                                                                                                        Component.translatable(
-                                                                                                                                "message.orbiscraft.ship.travel.already_active"));
-                                                                                                                return 0;
-                                                                                                            }
-
-                                                                                                            context.getSource().sendSuccess(
-                                                                                                                    () -> Component.translatable(
-                                                                                                                            "message.orbiscraft.ship.travel.destination_clear",
-                                                                                                                            destinationCheck.checkedBlocks(),
-                                                                                                                            destinationCheck.checkedBlockEntities(),
-                                                                                                                            destinationCheck.checkedEntities()
-                                                                                                                    ),
-                                                                                                                    false
-                                                                                                            );
-                                                                                                            Component message = Component.translatable(
-                                                                                                                    "message.orbiscraft.ship.travel.started",
-                                                                                                                    durationTicks / 20);
-                                                                                                            context.getSource().sendSuccess(() -> message, false);
                                                                                                             return 1;
                                                                                                         })
                                                                                                 )
@@ -246,6 +224,104 @@ public final class OrbisCraftCommands {
                                 )
                 )
         );
+    }
+
+    private static void startTravelDestinationPreflight(
+            CommandSourceStack source,
+            ServerLevel destinationLevel,
+            BlockPos destinationAnchor,
+            ShipBlueprint.DestinationPlan plan,
+            String sourceDimension,
+            String destinationDimension,
+            BlockPos sourceAnchor,
+            int durationTicks
+    ) {
+        MinecraftServer server = source.getServer();
+        List<CompletableFuture<?>> loading = new ArrayList<>();
+        for (ChunkPos chunkPos : plan.requiredChunks()) {
+            loading.add(destinationLevel.getChunkSource().addTicketAndLoadWithRadius(
+                    TicketType.PORTAL,
+                    chunkPos,
+                    0
+            ));
+        }
+
+        source.sendSuccess(
+                () -> Component.translatable(
+                        "message.orbiscraft.ship.travel.preparing_destination",
+                        plan.requiredChunks().size()
+                ),
+                false
+        );
+
+        CompletableFuture.allOf(loading.toArray(CompletableFuture[]::new))
+                .whenComplete((ignored, error) -> server.execute(() -> {
+                    try {
+                        if (error != null) {
+                            source.sendFailure(Component.translatable(
+                                    "message.orbiscraft.ship.travel.destination_loading_failed"));
+                            return;
+                        }
+
+                        ShipBlueprint.DestinationCheck destinationCheck =
+                                ShipBlueprint.validateDestination(
+                                        plan,
+                                        destinationLevel,
+                                        destinationAnchor
+                                );
+                        if (!destinationCheck.success()) {
+                            source.sendFailure(
+                                    travelDestinationFailureMessage(destinationCheck.failure())
+                            );
+                            return;
+                        }
+
+                        ShipTravelSavedData data = ShipTravelSavedData.get(server);
+                        boolean started = data.beginSimulation(
+                                sourceDimension,
+                                sourceAnchor,
+                                destinationDimension,
+                                destinationAnchor,
+                                durationTicks,
+                                server.overworld().getGameTime()
+                        );
+                        if (!started) {
+                            source.sendFailure(Component.translatable(
+                                    "message.orbiscraft.ship.travel.already_active"));
+                            return;
+                        }
+
+                        source.sendSuccess(
+                                () -> Component.translatable(
+                                        "message.orbiscraft.ship.travel.destination_clear",
+                                        destinationCheck.checkedBlocks(),
+                                        destinationCheck.checkedBlockEntities(),
+                                        destinationCheck.checkedEntities()
+                                ),
+                                false
+                        );
+                        source.sendSuccess(
+                                () -> Component.translatable(
+                                        "message.orbiscraft.ship.travel.started",
+                                        durationTicks / 20
+                                ),
+                                false
+                        );
+                    } catch (RuntimeException exception) {
+                        OrbisCraft.LOGGER.error("Could not finish ship landing preflight", exception);
+                        source.sendFailure(Component.translatable(
+                                "message.orbiscraft.ship.travel.destination_loading_failed"));
+                    } finally {
+                        // These are temporary loading tickets, not persistent /forceload chunks.
+                        for (ChunkPos chunkPos : plan.requiredChunks()) {
+                            destinationLevel.getChunkSource().removeTicketWithRadius(
+                                    TicketType.PORTAL,
+                                    chunkPos,
+                                    0
+                            );
+                        }
+                    }
+                }));
     }
 
     private static boolean isOperator(ServerPlayer player, MinecraftServer server) {
