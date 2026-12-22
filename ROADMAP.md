@@ -50,7 +50,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Registrar `orbiscraft:space` y su tipo de dimensión con vacío, sin luz del cielo y sin generación de terreno.~~
   - ~~Añadir un generador plano sin capas usando el bioma vacío `minecraft:the_void`.~~
   - Corregir y validar el renderizado del cielo con las seis caras originales de `assets/textures/environment/skybox_space/`.
-  - Corrección 0.5.2: usar `OverlayTexture.NO_OVERLAY` en los vértices del skybox para evitar el overlay de entidades.
+  - ~~Corrección 0.5.2: usar `OverlayTexture.NO_OVERLAY` en los vértices del skybox para evitar el overlay de entidades.~~
   - ~~Documentar el comando de acceso para pruebas: `/execute in orbiscraft:space run tp @s 0 100 0`.~~
 - **2.2** Comprobar si el jugador está en una sala con oxígeno.
 - **2.3** Barra de aire y daño gradual.
