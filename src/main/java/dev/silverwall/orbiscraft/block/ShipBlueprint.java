@@ -11,6 +11,7 @@ import java.util.UUID;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -172,11 +173,10 @@ public final class ShipBlueprint {
     }
 
     /**
-     * Checks whether the complete connected ship can fit at a destination
-     * anchor in another dimension. This method is read-only: it never places
-     * blocks, spawns entities, or force-loads destination chunks.
+     * Captures the complete ship while the player is near its source, then
+     * calculates the exact destination chunks that must be prepared.
      */
-    public static DestinationCheck validateDestination(
+    public static DestinationPlan prepareDestination(
             ServerLevel sourceLevel,
             BlockPos sourceAnchorPos,
             ServerLevel destinationLevel,
@@ -184,15 +184,68 @@ public final class ShipBlueprint {
     ) {
         CaptureResult capture = captureFromAnchor(sourceLevel, sourceAnchorPos);
         if (!capture.success()) {
-            return DestinationCheck.failure(capture.failure());
+            Failure failure = capture.failure() == Failure.UNLOADED_CHUNK
+                    ? Failure.SOURCE_UNLOADED_CHUNK
+                    : capture.failure();
+            return DestinationPlan.failure(failure);
         }
 
         ShipBlueprintData blueprint = capture.blueprint();
+        Set<ChunkPos> requiredChunks = new HashSet<>();
+
         for (BlueprintBlock block : blueprint.blocks()) {
             BlockPos destination = destinationAnchorPos.offset(block.relativePos());
             if (!destinationLevel.isInWorldBounds(destination)) {
-                return DestinationCheck.failure(Failure.TARGET_OUT_OF_BOUNDS);
+                return DestinationPlan.failure(Failure.TARGET_OUT_OF_BOUNDS);
             }
+            requiredChunks.add(new ChunkPos(destination));
+        }
+
+        for (BlueprintEntity entity : blueprint.entities()) {
+            for (BlockPos relativePosition : entity.relativePositions()) {
+                BlockPos destination = destinationAnchorPos.offset(relativePosition);
+                if (!destinationLevel.isInWorldBounds(destination)) {
+                    return DestinationPlan.failure(Failure.ENTITY_OUT_OF_BOUNDS);
+                }
+                requiredChunks.add(new ChunkPos(destination));
+            }
+        }
+
+        if (requiredChunks.size() > MAX_DESTINATION_CHUNKS) {
+            return DestinationPlan.failure(Failure.DESTINATION_TOO_MANY_CHUNKS);
+        }
+
+        int blockEntities = (int) blueprint.blocks().stream()
+                .filter(block -> block.blockEntityData() != null)
+                .count();
+        int entities = blueprint.entities().stream()
+                .mapToInt(BlueprintEntity::entityCount)
+                .sum();
+
+        return DestinationPlan.success(
+                blueprint,
+                List.copyOf(requiredChunks),
+                blockEntities,
+                entities
+        );
+    }
+
+    /**
+     * Runs after the destination chunk tickets have completed. This method
+     * only reads the destination and never places blocks or spawns entities.
+     */
+    public static DestinationCheck validateDestination(
+            DestinationPlan plan,
+            ServerLevel destinationLevel,
+            BlockPos destinationAnchorPos
+    ) {
+        if (!plan.success()) {
+            return DestinationCheck.failure(plan.failure());
+        }
+
+        ShipBlueprintData blueprint = plan.blueprint();
+        for (BlueprintBlock block : blueprint.blocks()) {
+            BlockPos destination = destinationAnchorPos.offset(block.relativePos());
             if (!destinationLevel.hasChunkAt(destination)) {
                 return DestinationCheck.failure(Failure.UNLOADED_CHUNK);
             }
@@ -204,23 +257,20 @@ public final class ShipBlueprint {
         for (BlueprintEntity entity : blueprint.entities()) {
             for (BlockPos relativePosition : entity.relativePositions()) {
                 BlockPos destination = destinationAnchorPos.offset(relativePosition);
-                if (!destinationLevel.isInWorldBounds(destination)) {
-                    return DestinationCheck.failure(Failure.ENTITY_OUT_OF_BOUNDS);
-                }
                 if (!destinationLevel.hasChunkAt(destination)) {
                     return DestinationCheck.failure(Failure.UNLOADED_CHUNK);
                 }
             }
         }
 
-        int blockEntities = (int) blueprint.blocks().stream()
-                .filter(block -> block.blockEntityData() != null)
-                .count();
-        int entities = blueprint.entities().stream()
-                .mapToInt(BlueprintEntity::entityCount)
-                .sum();
-        return DestinationCheck.success(blueprint.blocks().size(), blockEntities, entities);
+        return DestinationCheck.success(
+                blueprint.blocks().size(),
+                plan.checkedBlockEntities(),
+                plan.checkedEntities()
+        );
     }
+
+    private static final int MAX_DESTINATION_CHUNKS = 256;
 
     private static CaptureResult capture(ServerLevel level, BlockPos pilotSeatPos) {
         if (!level.isInWorldBounds(pilotSeatPos)
@@ -494,6 +544,71 @@ public final class ShipBlueprint {
         }
     }
 
+    public static final class DestinationPlan {
+        private final Failure failure;
+        private final ShipBlueprintData blueprint;
+        private final List<ChunkPos> requiredChunks;
+        private final int checkedBlockEntities;
+        private final int checkedEntities;
+
+        private DestinationPlan(
+                Failure failure,
+                ShipBlueprintData blueprint,
+                List<ChunkPos> requiredChunks,
+                int checkedBlockEntities,
+                int checkedEntities
+        ) {
+            this.failure = failure;
+            this.blueprint = blueprint;
+            this.requiredChunks = requiredChunks;
+            this.checkedBlockEntities = checkedBlockEntities;
+            this.checkedEntities = checkedEntities;
+        }
+
+        public boolean success() {
+            return failure == Failure.NONE && blueprint != null;
+        }
+
+        public Failure failure() {
+            return failure;
+        }
+
+        public List<ChunkPos> requiredChunks() {
+            return requiredChunks;
+        }
+
+        private ShipBlueprintData blueprint() {
+            return blueprint;
+        }
+
+        private int checkedBlockEntities() {
+            return checkedBlockEntities;
+        }
+
+        private int checkedEntities() {
+            return checkedEntities;
+        }
+
+        private static DestinationPlan success(
+                ShipBlueprintData blueprint,
+                List<ChunkPos> requiredChunks,
+                int blockEntities,
+                int entities
+        ) {
+            return new DestinationPlan(
+                    Failure.NONE,
+                    blueprint,
+                    requiredChunks,
+                    blockEntities,
+                    entities
+            );
+        }
+
+        private static DestinationPlan failure(Failure failure) {
+            return new DestinationPlan(failure, null, List.of(), 0, 0);
+        }
+    }
+
     public record DestinationCheck(
             Failure failure,
             int checkedBlocks,
@@ -537,6 +652,8 @@ public final class ShipBlueprint {
         NO_PILOT_SEAT,
         NO_ANCHOR,
         UNLOADED_CHUNK,
+        SOURCE_UNLOADED_CHUNK,
+        DESTINATION_TOO_MANY_CHUNKS,
         TOO_LARGE,
         TOO_MANY_ENTITIES,
         TARGET_OUT_OF_BOUNDS,
