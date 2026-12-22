@@ -79,4 +79,6 @@ Cómo subir cada número:
 - **Menor** (`1.1.0`): añades funciones sin romper los mundos existentes.
 - **Mayor** (`2.0.0`): haces cambios incompatibles, por ejemplo una nueva forma de guardar naves que no carga las anteriores.
 
+IMPORTANTE... ASEGURATE DE TACHAR LO QUE TENGAS LISTO
+
 Las subfases no necesitan número propio. Si quieres publicar una para que la prueben, usa algo como `0.2.0-alpha.1`. También conviene añadir la versión de Minecraft al final: `1.0.0+26.4`.
