@@ -161,6 +161,22 @@ public final class OrbisCraftCommands {
                                                                                                             BlockPos destinationAnchor =
                                                                                                                     BlockPosArgument.getBlockPos(
                                                                                                                             context, "destinationAnchor");
+                                                                                                            ShipBlueprint.DestinationCheck destinationCheck =
+                                                                                                                    ShipBlueprint.validateDestination(
+                                                                                                                            sourceLevel,
+                                                                                                                            sourceAnchor,
+                                                                                                                            destinationLevel,
+                                                                                                                            destinationAnchor
+                                                                                                                    );
+                                                                                                            if (!destinationCheck.success()) {
+                                                                                                                context.getSource().sendFailure(
+                                                                                                                        travelDestinationFailureMessage(
+                                                                                                                                destinationCheck.failure()
+                                                                                                                        )
+                                                                                                                );
+                                                                                                                return 0;
+                                                                                                            }
+
                                                                                                             int durationTicks =
                                                                                                                     IntegerArgument.getInteger(
                                                                                                                             context, "durationTicks");
@@ -229,6 +245,23 @@ public final class OrbisCraftCommands {
 
     private static String formatPos(BlockPos pos) {
         return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
+    }
+
+    private static Component travelDestinationFailureMessage(ShipBlueprint.Failure failure) {
+        return Component.translatable(switch (failure) {
+            case NO_PILOT_SEAT -> "message.orbiscraft.ship.travel.no_seat";
+            case NO_ANCHOR -> "message.orbiscraft.ship.travel.no_anchor";
+            case UNLOADED_CHUNK -> "message.orbiscraft.ship.travel.destination_unloaded";
+            case TOO_LARGE -> "message.orbiscraft.ship.travel.ship_too_large";
+            case TOO_MANY_ENTITIES -> "message.orbiscraft.ship.travel.ship_too_many_entities";
+            case TARGET_OUT_OF_BOUNDS -> "message.orbiscraft.ship.travel.destination_out_of_bounds";
+            case TARGET_OCCUPIED -> "message.orbiscraft.ship.travel.destination_occupied";
+            case ENTITY_OUT_OF_BOUNDS -> "message.orbiscraft.ship.travel.destination_entity_out_of_bounds";
+            case BLOCK_ENTITY_RESTORE_FAILED -> "message.orbiscraft.ship.travel.preflight_failed";
+            case ENTITY_LOAD_FAILED -> "message.orbiscraft.ship.travel.preflight_failed";
+            case PLACEMENT_FAILED -> "message.orbiscraft.ship.travel.preflight_failed";
+            case NONE -> "message.orbiscraft.ship.travel.preflight_failed";
+        });
     }
 
     private static Component copyFailureMessage(ShipBlueprint.Failure failure) {
