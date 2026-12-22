@@ -27,13 +27,17 @@
   "message.orbiscraft.ship.validation.too_large": "Validación detenida: la plataforma conectada supera el límite de seguridad de 4.096 losetas.",
   "message.orbiscraft.ship.validation.no_anchor": "Coloca un bloque de Plataforma de lanzamiento conectado a la nave y vuelve a validar desde el asiento.",
   "message.orbiscraft.ship.validation.world_connected": "Nave rechazada: hay más de %1$s bloques conectados. Parece estar unida al mundo; el anclaje se marcó en rojo.",
-  "message.orbiscraft.ship.copy.success": "Se copiaron %1$s bloques conectados. Se conservaron sus orientaciones y estados.",
+  "message.orbiscraft.ship.copy.success": "Se copiaron %1$s bloques, %2$s bloques de entidad y %3$s entidades que no son jugadores. Se conservaron inventarios y datos internos.",
   "message.orbiscraft.ship.copy.no_seat": "No se encontró un asiento de piloto en la posición de origen.",
   "message.orbiscraft.ship.copy.no_anchor": "La estructura conectada no contiene un bloque de anclaje.",
   "message.orbiscraft.ship.copy.unloaded": "La copia se canceló: el origen o el destino alcanza un chunk que no está cargado.",
   "message.orbiscraft.ship.copy.too_large": "La nave supera el límite de 4.096 bloques conectados.",
+  "message.orbiscraft.ship.copy.too_many_entities": "La nave contiene demasiadas entidades para copiarla con seguridad (límite: 512). No se modificó nada.",
   "message.orbiscraft.ship.copy.out_of_bounds": "La copia quedaría fuera de los límites del mundo.",
+  "message.orbiscraft.ship.copy.entity_out_of_bounds": "Una entidad copiada quedaría fuera de los límites del destino.",
   "message.orbiscraft.ship.copy.target_occupied": "La zona de destino no está vacía. No se modificó ningún bloque.",
+  "message.orbiscraft.ship.copy.block_entity_failed": "No se pudieron restaurar los datos de un inventario o bloque de entidad. Se revirtió la copia.",
+  "message.orbiscraft.ship.copy.entity_failed": "No se pudo copiar una entidad. Se revirtieron las entidades añadidas y los bloques de destino.",
   "message.orbiscraft.ship.copy.placement_failed": "No se pudo completar la copia. Se revirtió la colocación parcial.",
   "message.orbiscraft.ship.copy.permission": "Solo un operador puede ejecutar la copia de naves."
 }
