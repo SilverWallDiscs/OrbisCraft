@@ -1,9 +1,11 @@
 package dev.silverwall.nocraftsky.mixin;
 
-import dev.silverwall.nocraftsky.config.NoCraftsSkyConfig;
 import dev.silverwall.nocraftsky.world.ChunkLoadingHelper;
+import dev.silverwall.nocraftsky.world.Planet;
+import dev.silverwall.nocraftsky.world.SectorTracker;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,42 +24,23 @@ public abstract class ServerPlayerEntityMixin {
         ServerPlayerEntity player = (ServerPlayerEntity) (Object) this;
         ServerWorld world = player.getServerWorld();
 
-        // Only apply wrap-around in our custom dimension (or overworld if using planet generator)
-        // For now, apply it everywhere — Phase 3 will add per-planet checks
-        
-        NoCraftsSkyConfig config = NoCraftsSkyConfig.getInstance();
-        int planetSize = config.planetSize;
+        // Update the player's current sector
+        SectorTracker.updateSector(player);
 
+        // Get the planet the player is currently on
+        Planet currentPlanet = SectorTracker.getCurrentPlanet(player);
+        if (currentPlanet == null) {
+            // Player is in void space between planets — no wrap-around
+            return;
+        }
+
+        // Check if player needs wrap-around on this planet
         Vec3d pos = player.getPos();
-        double x = pos.x;
-        double z = pos.z;
-        double y = pos.y;
+        BlockPos wrappedPos = currentPlanet.wrapAround(pos.x, pos.z);
 
-        boolean wrapped = false;
-        double newX = x;
-        double newZ = z;
-
-        // Check X axis
-        if (x < 0) {
-            newX = planetSize + (x % planetSize);
-            wrapped = true;
-        } else if (x >= planetSize) {
-            newX = x % planetSize;
-            wrapped = true;
-        }
-
-        // Check Z axis
-        if (z < 0) {
-            newZ = planetSize + (z % planetSize);
-            wrapped = true;
-        } else if (z >= planetSize) {
-            newZ = z % planetSize;
-            wrapped = true;
-        }
-
-        if (wrapped) {
+        if (wrappedPos != null) {
             // Pre-load chunks at destination to avoid black screen
-            ChunkPos destChunk = new ChunkPos((int) Math.floor(newX / 16.0), (int) Math.floor(newZ / 16.0));
+            ChunkPos destChunk = new ChunkPos(wrappedPos.getX() >> 4, wrappedPos.getZ() >> 4);
             ChunkLoadingHelper.forceLoadChunk(world, destChunk.x, destChunk.z);
 
             // Preserve velocity and rotation
@@ -65,7 +48,7 @@ public abstract class ServerPlayerEntityMixin {
             float yaw = player.getYaw();
             float pitch = player.getPitch();
 
-            player.teleport(world, newX, y, newZ, yaw, pitch);
+            player.teleport(world, wrappedPos.getX() + 0.5, pos.y, wrappedPos.getZ() + 0.5, yaw, pitch);
             player.setVelocity(velocity);
         }
     }

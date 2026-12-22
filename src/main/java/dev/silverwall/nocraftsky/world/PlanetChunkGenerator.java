@@ -26,8 +26,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Custom ChunkGenerator that produces a finite square planet.
- * Chunks outside the planetSize boundary are filled with air (void).
+ * Custom ChunkGenerator that produces multiple finite square planets.
+ * Chunks outside all planet boundaries are filled with air (void).
  */
 public class PlanetChunkGenerator extends ChunkGenerator {
 
@@ -91,7 +91,8 @@ public class PlanetChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getHeight(int x, int z, Heightmap.Type heightmap, HeightLimitView world, NoiseConfig noiseConfig) {
-        if (!isInsidePlanet(x, z)) {
+        Planet planet = PlanetRegistry.getPlanetAt(x, z);
+        if (planet == null) {
             return world.getBottomY(); // void
         }
         // Simple heightmap: flat at y=64 for now
@@ -101,8 +102,10 @@ public class PlanetChunkGenerator extends ChunkGenerator {
     @Override
     public VerticalBlockSample getColumnSample(int x, int z, HeightLimitView world, NoiseConfig noiseConfig) {
         BlockState[] column = new BlockState[world.getHeight()];
-        if (!isInsidePlanet(x, z)) {
-            // Fill with air
+        
+        Planet planet = PlanetRegistry.getPlanetAt(x, z);
+        if (planet == null) {
+            // Outside all planets: fill with air
             for (int i = 0; i < column.length; i++) {
                 column[i] = Blocks.AIR.getDefaultState();
             }
@@ -127,8 +130,14 @@ public class PlanetChunkGenerator extends ChunkGenerator {
     @Override
     public void getDebugHudText(List<String> text, NoiseConfig noiseConfig, BlockPos pos) {
         text.add("NoCraftsSky: PlanetChunkGenerator");
-        text.add("Planet size: " + planetSize + "x" + planetSize);
-        text.add("Inside planet: " + isInsidePlanet(pos.getX(), pos.getZ()));
+        Planet planet = PlanetRegistry.getPlanetAt(pos.getX(), pos.getZ());
+        if (planet != null) {
+            text.add("Planet: " + planet.getId() + " (" + planet.getType() + ")");
+            BlockPos local = planet.worldToLocal(pos.getX(), pos.getZ());
+            text.add("Local coords: " + local.getX() + ", " + local.getZ());
+        } else {
+            text.add("Planet: VOID (between planets)");
+        }
     }
 
     // --- Internal helpers ---
@@ -150,12 +159,15 @@ public class PlanetChunkGenerator extends ChunkGenerator {
                 int worldX = startX + localX;
                 int worldZ = startZ + localZ;
 
-                if (!isInsidePlanet(worldX, worldZ)) {
-                    // Outside planet boundary: leave as air
+                // Check which planet this position belongs to
+                Planet planet = PlanetRegistry.getPlanetAt(worldX, worldZ);
+                if (planet == null) {
+                    // Outside all planet boundaries: leave as air (void)
                     continue;
                 }
 
                 // Simple flat planet: bedrock at bottom, stone up to y=62, grass at 63
+                // Phase 7 will add procedural generation based on planet.getType() and planet.getSeed()
                 BlockPos.Mutable pos = new BlockPos.Mutable(localX, 0, localZ);
 
                 for (int y = chunk.getBottomY(); y < chunk.getTopY(); y++) {
@@ -184,12 +196,5 @@ public class PlanetChunkGenerator extends ChunkGenerator {
                 Heightmap.Type.OCEAN_FLOOR,
                 Heightmap.Type.WORLD_SURFACE
         ));
-    }
-
-    /**
-     * Check if world coordinates are inside the planet boundary.
-     */
-    private boolean isInsidePlanet(int x, int z) {
-        return x >= 0 && x < planetSize && z >= 0 && z < planetSize;
     }
 }
