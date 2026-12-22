@@ -122,8 +122,10 @@ public final class SpaceSurvivalClient {
     private static void renderHelmetOverlay(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !mc.player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET)) return;
+        // Source dimensions match the 240x135 PNG; destination dimensions fill the GUI,
+        // intentionally stretching the helmet glass to the current screen aspect ratio.
         graphics.blit(GuiPipeline.TEXTURED, HELMET_OVERLAY, 0, 0, 0.0F, 0.0F,
-                graphics.guiWidth(), graphics.guiHeight(), graphics.guiWidth(), graphics.guiHeight());
+                graphics.guiWidth(), graphics.guiHeight(), 240, 135, 240, 135);
     }
 
     private static void renderBlackout(GuiGraphicsExtractor graphics) {

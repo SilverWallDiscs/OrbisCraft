@@ -81,7 +81,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - Mantener sonido, overlay y oscurecimiento locales al jugador afectado mediante estado sincronizado individual.
   - **Pendiente:** barra de durabilidad del traje y desgaste al recibir daño.
 
-**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. El nuevo sistema de oxígeno/asfixia y el overlay están implementados en código; quedan pendientes la CI y la validación manual. La barra de durabilidad y las fases 2.5–2.6 siguen pendientes.
+**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. El nuevo sistema de oxígeno/asfixia, los audios y el overlay están implementados y la CI está aprobada; queda pendiente la validación manual dentro del juego. La barra de durabilidad y las fases 2.5–2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
