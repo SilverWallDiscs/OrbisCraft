@@ -5,10 +5,10 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 ## Fase 0: Proyecto (0.1.0)
 
 - **0.1** Crear la plantilla Fabric 26.4 y abrir el juego.
-- **0.2** Registrar oxigenador, asiento, propulsor, plataforma y traje, con pestaña creativa.
+- **0.2** Registrar oxigenador, asiento, propulsor, puerta sellada, plataforma y traje, con pestaña creativa.
   - ~~Texturas de oxigenador, asiento y plataforma.~~
   - ~~Iconos del traje, tanque de oxígeno y cristal de combustible.~~
-  - Textura del propulsor.
+  - Texturas del propulsor y de la puerta sellada.
   - Texturas del traje puesto en el personaje.
   - Modelos `.json`.
 
@@ -17,7 +17,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 ## Fase 1: Oxígeno (0.2.0)
 
 - **1.1** Escanear el aire conectado al oxigenador, con un límite máximo. Solo produce oxígeno si hay plantas, hojas, árboles jóvenes o musgo **dentro de la sala sellada**. Valor inicial sugerido: 1 planta por cada 16 bloques de aire.
-- **1.2** Definir qué sella (caras completas, vidrio y puertas cerradas) y mostrar cómo se llena la sala: partículas que avanzan desde el oxigenador y un porcentaje en pantalla.
+- **1.2** Definir qué sella (caras completas, vidrio y la puerta sellada cerrada; las puertas normales dejan escapar el aire) y mostrar cómo se llena la sala: una burbuja translúcida que crece desde el oxigenador, se amolda a los bloques, y un porcentaje en pantalla.
 - **1.3** Recalcular solo cuando cambie un bloque de la sala.
 - **1.4** Mostrar partículas donde esté la fuga.
 
@@ -28,7 +28,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **2.1** Crear la dimensión de espacio, vacía y con cielo estrellado.
 - **2.2** Comprobar si el jugador está en una sala con oxígeno.
 - **2.3** Barra de aire y daño gradual.
-- **2.4** Traje con dos barras: **oxígeno** (se gasta al respirar fuera de una sala presurizada) y **durabilidad** la default de minecraft claro (baja al recibir daño).
+- **2.4** Traje con dos barras: **oxígeno** (se gasta al respirar fuera de una sala presurizada) y **durabilidad** (baja al recibir daño).
 - **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
 
@@ -36,7 +36,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 ## Fase 3: Esclusa (0.4.0)
 
-- **3.1** Tratar cada lado de una puerta como una habitación distinta.
+- **3.1** Tratar cada lado de una puerta sellada como una habitación distinta. Con la puerta abierta, el oxígeno pasa a la otra sala. Al cerrarla, la sala que no tiene oxigenador se queda sin oxígeno.
 - **3.2** Despresurizar al conectar con el vacío.
 - **3.3** Indicador y sonido de alarma.
 
