@@ -68,12 +68,18 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 ## Fase 4: Nave (1.0.0)
 
-- **4.1** Plataforma de construcción formada por bloques contiguos en un mismo nivel; los bordes compartidos se ocultan y un borde luminoso cian muestra el perímetro exterior del área.
+- **4.1** ~~Plataforma de construcción formada por bloques contiguos en un mismo nivel; los bordes compartidos se ocultan y un borde luminoso cian muestra el perímetro exterior del área.~~
 - **4.2** Validar asiento, oxigenador, sala sellada y propulsores (1 por cada 32 bloques, redondeando hacia arriba).
+  - Al hacer clic derecho con la mano vacía en el asiento, validar en el servidor la plataforma conectada que tiene debajo.
+  - El asiento, el oxigenador y los propulsores se cuentan cuando están directamente encima de una loseta de esa plataforma.
+  - Exigir al menos un asiento, un oxigenador con una sala actualmente sellada y `ceil(losetas / 32)` propulsores.
+  - Limitar el recorrido a 4.096 losetas y no cargar chunks a la fuerza; informar si hay chunks sin cargar.
 - **4.3** Copiar bloques con su orientación.
 - **4.4** Copiar cofres, hornos y entidades.
 - **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra. (referir a 4.6.1)
 - **4.6** Aterrizar, revisando que el destino esté libre.
+
+**Estado de la fase 4:** 4.1 implementada, CI aprobada y validada manualmente por el usuario el 22 de diciembre de 2026. 4.2 implementada y con build/CI pendiente de esta entrega; su validación manual queda pendiente.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -182,4 +188,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la plataforma conectada de la fase 4.1: el perímetro luminoso debe seguir exactamente el contorno de las losetas, ocultar bordes compartidos y actualizarse al colocar o romper plataformas. Después, continuar con la validación de nave de la fase 4.2.
+Validar en juego la fase 4.2: comprobar el asiento, el oxigenador y su sala sellada, y la cantidad mínima de propulsores (uno por cada 32 losetas de plataforma, redondeando hacia arriba).

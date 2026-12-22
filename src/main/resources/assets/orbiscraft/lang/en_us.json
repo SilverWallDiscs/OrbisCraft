@@ -17,5 +17,12 @@
   "commands.orbiscraft.air.breathable": "You are inside a room with breathable oxygen.",
   "commands.orbiscraft.air.none": "No breathable room oxygen detected at your position.",
   "hud.orbiscraft.oxygen": "OXYGEN",
-  "hud.orbiscraft.airlock_warning": "AIRLOCK ALERT — PRESSURE LOSS"
+  "hud.orbiscraft.airlock_warning": "AIRLOCK ALERT — PRESSURE LOSS",
+  "message.orbiscraft.ship.validation.success": "Ship validated: %1$s platform blocks, %2$s/%3$s thrusters. Pilot seat and a sealed oxygenator room are present.",
+  "message.orbiscraft.ship.validation.failed": "Ship not ready: %1$s platform blocks; pilot seat: %2$s; oxygenator: %3$s; sealed room: %4$s; thrusters: %5$s/%6$s.",
+  "message.orbiscraft.ship.validation.present": "OK",
+  "message.orbiscraft.ship.validation.missing": "MISSING",
+  "message.orbiscraft.ship.validation.no_platform": "Place the pilot seat directly above a launch platform tile to validate the ship.",
+  "message.orbiscraft.ship.validation.unloaded": "Ship validation stopped: a connected platform edge is in an unloaded chunk. Move closer and try again.",
+  "message.orbiscraft.ship.validation.too_large": "Ship validation stopped: the connected platform exceeds the 4,096-tile safety limit."
 }

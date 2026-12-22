@@ -5,6 +5,7 @@ import java.util.function.Function;
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.block.LaunchPlatformBlock;
 import dev.silverwall.orbiscraft.block.OxygenatorBlock;
+import dev.silverwall.orbiscraft.block.PilotSeatBlock;
 import dev.silverwall.orbiscraft.block.SealedDoorBlock;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,7 +29,7 @@ public final class ModBlocks {
 
     public static final Block PILOT_SEAT = register(
             "pilot_seat",
-            Block::new,
+            PilotSeatBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
