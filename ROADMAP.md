@@ -64,9 +64,9 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Exponer `/orbiscraft air` para verificar dentro del juego si hay aire respirable en la posición del jugador, en inglés y español.~~
   - ~~Evitar volver a ejecutar el flood-fill cada vez que se consulta el aire del jugador.~~
 - **2.3** Barra de aire y daño gradual.
-  - Mostrar la reserva personal en una HUD solo en dimensiones y biomas sin atmósfera.
-  - Consumir aire fuera de una sala presurizada y restaurarlo al entrar en una sala con oxígeno.
-  - Aplicar daño gradual cuando la reserva llega a cero, sin afectar creativo ni espectador.
+  - ~~Mostrar la reserva personal en una HUD solo en dimensiones y biomas sin atmósfera.~~
+  - ~~Consumir aire fuera de una sala presurizada y restaurarlo al entrar en una sala con oxígeno.~~
+  - ~~Aplicar daño gradual cuando la reserva llega a cero, sin afectar creativo ni espectador.~~
 - **2.4** Traje con dos barras: **oxígeno** (se gasta al respirar fuera de una sala presurizada) y **durabilidad** (baja al recibir daño).
 - **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
@@ -76,7 +76,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Dibujar el Sol, la Tierra y la Luna como billboards orientados hacia la cámara, con posición y tamaño definidos de forma independiente.~~
   - ~~Aplicar mezcla alfa a los tres astros para conservar el fondo transparente y dibujarlos después de las seis caras del skybox.~~
 
-**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. La subfase 2.3 está implementada y queda pendiente la aprobación de CI y la validación manual. Las fases 2.4 a 2.6 siguen pendientes.
+**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. La subfase 2.3 está implementada y tiene CI aprobada; queda pendiente la validación manual. Las fases 2.4 a 2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
@@ -156,4 +156,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Completar y validar la subfase 2.3: barra de aire y daño gradual. Después, continuar con la subfase 2.4: barras de oxígeno y durabilidad del traje.
+Validar la subfase 2.3 dentro del juego. Después, continuar con la subfase 2.4: barras de oxígeno y durabilidad del traje.
