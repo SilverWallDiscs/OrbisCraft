@@ -1,13 +1,13 @@
 package dev.silverwall.orbiscraft.command;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -120,11 +120,11 @@ public final class OrbisCraftCommands {
                                                 .then(Commands.literal("debug")
                                                         .then(Commands.literal("start")
                                                                 .then(Commands.argument("sourceDimension",
-                                                                                StringArgumentType.word())
+                                                                                DimensionArgument.dimension())
                                                                         .then(Commands.argument("sourceAnchor",
                                                                                         BlockPosArgument.blockPos())
                                                                                 .then(Commands.argument("destinationDimension",
-                                                                                                StringArgumentType.word())
+                                                                                                DimensionArgument.dimension())
                                                                                         .then(Commands.argument("destinationAnchor",
                                                                                                         BlockPosArgument.blockPos())
                                                                                                 .then(Commands.argument("durationTicks",
@@ -132,7 +132,6 @@ public final class OrbisCraftCommands {
                                                                                                         .executes(context -> {
                                                                                                             ServerPlayer player = context.getSource()
                                                                                                                     .getPlayerOrException();
-                                                                                                            ServerLevel level = context.getSource().getLevel();
                                                                                                             if (!isOperator(player, context.getSource().getServer())) {
                                                                                                                 context.getSource().sendFailure(
                                                                                                                         Component.translatable(
@@ -140,12 +139,15 @@ public final class OrbisCraftCommands {
                                                                                                                 return 0;
                                                                                                             }
 
+                                                                                                            ServerLevel sourceLevel = DimensionArgument.getDimension(context, "sourceDimension");
+                                                                                                            ServerLevel destinationLevel = DimensionArgument.getDimension(
+                                                                                                                    context, "destinationDimension");
                                                                                                             BlockPos sourceAnchor =
                                                                                                                     BlockPosArgument.getBlockPos(
                                                                                                                             context, "sourceAnchor");
-                                                                                                            if (!level.isInWorldBounds(sourceAnchor)
-                                                                                                                    || !level.hasChunkAt(sourceAnchor)
-                                                                                                                    || !level.getBlockState(sourceAnchor)
+                                                                                                            if (!sourceLevel.isInWorldBounds(sourceAnchor)
+                                                                                                                    || !sourceLevel.hasChunkAt(sourceAnchor)
+                                                                                                                    || !sourceLevel.getBlockState(sourceAnchor)
                                                                                                                             .is(ModBlocks.LAUNCH_PLATFORM)) {
                                                                                                                 context.getSource().sendFailure(
                                                                                                                         Component.translatable(
@@ -153,12 +155,9 @@ public final class OrbisCraftCommands {
                                                                                                                 return 0;
                                                                                                             }
 
-                                                                                                            String sourceDimension =
-                                                                                                                    StringArgumentType.getString(
-                                                                                                                            context, "sourceDimension");
+                                                                                                            String sourceDimension = sourceLevel.dimension().identifier().toString();
                                                                                                             String destinationDimension =
-                                                                                                                    StringArgumentType.getString(
-                                                                                                                            context, "destinationDimension");
+                                                                                                                    destinationLevel.dimension().identifier().toString();
                                                                                                             BlockPos destinationAnchor =
                                                                                                                     BlockPosArgument.getBlockPos(
                                                                                                                             context, "destinationAnchor");
