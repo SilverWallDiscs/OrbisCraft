@@ -1,10 +1,12 @@
 package dev.silverwall.orbiscraft.client;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.block.OxygenatorBlockEntity;
 import dev.silverwall.orbiscraft.client.render.OxygenatorBlockEntityRenderer;
-import dev.silverwall.orbiscraft.registry.ModBlockEntities;
+import dev.silverwall.orbiscraft.client.render.OxygenatorRenderState;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
 
@@ -14,10 +16,13 @@ import net.minecraft.resources.Identifier;
 public final class OrbisCraftClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        BlockEntityRendererProvider<OxygenatorBlockEntity, OxygenatorRenderState> oxygenatorRenderer =
+                OxygenatorBlockEntityRenderer::new;
+
         Registry.register(
                 BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
                 Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "oxygenator"),
-                OxygenatorBlockEntityRenderer::new
+                oxygenatorRenderer
         );
 
         OrbisCraft.LOGGER.info("OrbisCraft client initialized.");
