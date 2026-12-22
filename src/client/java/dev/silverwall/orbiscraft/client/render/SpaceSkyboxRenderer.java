@@ -13,13 +13,14 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Draws a camera-centered cubemap from OrbisCraft's six supplied space-sky
- * textures. The geometry stays behind nearby blocks through the normal depth
- * test and uses a radius that keeps the full cube inside the far clipping plane.
+ * textures. The cube stays close enough to the camera to avoid being clipped
+ * or completely washed out by the biome fog at short render distances.
  */
 public final class SpaceSkyboxRenderer {
     private static final int FULL_BRIGHT = 0x00F000F0;
-    private static final float MINIMUM_RADIUS = 96.0F;
-    private static final float FAR_PLANE_RADIUS_FACTOR = 0.54F;
+    private static final float MINIMUM_RADIUS = 12.0F;
+    private static final float MAXIMUM_RADIUS = 48.0F;
+    private static final float FAR_PLANE_RADIUS_FACTOR = 0.20F;
 
     private static final Identifier NORTH = texture("north");
     private static final Identifier SOUTH = texture("south");
@@ -46,9 +47,12 @@ public final class SpaceSkyboxRenderer {
             return;
         }
 
-        // Level submit poses are camera-relative, so the cube is centered at
-        // the origin and remains stationary as the player looks around.
-        float radius = Math.max(MINIMUM_RADIUS, camera.depthFar * FAR_PLANE_RADIUS_FACTOR);
+        // The submit pose is camera-relative. Keep the cube well inside the
+        // far plane and fog range even when the player uses a short view distance.
+        float radius = Math.max(
+                MINIMUM_RADIUS,
+                Math.min(MAXIMUM_RADIUS, camera.depthFar * FAR_PLANE_RADIUS_FACTOR)
+        );
         PoseStack poseStack = context.poseStack();
 
         submitFace(context, poseStack, NORTH,
@@ -56,42 +60,42 @@ public final class SpaceSkyboxRenderer {
                  radius, -radius, -radius,
                  radius,  radius, -radius,
                 -radius,  radius, -radius,
-                0.0F, 0.0F, -1.0F);
+                0.0F, 0.0F, 1.0F);
 
         submitFace(context, poseStack, SOUTH,
                  radius, -radius, radius,
                 -radius, -radius, radius,
                 -radius,  radius, radius,
                  radius,  radius, radius,
-                0.0F, 0.0F, 1.0F);
+                0.0F, 0.0F, -1.0F);
 
         submitFace(context, poseStack, EAST,
                  radius, -radius, -radius,
                  radius, -radius,  radius,
                  radius,  radius,  radius,
                  radius,  radius, -radius,
-                1.0F, 0.0F, 0.0F);
+                -1.0F, 0.0F, 0.0F);
 
         submitFace(context, poseStack, WEST,
                 -radius, -radius,  radius,
                 -radius, -radius, -radius,
                 -radius,  radius, -radius,
                 -radius,  radius,  radius,
-                -1.0F, 0.0F, 0.0F);
+                 1.0F, 0.0F, 0.0F);
 
         submitFace(context, poseStack, UP,
                 -radius, radius, -radius,
                  radius, radius, -radius,
                  radius, radius,  radius,
                 -radius, radius,  radius,
-                0.0F, 1.0F, 0.0F);
+                0.0F, -1.0F, 0.0F);
 
         submitFace(context, poseStack, DOWN,
                 -radius, -radius,  radius,
                  radius, -radius,  radius,
                  radius, -radius, -radius,
                 -radius, -radius, -radius,
-                0.0F, -1.0F, 0.0F);
+                0.0F, 1.0F, 0.0F);
     }
 
     private static void submitFace(

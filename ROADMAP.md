@@ -42,14 +42,14 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Validar el marco de pared de cada apertura también en los eventos de cambios de bloque, incluidas las puertas selladas.~~
   - ~~Reconstruir las posiciones activas de partículas en cada escaneo y descartar marcadores obsoletos.~~
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. La corrección 0.4.5 está implementada, tiene CI aprobada y fue validada manualmente. La corrección 0.4.6 también está implementada y tiene CI aprobada; queda pendiente probar que romper bloques interiores no genere nuevas partículas y que la fuga original siga visible.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. La corrección 0.4.5 está implementada, tiene CI aprobada y fue validada manualmente. La corrección 0.4.6 está implementada, tiene CI aprobada y fue validada manualmente.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
-- **2.1** ~~Crear la dimensión de espacio, vacía y con cielo estrellado.~~
+- **2.1** Crear la dimensión de espacio, vacía y con cielo estrellado.
   - ~~Registrar `orbiscraft:space` y su tipo de dimensión con vacío, sin luz del cielo y sin generación de terreno.~~
   - ~~Añadir un generador plano sin capas usando el bioma vacío `minecraft:the_void`.~~
-  - ~~Renderizar el cielo con las seis caras originales de `assets/textures/environment/skybox_space/`.~~
+  - Corregir y validar el renderizado del cielo con las seis caras originales de `assets/textures/environment/skybox_space/`.
   - ~~Documentar el comando de acceso para pruebas: `/execute in orbiscraft:space run tp @s 0 100 0`.~~
 - **2.2** Comprobar si el jugador está en una sala con oxígeno.
 - **2.3** Barra de aire y daño gradual.
@@ -57,7 +57,9 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
 
-**Estado:** Fase 2.1 implementada y compilada; la validación manual de la dimensión y del skybox dentro del juego queda pendiente. Las fases 2.2 a 2.6 siguen pendientes.\n\n**Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
+**Estado:** la dimensión vacía está implementada y compilada. La corrección 0.5.1 ajusta la distancia del cubo al plano lejano y orienta las normales de las seis caras hacia el interior para evitar el cielo azul. El renderizado real de las seis texturas aún requiere validación manual; no avanzar a la fase 2.2 hasta confirmarla. Las fases 2.2 a 2.6 siguen pendientes.
+
+**Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
 ## Fase 3: Esclusa (0.6.0)
 
@@ -130,4 +132,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego la Fase 2.1: entrar en `orbiscraft:space`, comprobar que no se genera terreno, que se ven correctamente las seis caras del cielo estrellado y que el cielo permanece centrado al girar la cámara. Después continuar con Fase 2.2 (detección de salas con oxígeno).
+Probar la versión 0.5.1 en el juego: entrar en `orbiscraft:space`, comprobar que aparecen las seis texturas, girar la cámara para ver las seis caras y confirmar que el cielo sigue centrado al moverse. Solo después continuar con Fase 2.2 (detección de salas con oxígeno).
