@@ -14,8 +14,7 @@
   "gui.orbiscraft.oxygen_percentage": "Oxígeno: %1$s%%",
   "gui.orbiscraft.oxygen_leaking": "Oxígeno: sin sellar",
   "gui.orbiscraft.oxygen_no_vegetation": "Oxígeno: sin vegetación",
-  "hud.orbiscraft.air": "AIRE",
-  "subtitles.orbiscraft.compressed_air_in_void": "Aire presurizado escapando al vacío",
   "commands.orbiscraft.air.breathable": "Estás dentro de una sala con oxígeno respirable.",
-  "commands.orbiscraft.air.none": "No se detecta oxígeno respirable en tu posición."
+  "commands.orbiscraft.air.none": "No se detecta oxígeno respirable en tu posición.",
+  "hud.orbiscraft.oxygen": "OXÍGENO"
 }

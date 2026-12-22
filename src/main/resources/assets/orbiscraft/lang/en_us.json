@@ -14,8 +14,7 @@
   "gui.orbiscraft.oxygen_percentage": "Oxygen: %1$s%%",
   "gui.orbiscraft.oxygen_leaking": "Oxygen: unsealed",
   "gui.orbiscraft.oxygen_no_vegetation": "Oxygen: no vegetation",
-  "hud.orbiscraft.air": "AIR",
-  "subtitles.orbiscraft.compressed_air_in_void": "Pressurized air escapes into the vacuum",
   "commands.orbiscraft.air.breathable": "You are inside a room with breathable oxygen.",
-  "commands.orbiscraft.air.none": "No breathable room oxygen detected at your position."
+  "commands.orbiscraft.air.none": "No breathable room oxygen detected at your position.",
+  "hud.orbiscraft.oxygen": "OXYGEN"
 }

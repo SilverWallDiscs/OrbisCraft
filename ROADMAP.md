@@ -63,20 +63,25 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Consultar si la posición del jugador pertenece a una sala sellada con reserva de oxígeno mayor que cero.~~
   - ~~Exponer `/orbiscraft air` para verificar dentro del juego si hay aire respirable en la posición del jugador, en inglés y español.~~
   - ~~Evitar volver a ejecutar el flood-fill cada vez que se consulta el aire del jugador.~~
-- **2.3** Barra de aire y daño gradual.
-  - ~~Mostrar la reserva personal en una HUD solo en dimensiones y biomas sin atmósfera.~~
-  - ~~Consumir aire fuera de una sala presurizada y restaurarlo al entrar en una sala con oxígeno.~~
-  - ~~Aplicar daño gradual cuando la reserva llega a cero, sin afectar creativo ni espectador.~~
-- **2.4** Traje con dos barras: **oxígeno** (se gasta al respirar fuera de una sala presurizada) y **durabilidad** (baja al recibir daño).
-- **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
-- **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
-- **2.7** Sol, Tierra y luna en el cielo del espacio, dibujados sobre las estrellas.
-  - ~~Texturas cuadradas con fondo transparente.~~
-  - ~~Mover las texturas a `src/main/resources/assets/orbiscraft/textures/environment/planets/`.~~
-  - ~~Dibujar el Sol, la Tierra y la Luna como billboards orientados hacia la cámara, con posición y tamaño definidos de forma independiente.~~
-  - ~~Aplicar mezcla alfa a los tres astros para conservar el fondo transparente y dibujarlos después de las seis caras del skybox.~~
+- **2.3** Oxígeno y asfixia.
+  - Sustituir la antigua reserva personal por oxígeno del traje (4.800 ticks / 4 minutos).
+  - Recargar el oxígeno en 100 ticks / 5 segundos dentro de una burbuja con oxígeno.
+  - Eliminar el daño gradual por falta de oxígeno y el sonido de burbujas/fuga.
+  - Fase 1: 200 ticks / 10 segundos de oscurecimiento y ralentización progresivos.
+  - Fase 2: 60 ticks / 3 segundos con pantalla negra y movimiento muy lento.
+  - Al terminar la fase 2, matar al jugador instantáneamente sin importar vida ni armadura.
+  - Recuperar la visión y la velocidad durante 20 ticks / 1 segundo al obtener oxígeno.
+  - No afectar creativo ni espectador; reiniciar efectos al morir, reaparecer o salir de un ambiente sin atmósfera.
+- **2.4** Casco espacial y respiración.
+  - Mostrar la barra de oxígeno y el overlay estirado del casco al llevarlo puesto.
+  - Reproducir calm_respiration cada 200 ticks / 10 segundos en el espacio, con casco y oxígeno.
+  - Reproducir dispair_respiration una vez al comenzar la asfixia, solo si llevaba casco; detenerla al recuperarse.
+  - Reproducir regain_air_after_almost_dying solo al recuperar oxígeno desde la fase 2 y con casco.
+  - Sin casco, iniciar inmediatamente la fase 1 y continuar por las fases 2 y 3 sin sonidos.
+  - Mantener sonido, overlay y oscurecimiento locales al jugador afectado mediante estado sincronizado individual.
+  - **Pendiente:** barra de durabilidad del traje y desgaste al recibir daño.
 
-**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. La subfase 2.3 está implementada y tiene CI aprobada; queda pendiente la validación manual. Las fases 2.4 a 2.6 siguen pendientes.
+**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. El nuevo sistema de oxígeno/asfixia y el overlay están implementados en código; quedan pendientes la CI y la validación manual. La barra de durabilidad y las fases 2.5–2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
@@ -156,4 +161,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar la subfase 2.3 dentro del juego. Después, continuar con la subfase 2.4: barras de oxígeno y durabilidad del traje.
+Validar en el juego el oxígeno, las tres fases de asfixia, la recuperación, los sonidos y el overlay. Después, completar la barra de durabilidad y continuar con la recarga del traje.
