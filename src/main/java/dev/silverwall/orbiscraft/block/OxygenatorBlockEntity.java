@@ -37,6 +37,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
     private int productionTicks;
     private int leakParticleTicks;
     private boolean roomScanDirty = true;
+    private BlockPos pendingVacuumBreachPos;
 
     private boolean roomSealed;
     private int roomAirBlocks;
@@ -99,6 +100,14 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         int oldAirBlocks = roomAirBlocks;
         int oldVegetationBlocks = vegetationBlocks;
         int oldOxygenUnits = oxygenUnits;
+
+        // A broken airtight boundary only makes the decompression sound if the
+        // resulting room scan confirms that it now opens directly to vacuum.
+        BlockPos confirmedBreachPos = pendingVacuumBreachPos;
+        pendingVacuumBreachPos = null;
+        if (oldSealed && oldOxygenUnits > 0 && !result.sealed() && confirmedBreachPos != null) {
+            RoomScanTracker.playVacuumBreachSoundOnce(level, confirmedBreachPos);
+        }
 
         // Notify only players who were in this pressurized room when its seal was lost.
         // A doorway connecting two still-sealed rooms keeps the combined scan sealed.
@@ -258,6 +267,14 @@ public final class OxygenatorBlockEntity extends BlockEntity {
             // A newly opened cell inside the already reachable room is not
             // a leak unless it has the airtight frame of an exterior breach.
             leakPositions.remove(changedPos);
+        }
+
+        // Only a broken airtight wall is a decompression event. Opening a
+        // sealed door or changing an ordinary interior block is not.
+        if (wasBoundaryWall && !nowSealing && newState.isAir()
+                && PlayerAirSystem.hasNoAtmosphere(level, changedPos)
+                && pendingVacuumBreachPos == null) {
+            pendingVacuumBreachPos = changedPos.immutable();
         }
 
         markRoomScanDirty();

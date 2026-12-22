@@ -61,9 +61,9 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 - **3.1** Tratar cada lado de una puerta sellada como una habitación distinta. Con la puerta abierta, el oxígeno pasa a la otra sala. Al cerrarla, la sala que no tiene oxigenador se queda sin oxígeno.
 - **3.2** Despresurizar al conectar con el vacío.
-- **3.3** Indicador HUD de pérdida de presión para los jugadores afectados. El sonido espacial `Compressed_air_in_void.ogg` se reproduce una sola vez en el bloque roto, únicamente cuando la nueva abertura conecta una sala con oxígeno con el vacío; no se reproduce por abrir una puerta ni durante escaneos posteriores.
+- **3.3** Indicador HUD de pérdida de presión para los jugadores afectados. El sonido espacial `Compressed_air_in_void.ogg` se reproduce una sola vez en el bloque roto, únicamente cuando una pared hermética se rompe y el siguiente escaneo confirma que la sala con oxígeno quedó abierta al vacío; no se reproduce por abrir una puerta ni durante escaneos posteriores.
 
-**Estado:** 3.3 implementada y con CI aprobada; sonido de despresurización corregido para ser un evento espacial de una sola reproducción al romper un bloque que conecta con el vacío. Validación manual pendiente. Las fases 3.1 y 3.2 siguen pendientes.
+**Estado:** 3.3 implementada y con CI aprobada; sonido de despresurización corregido para dispararse tras confirmar la rotura de una pared hermética hacia el vacío; validación manual pendiente. Validación manual pendiente. Las fases 3.1 y 3.2 siguen pendientes.
 
 **Listo cuando:** sales y entras sin vaciar la cabina.
 
