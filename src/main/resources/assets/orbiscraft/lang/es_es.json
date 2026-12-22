@@ -47,5 +47,14 @@
   "message.orbiscraft.ship.travel.started": "Simulación de viaje guardada. Durará %1$s segundos y se reanudará después de reiniciar el servidor normalmente.",
   "message.orbiscraft.ship.travel.cleared": "Se borró el registro del viaje guardado.",
   "message.orbiscraft.ship.travel.no_anchor": "La posición de origen debe contener una Plataforma de lanzamiento.",
-  "message.orbiscraft.ship.travel.already_active": "Ya hay un registro de viaje activo. Consulta su estado o bórralo primero."
+  "message.orbiscraft.ship.travel.already_active": "Ya hay un registro de viaje activo. Consulta su estado o bórralo primero.",
+  "message.orbiscraft.ship.travel.destination_clear": "Zona de aterrizaje despejada: se comprobaron %1$s bloques, %2$s bloques de entidad y %3$s entidades. No se forzó la carga de chunks.",
+  "message.orbiscraft.ship.travel.no_seat": "La nave conectada debe contener un Asiento de piloto.",
+  "message.orbiscraft.ship.travel.destination_unloaded": "Se canceló la comprobación: uno o más chunks del origen o del destino no están cargados. No se forzó la carga de chunks.",
+  "message.orbiscraft.ship.travel.ship_too_large": "Se canceló la comprobación: la nave supera el límite de seguridad de 4.096 bloques conectados.",
+  "message.orbiscraft.ship.travel.ship_too_many_entities": "Se canceló la comprobación: la nave contiene más de 512 entidades que no son jugadores.",
+  "message.orbiscraft.ship.travel.destination_out_of_bounds": "Se canceló el aterrizaje: parte de la nave quedaría fuera de los límites del mundo de destino.",
+  "message.orbiscraft.ship.travel.destination_occupied": "La zona de aterrizaje está ocupada. Libera todas las posiciones que necesita la nave e inténtalo de nuevo. No se modificó nada.",
+  "message.orbiscraft.ship.travel.destination_entity_out_of_bounds": "Se canceló la comprobación: una entidad de la nave quedaría fuera de los límites del destino.",
+  "message.orbiscraft.ship.travel.preflight_failed": "Falló la comprobación previa del aterrizaje. La nave de origen y el destino no se modificaron."
 }
