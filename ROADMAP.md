@@ -69,10 +69,11 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
 - **2.7** Sol, Tierra y luna en el cielo del espacio, dibujados sobre las estrellas.
   - ~~Texturas cuadradas con fondo transparente.~~
-  - Mover las texturas a `src/main/resources/assets/orbiscraft/textures/environment/planets/`.
-  - Dibujar cada astro con mezcla de transparencia, con posición y tamaño configurables.
+  - ~~Mover las texturas a `src/main/resources/assets/orbiscraft/textures/environment/planets/`.~~
+  - ~~Dibujar el Sol, la Tierra y la Luna como billboards orientados hacia la cámara, con posición y tamaño definidos de forma independiente.~~
+  - ~~Aplicar mezcla alfa a los tres astros para conservar el fondo transparente y dibujarlos después de las seis caras del skybox.~~
 
-**Estado:** las fases 2.1 y 2.2 están implementadas y validadas. Las fases 2.3 a 2.7 siguen pendientes.
+**Estado:** las fases 2.1 y 2.2 están implementadas y validadas. La subfase 2.7 está implementada y tiene CI aprobada; queda pendiente la validación visual manual en el juego. Las fases 2.3 a 2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
@@ -152,4 +153,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Subfase 2.7: dibujar el sol, la Tierra y la luna sobre el skybox. Después, 2.3.
+Validar visualmente la subfase 2.7 en el juego. Después, continuar con la subfase 2.3: barra de aire y daño gradual.

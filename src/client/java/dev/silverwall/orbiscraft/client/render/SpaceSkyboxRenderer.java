@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
@@ -28,16 +29,30 @@ import java.util.Optional;
 
 public final class SpaceSkyboxRenderer {
     private static final float RADIUS = 96.0F;
+    private static final float CELESTIAL_DISTANCE = RADIUS - 10.0F;
     private static final int FACE_COUNT = 6;
-    private static final int VERTICES_PER_FACE = 4;
-    private static final int INDICES_PER_FACE = 6;
-    private static final int TOTAL_INDEX_COUNT = FACE_COUNT * INDICES_PER_FACE;
+    private static final int CELESTIAL_BODY_COUNT = 3;
+    private static final int QUAD_COUNT = FACE_COUNT + CELESTIAL_BODY_COUNT;
+    private static final int VERTICES_PER_QUAD = 4;
+    private static final int INDICES_PER_QUAD = 6;
+    private static final int TOTAL_INDEX_COUNT = QUAD_COUNT * INDICES_PER_QUAD;
     private static final String[] FACE_NAMES = {"north", "south", "east", "west", "up", "down"};
     private static final Vector4f WHITE = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
     private static final Vector3f ZERO = new Vector3f();
     private static final Matrix4f IDENTITY_TEXTURE = new Matrix4f();
     private static final Identifier TEXTURED_SKYBOX_SHADER =
             Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "core/space_skybox");
+
+    /*
+     * Directions and half-sizes are deliberately kept together so the apparent
+     * position and scale of each body can be tuned without changing render code.
+     * The billboards are centered around the camera and keep a fixed sky direction.
+     */
+    private static final CelestialBody[] CELESTIAL_BODIES = {
+            new CelestialBody("sun", celestialTexture("sun"), new Vector3f(-0.36F, 0.32F, 0.87F), 4.8F),
+            new CelestialBody("earth", celestialTexture("earth"), new Vector3f(0.35F, 0.24F, 0.90F), 5.6F),
+            new CelestialBody("moon", celestialTexture("moon"), new Vector3f(0.82F, 0.18F, 0.50F), 2.8F)
+    };
 
     /*
      * Follow the sky-only layout used by Nuit: the shader consumes projection,
@@ -61,11 +76,25 @@ public final class SpaceSkyboxRenderer {
             .withDepthStencilState(Optional.empty())
             .build();
 
+    private static final RenderPipeline CELESTIAL_PIPELINE = RenderPipeline.builder(MATRICES_PROJECTION_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "pipeline/space_celestials"))
+            .withVertexShader(TEXTURED_SKYBOX_SHADER)
+            .withFragmentShader(TEXTURED_SKYBOX_SHADER)
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withCull(false)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withDepthStencilState(Optional.empty())
+            .build();
+
     private static final Identifier[] FACES = {
             texture("north"), texture("south"), texture("east"),
             texture("west"), texture("up"), texture("down")
     };
     private static final TextureHandle[] TEXTURES = new TextureHandle[FACE_COUNT];
+    private static final TextureHandle[] CELESTIAL_TEXTURES =
+            new TextureHandle[CELESTIAL_BODY_COUNT];
 
     // The vertex data is immutable and uploaded once, before Minecraft opens the sky pass.
     private static GpuBuffer vertexBuffer;
@@ -93,7 +122,7 @@ public final class SpaceSkyboxRenderer {
 
     /**
      * Called from LevelRenderer.addSkyPass, before the sky RenderPass is opened.
-     * All geometry uploads, index-buffer resizing and lazy texture lookups happen here.
+     * Geometry uploads, index-buffer resizing and lazy texture lookups happen here.
      */
     public static void prepareBeforeSkyPass() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -112,31 +141,37 @@ public final class SpaceSkyboxRenderer {
         indexBuffer = indices.getBuffer();
         indexType = indices.type();
 
-        // TextureManager.getTexture may lazily create/upload a texture: resolve all six pre-pass.
+        // Resolve textures before the pass so no lazy upload occurs during drawing.
         for (int face = 0; face < FACE_COUNT; face++) {
             TEXTURES[face] = minecraft.getTextureManager().getTexture(FACES[face]);
+        }
+        for (int body = 0; body < CELESTIAL_BODY_COUNT; body++) {
+            CELESTIAL_TEXTURES[body] = minecraft.getTextureManager()
+                    .getTexture(CELESTIAL_BODIES[body].texture());
         }
 
         if (!prepareLogWritten) {
             prepareLogWritten = true;
             OrbisCraft.LOGGER.info(
                     "[SpaceSkybox] Prepared before sky pass. vanilla SkyRenderer.prepare observed={}, " +
-                            "vertexBuffer={}, indexBuffer={}, indexType={}, textures={}/{}",
+                            "vertexBuffer={}, indexBuffer={}, indexType={}, skyTextures={}/{}, celestialTextures={}/{}",
                     vanillaPrepareObserved,
                     vertexBuffer != null,
                     indexBuffer != null,
                     indexType != null,
-                    countLoadedTextures(),
-                    FACE_COUNT
+                    countLoadedTextures(TEXTURES),
+                    FACE_COUNT,
+                    countLoadedTextures(CELESTIAL_TEXTURES),
+                    CELESTIAL_BODY_COUNT
             );
         }
     }
 
     /**
-     * Draws directly into the RenderPass supplied by LevelRenderer's sky-pass call site.
-     * The matrix is captured at that exact point and has already had camera translation removed.
+     * Draws the six opaque sky faces, then the three alpha-blended celestial billboards,
+     * directly into LevelRenderer's currently open sky RenderPass.
      *
-     * @return true only when all custom resources were ready and all six faces were submitted
+     * @return true only when all resources were ready and all nine quads were submitted
      */
     public static boolean render(RenderPass renderPass, Matrix4fStack skyModelViewStack) {
         String missing = describeMissingResources();
@@ -155,7 +190,6 @@ public final class SpaceSkyboxRenderer {
             return false;
         }
 
-        // Nuit creates per-draw dynamic transforms from the live sky matrix at the render call site.
         GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(
                 skyModelView,
                 WHITE,
@@ -163,17 +197,31 @@ public final class SpaceSkyboxRenderer {
                 IDENTITY_TEXTURE
         );
 
+        // The original six skybox faces remain unchanged and render first.
         renderPass.setPipeline(RenderSystem.getCompiledPipeline(SKYBOX_PIPELINE, renderPass.activeSubpass()));
         renderPass.setUniform("Globals", RenderSystem.getGlobalSettingsUniform());
         renderPass.setUniform("Projection", RenderSystem.getProjectionMatrixBuffer());
         renderPass.setUniform("DynamicTransforms", dynamicTransforms);
         renderPass.setVertexBuffer(0, vertexBuffer.slice());
         renderPass.setIndexBuffer(indexBuffer, indexType);
-
         for (int face = 0; face < FACE_COUNT; face++) {
             TextureHandle texture = TEXTURES[face];
             renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
-            renderPass.drawIndexed(INDICES_PER_FACE, 1, face * INDICES_PER_FACE, 0, 0);
+            renderPass.drawIndexed(INDICES_PER_QUAD, 1, face * INDICES_PER_QUAD, 0, 0);
+        }
+
+        // Draw transparent planet sprites after the stars so their alpha is preserved.
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(CELESTIAL_PIPELINE, renderPass.activeSubpass()));
+        renderPass.setUniform("Globals", RenderSystem.getGlobalSettingsUniform());
+        renderPass.setUniform("Projection", RenderSystem.getProjectionMatrixBuffer());
+        renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+        renderPass.setVertexBuffer(0, vertexBuffer.slice());
+        renderPass.setIndexBuffer(indexBuffer, indexType);
+        for (int body = 0; body < CELESTIAL_BODY_COUNT; body++) {
+            TextureHandle texture = CELESTIAL_TEXTURES[body];
+            renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
+            int firstIndex = (FACE_COUNT + body) * INDICES_PER_QUAD;
+            renderPass.drawIndexed(INDICES_PER_QUAD, 1, firstIndex, 0, 0);
         }
 
         return true;
@@ -191,6 +239,9 @@ public final class SpaceSkyboxRenderer {
         for (int face = 0; face < TEXTURES.length; face++) {
             TEXTURES[face] = null;
         }
+        for (int body = 0; body < CELESTIAL_TEXTURES.length; body++) {
+            CELESTIAL_TEXTURES[body] = null;
+        }
     }
 
     private static String describeMissingResources() {
@@ -201,6 +252,10 @@ public final class SpaceSkyboxRenderer {
 
         for (int face = 0; face < FACE_COUNT; face++) {
             appendMissing(missing, TEXTURES[face] == null, "texture[" + FACE_NAMES[face] + "]");
+        }
+        for (int body = 0; body < CELESTIAL_BODY_COUNT; body++) {
+            appendMissing(missing, CELESTIAL_TEXTURES[body] == null,
+                    "celestialTexture[" + CELESTIAL_BODIES[body].name() + "]");
         }
 
         return missing.toString();
@@ -217,9 +272,9 @@ public final class SpaceSkyboxRenderer {
         missing.append(name);
     }
 
-    private static int countLoadedTextures() {
+    private static int countLoadedTextures(TextureHandle[] textures) {
         int loaded = 0;
-        for (TextureHandle texture : TEXTURES) {
+        for (TextureHandle texture : textures) {
             if (texture != null) {
                 loaded++;
             }
@@ -230,7 +285,7 @@ public final class SpaceSkyboxRenderer {
     private static GpuBuffer buildVertexBuffer() {
         int vertexSize = DefaultVertexFormat.POSITION_TEX.getVertexSize();
         try (ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(
-                FACE_COUNT * VERTICES_PER_FACE * vertexSize
+                QUAD_COUNT * VERTICES_PER_QUAD * vertexSize
         )) {
             BufferBuilder builder = new BufferBuilder(
                     bytes,
@@ -238,7 +293,7 @@ public final class SpaceSkyboxRenderer {
                     DefaultVertexFormat.POSITION_TEX
             );
 
-            // Preserve the current face order and UV mapping exactly.
+            // Preserve the existing face order and UV mapping exactly.
             writeFace(builder,
                     -RADIUS, -RADIUS, -RADIUS, RADIUS, -RADIUS, -RADIUS,
                     RADIUS, RADIUS, -RADIUS, -RADIUS, RADIUS, -RADIUS);
@@ -258,14 +313,40 @@ public final class SpaceSkyboxRenderer {
                     -RADIUS, -RADIUS, RADIUS, RADIUS, -RADIUS, RADIUS,
                     RADIUS, -RADIUS, -RADIUS, -RADIUS, -RADIUS, -RADIUS);
 
+            for (CelestialBody body : CELESTIAL_BODIES) {
+                writeCelestialQuad(builder, body);
+            }
+
             try (MeshData mesh = builder.buildOrThrow()) {
                 return RenderSystem.getDevice().createBuffer(
-                        () -> OrbisCraft.MOD_ID + " static space skybox vertices",
+                        () -> OrbisCraft.MOD_ID + " static space skybox and celestial vertices",
                         GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                         mesh.vertexBuffer()
                 );
             }
         }
+    }
+
+    private static void writeCelestialQuad(VertexConsumer buffer, CelestialBody body) {
+        Vector3f direction = new Vector3f(body.direction()).normalize();
+        Vector3f referenceUp = Math.abs(direction.y) > 0.95F
+                ? new Vector3f(0.0F, 0.0F, 1.0F)
+                : new Vector3f(0.0F, 1.0F, 0.0F);
+        Vector3f right = new Vector3f(referenceUp).cross(direction).normalize();
+        Vector3f up = new Vector3f(direction).cross(right).normalize();
+        Vector3f center = new Vector3f(direction).mul(CELESTIAL_DISTANCE);
+        Vector3f horizontal = new Vector3f(right).mul(body.halfSize());
+        Vector3f vertical = new Vector3f(up).mul(body.halfSize());
+
+        Vector3f bottomLeft = new Vector3f(center).sub(horizontal).sub(vertical);
+        Vector3f bottomRight = new Vector3f(center).add(horizontal).sub(vertical);
+        Vector3f topRight = new Vector3f(center).add(horizontal).add(vertical);
+        Vector3f topLeft = new Vector3f(center).sub(horizontal).add(vertical);
+
+        vertex(buffer, bottomLeft.x, bottomLeft.y, bottomLeft.z, 0.0F, 1.0F);
+        vertex(buffer, bottomRight.x, bottomRight.y, bottomRight.z, 1.0F, 1.0F);
+        vertex(buffer, topRight.x, topRight.y, topRight.z, 1.0F, 0.0F);
+        vertex(buffer, topLeft.x, topLeft.y, topLeft.z, 0.0F, 0.0F);
     }
 
     private static void writeFace(
@@ -290,5 +371,15 @@ public final class SpaceSkyboxRenderer {
                 OrbisCraft.MOD_ID,
                 "textures/environment/sky/space/" + face + ".png"
         );
+    }
+
+    private static Identifier celestialTexture(String body) {
+        return Identifier.fromNamespaceAndPath(
+                OrbisCraft.MOD_ID,
+                "textures/environment/planets/" + body + ".png"
+        );
+    }
+
+    private record CelestialBody(String name, Identifier texture, Vector3f direction, float halfSize) {
     }
 }
