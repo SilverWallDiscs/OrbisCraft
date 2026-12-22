@@ -1,5 +1,6 @@
 package dev.silverwall.orbiscraft;
 
+import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import dev.silverwall.orbiscraft.registry.ModCreativeTabs;
 import dev.silverwall.orbiscraft.registry.ModItems;
@@ -12,12 +13,13 @@ import org.slf4j.LoggerFactory;
  */
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.2.0+26.4";
+    public static final String VERSION = "0.3.0+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
     public void onInitialize() {
         ModBlocks.initialize();
+        ModBlockEntities.initialize();
         ModItems.initialize();
         ModCreativeTabs.initialize();
 

@@ -3,6 +3,7 @@ package dev.silverwall.orbiscraft.registry;
 import java.util.function.Function;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.block.OxygenatorBlock;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -11,7 +12,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
@@ -20,32 +20,32 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 public final class ModBlocks {
     public static final Block OXYGENATOR = register(
             "oxygenator",
-            Block::new,
-            BlockBehaviour.Properties.of().strength(3.5F).sound(BlockSoundSets.METAL)
+            OxygenatorBlock::new,
+            BlockBehaviour.Properties.of().strength(3.5F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
     public static final Block PILOT_SEAT = register(
             "pilot_seat",
             Block::new,
-            BlockBehaviour.Properties.of().strength(2.0F).sound(BlockSoundSets.METAL)
+            BlockBehaviour.Properties.of().strength(2.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
     public static final Block THRUSTER = register(
             "thruster",
             Block::new,
-            BlockBehaviour.Properties.of().strength(4.0F).sound(BlockSoundSets.METAL)
+            BlockBehaviour.Properties.of().strength(4.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
     public static final Block SEALED_DOOR = register(
             "sealed_door",
             Block::new,
-            BlockBehaviour.Properties.of().strength(3.0F).sound(BlockSoundSets.METAL)
+            BlockBehaviour.Properties.of().strength(3.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
     public static final Block LAUNCH_PLATFORM = register(
             "launch_platform",
             Block::new,
-            BlockBehaviour.Properties.of().strength(2.0F).sound(BlockSoundSets.METAL)
+            BlockBehaviour.Properties.of().strength(2.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
     private ModBlocks() {
@@ -81,6 +81,6 @@ public final class ModBlocks {
      * Forces this class to initialize and register its static block fields.
      */
     public static void initialize() {
-        // Static registration happens when the class is first loaded.
+        // Static registration happens when this class is first loaded.
     }
 }

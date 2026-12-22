@@ -14,16 +14,16 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Material equipable del traje y textura de equipo para el personaje.~~
   - ~~Nombres en inglés y español y objetos disponibles en la pestaña creativa de OrbisCraft.~~
 
-**Listo cuando:** puedes colocar los cinco bloques y ponerte las cuatro piezas del traje. La implementación y CI están listas; falta validar esta condición dentro del juego.
+**Listo cuando:** puedes colocar los cinco bloques y ponerte las cuatro piezas del traje. Fase implementada y CI aprobada; validación manual realizada.
 
 ## Fase 1: Oxígeno (0.3.0)
 
-- **1.1** Escanear el aire conectado al oxigenador, con un límite máximo. Solo produce oxígeno si hay plantas, hojas, árboles jóvenes o musgo **dentro de la sala sellada**. Valor inicial sugerido: 1 planta por cada 16 bloques de aire.
-- **1.2** Definir qué sella (caras completas, vidrio y la puerta sellada cerrada; las puertas normales dejan escapar el aire) y mostrar cómo se llena la sala: una burbuja translúcida que crece desde el oxigenador, se amolda a los bloques, y un porcentaje en pantalla.
-- **1.3** Recalcular solo cuando cambie un bloque de la sala.
+- **1.1** ~~Escanear el aire conectado al oxigenador con un límite máximo de 4.096 bloques; producir oxígeno solo en salas cerradas que tengan al menos 1 planta, hoja, árbol joven o musgo por cada 16 bloques de volumen. Guardar el volumen, vegetación y reserva de oxígeno en el mundo.~~
+- **1.2** Definir las superficies herméticas (caras completas, vidrio y puerta sellada cerrada; las puertas normales dejan escapar el aire) y mostrar el llenado con una burbuja translúcida que crece desde el oxigenador, se amolda a los bloques y muestra un porcentaje.
+- **1.3** Recalcular únicamente cuando cambie un bloque de la sala.
 - **1.4** Mostrar partículas donde esté la fuga.
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. La implementación de 1.1 y CI están listas; queda probar los casos de sala, fugas, vegetación y persistencia dentro del juego.
 
 ## Fase 2: Vacío y traje (0.4.0)
 
@@ -103,8 +103,8 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 - **Parche** (`1.0.1`): corrige errores.
 - **Menor** (`1.1.0`): añade funciones sin romper mundos existentes.
 - **Mayor** (`2.0.0`): cambios incompatibles.
-- Para versiones de prueba: `0.2.0-alpha.1`.
+- Para versiones de prueba: `0.3.0-alpha.1`.
 
 ## Siguiente paso
 
-Validar en el juego que los cinco bloques se colocan con sus texturas y que las cuatro piezas del traje se pueden equipar. Cuando la fase 0 esté validada, continuar con 1.1 (escaneo de salas y producción de oxígeno).
+Validar 1.1 en el juego: una sala sellada con una planta por cada 16 bloques debe producir oxígeno, una sala sin vegetación no debe producirlo y abrir una fuga debe vaciar la reserva. Después continuar con 1.2 (visualización del llenado de la sala).
