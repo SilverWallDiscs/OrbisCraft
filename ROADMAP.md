@@ -50,6 +50,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Registrar `orbiscraft:space` y su tipo de dimensión con vacío, sin luz del cielo y sin generación de terreno.~~
   - ~~Añadir un generador plano sin capas usando el bioma vacío `minecraft:the_void`.~~
   - Corregir y validar el renderizado del cielo con las seis caras originales de `assets/textures/environment/skybox_space/`.
+  - Corrección 0.5.2: usar `OverlayTexture.NO_OVERLAY` en los vértices del skybox para evitar el overlay de entidades.
   - ~~Documentar el comando de acceso para pruebas: `/execute in orbiscraft:space run tp @s 0 100 0`.~~
 - **2.2** Comprobar si el jugador está en una sala con oxígeno.
 - **2.3** Barra de aire y daño gradual.
@@ -57,7 +58,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
 
-**Estado:** la dimensión vacía está implementada y compilada. La corrección 0.5.1 ajusta la distancia del cubo al plano lejano y orienta las normales de las seis caras hacia el interior para evitar el cielo azul. El renderizado real de las seis texturas aún requiere validación manual; no avanzar a la fase 2.2 hasta confirmarla. Las fases 2.2 a 2.6 siguen pendientes.
+**Estado:** la dimensión vacía está implementada y compilada. La corrección 0.5.1 ajusta la distancia del cubo al plano lejano y orienta las normales de las seis caras hacia el interior. La corrección 0.5.2 usa `OverlayTexture.NO_OVERLAY` en vez de `0` para quitar el overlay aplicado por el render type de entidad. Ambas correcciones tienen CI aprobada; la apariencia final de las seis texturas sigue pendiente de validación manual. No avanzar a la fase 2.2 hasta confirmarla. Las fases 2.2 a 2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
@@ -132,4 +133,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Probar la versión 0.5.1 en el juego: entrar en `orbiscraft:space`, comprobar que aparecen las seis texturas, girar la cámara para ver las seis caras y confirmar que el cielo sigue centrado al moverse. Solo después continuar con Fase 2.2 (detección de salas con oxígeno).
+Probar la versión 0.5.2 en el juego: entrar en `orbiscraft:space`, comprobar que aparecen las seis texturas, girar la cámara para ver las seis caras y confirmar que el cielo sigue centrado al moverse. Solo después continuar con Fase 2.2 (detección de salas con oxígeno).
