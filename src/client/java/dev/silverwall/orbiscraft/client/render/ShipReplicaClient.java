@@ -75,7 +75,7 @@ public final class ShipReplicaClient {
             );
             collector.submitBlockModel(
                     poseStack,
-                    RenderTypes.solid(),
+                    RenderTypes.solidMovingBlock(),
                     parts,
                     new int[] {-1},
                     0x00F000F0,
