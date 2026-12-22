@@ -17,7 +17,7 @@ Build the mod with:
 ./gradlew build
 ```
 
-The distributable JAR is created in `build/libs/` as `orbiscraft-0.8.0+26.4.jar`.
+The distributable JAR is created in `build/libs/` as `orbiscraft-0.9.0+26.4.jar`.
 
 ## Implemented content
 
@@ -26,7 +26,7 @@ The distributable JAR is created in `build/libs/` as `orbiscraft-0.8.0+26.4.jar`
 - Right-click the pilot seat with an empty hand to validate the full three-dimensional structure. Every non-air block connected by a face is included, regardless of height; air gaps and blocks touching only at edges or corners are not included.
 - The block directly beneath the Launch Platform anchor is ignored as ground support. All other connected blocks are scanned, so a path from the ship into the terrain makes the anchor perimeter turn red.
 - The structure must contain a pilot seat, an oxygenator with a sealed room, and one thruster per 32 connected ship blocks (rounded up).
-- Operators can test block copying with `/orbiscraft ship copy <seat x y z> <target anchor x y z>`. The copy preserves original block states and orientations, and only writes into an empty destination. Inventory and entity data are reserved for phase 4.4.
+- Operators can test ship copying with `/orbiscraft ship copy <seat x y z> <target anchor x y z>`. The copy preserves block states and orientations, inventories and block-entity data, plus non-player entities and passengers with fresh UUIDs. It never overwrites occupied destination blocks or force-loads chunks; the safety limit is 4,096 blocks and 512 entities.
 - Scanning follows occupied blocks only, has a 4,096-block safety limit, and never force-loads chunks; if an adjacent chunk is unavailable, validation reports that the scan is incomplete.
 - The sealed door is a hand-operated, two-block-tall door: closed doors seal oxygen rooms; open doors connect the room to the surrounding space.
 - Equippable four-piece space suit, oxygen tank, and fuel crystal.
