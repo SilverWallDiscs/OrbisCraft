@@ -106,7 +106,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La fase 4.6 quedó validada en 0.11.1+26.4, incluida la preparación temporal de chunks del destino y la comprobación de zonas libres/ocupadas.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 (ignición sincronizada con registro persistente y partículas de propulsor) está implementada en 0.12.0+26.4, con validación manual pendiente. La réplica visual, el ascenso y la transferencia cinematográfica siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -221,4 +221,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Implementar la fase 4.7 por entregas verificables: primero la ignición y la réplica visual agrupada de la nave; después el ascenso sincronizado con cámara estable, efectos de propulsores y transición de carga. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
+Validar manualmente la subfase 4.7.1 (ignición sincronizada). Después implementar la réplica visual agrupada de la nave, el ascenso sincronizado con cámara estable y la transición segura. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
