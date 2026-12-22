@@ -171,16 +171,7 @@ public final class RoomScanner {
 
         for (BlockPos pos : interiorPositions) {
             BlockState state = level.getBlockState(pos);
-            if (isVegetation(state) || isSealingWall(level, pos, state)) {
-                continue;
-            }
-
-            if (state.is(ModBlocks.SEALED_DOOR) && state.getValue(DoorBlock.OPEN)) {
-                candidates.add(new LeakCandidate(pos.immutable(), 4));
-                continue;
-            }
-
-            if (hasAirtightOpeningFrame(level, pos)) {
+            if (isLeakOpening(level, pos, state)) {
                 candidates.add(new LeakCandidate(pos.immutable(), 4));
             }
         }
@@ -190,6 +181,25 @@ public final class RoomScanner {
                 .limit(MAX_INITIAL_LEAK_CANDIDATES)
                 .map(LeakCandidate::pos)
                 .toList();
+    }
+
+    /**
+     * Checks whether this exact passable cell is a real wall opening rather
+     * than ordinary room air. The same predicate is used both for the initial
+     * scan and for later block-change events, preventing interior blocks from
+     * being promoted to leak sources while another breach is already open.
+     */
+    public static boolean isLeakOpening(Level level, BlockPos pos, BlockState state) {
+        if (isVegetation(state) || isSealingWall(level, pos, state)) {
+            return false;
+        }
+
+        // The two halves of an open OrbisCraft sealed door form one intentional opening.
+        if (state.is(ModBlocks.SEALED_DOOR)) {
+            return state.getValue(DoorBlock.OPEN);
+        }
+
+        return hasAirtightOpeningFrame(level, pos);
     }
 
     /**

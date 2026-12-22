@@ -106,11 +106,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         roomAirBlocks = result.airBlocks();
         vegetationBlocks = result.vegetationBlocks();
 
-        if (roomSealed) {
-            leakPositions.clear();
-        } else {
-            leakPositions.addAll(result.leakPositions());
-        }
+        rebuildLeakPositions(level, result.sealed(), result.leakPositions());
 
         if (!roomSealed) {
             oxygenUnits = 0;
@@ -210,13 +206,35 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         clientRenderScan = RoomScanner.scan(level, worldPosition);
         RoomScanTracker.update(level, worldPosition, clientRenderScan);
 
-        if (clientRenderScan.sealed()) {
-            leakPositions.clear();
-        } else {
-            leakPositions.addAll(clientRenderScan.leakPositions());
-        }
+        rebuildLeakPositions(level, clientRenderScan.sealed(), clientRenderScan.leakPositions());
 
         clientRenderScanDirty = false;
+    }
+
+    /**
+     * Rebuilds active leak sources from the latest scan. Previous event-based
+     * markers survive only while their block still forms a genuine opening;
+     * this prevents stale particles and prevents ordinary interior block
+     * changes from being treated as additional exterior leaks.
+     */
+    private void rebuildLeakPositions(
+            Level level,
+            boolean sealed,
+            java.util.List<BlockPos> scannedLeakPositions
+    ) {
+        Set<BlockPos> stillOpen = new LinkedHashSet<>();
+        for (BlockPos trackedPos : leakPositions) {
+            if (level.hasChunkAt(trackedPos)
+                    && RoomScanner.isLeakOpening(level, trackedPos, level.getBlockState(trackedPos))) {
+                stillOpen.add(trackedPos.immutable());
+            }
+        }
+
+        leakPositions.clear();
+        if (!sealed) {
+            leakPositions.addAll(scannedLeakPositions);
+            leakPositions.addAll(stillOpen);
+        }
     }
 
     /**
@@ -246,12 +264,15 @@ public final class OxygenatorBlockEntity extends BlockEntity {
             boolean wasBoundaryWall,
             boolean nowSealing
     ) {
-        if (wasBoundaryWall) {
-            if (nowSealing) {
-                leakPositions.remove(changedPos);
-            } else {
-                leakPositions.add(changedPos.immutable());
-            }
+        if (nowSealing) {
+            leakPositions.remove(changedPos);
+        } else if (wasBoundaryWall
+                && RoomScanner.isLeakOpening(level, changedPos, newState)) {
+            leakPositions.add(changedPos.immutable());
+        } else {
+            // A newly opened cell inside the already reachable room is not
+            // a leak unless it has the airtight frame of an exterior breach.
+            leakPositions.remove(changedPos);
         }
 
         markRoomScanDirty();

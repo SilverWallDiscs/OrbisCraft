@@ -38,8 +38,11 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **Corrección 0.4.5** ~~Excluir esquinas interiores de la detección de fugas: una abertura preexistente debe atravesar un plano de pared y tener sus cuatro vecinos laterales herméticos; reconocer por separado la puerta sellada abierta.~~
   - ~~Registrar y reproducir `Compressed_air_in_void.ogg` una sola vez al perderse de golpe el oxígeno almacenado, solo en biomas etiquetados sin atmósfera.~~
   - ~~Incluir los biomas del End en el tag `orbiscraft:no_atmosphere` y permitir que datapacks añadan biomas de planetas.~~
+- **Corrección 0.4.6** ~~Evitar que romper un bloque interior cree una nueva fuente de partículas mientras ya existe una fuga exterior.~~
+  - ~~Validar el marco de pared de cada apertura también en los eventos de cambios de bloque, incluidas las puertas selladas.~~
+  - ~~Reconstruir las posiciones activas de partículas en cada escaneo y descartar marcadores obsoletos.~~
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. La corrección 0.4.5 está implementada y tiene CI aprobada; falta validar en juego que las esquinas ya no produzcan partículas y que el sonido se reproduzca únicamente en el vacío.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. La corrección 0.4.5 está implementada, tiene CI aprobada y fue validada manualmente. La corrección 0.4.6 también está implementada y tiene CI aprobada; queda pendiente probar que romper bloques interiores no genere nuevas partículas y que la fuga original siga visible.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
@@ -123,4 +126,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego la corrección 0.4.5: comprobar que las partículas solo aparecen en los agujeros reales y puertas selladas abiertas, que desaparecen al reparar/cerrar la abertura y que el sonido de aire comprimido solo se escucha al perder oxígeno en biomas sin atmósfera. Después continuar con Fase 2 (vacío y traje).
+Validar en el juego la corrección 0.4.6: abrir una fuga exterior, colocar y romper bloques dentro de la sala y comprobar que no aparezcan nuevas fuentes internas; verificar también que la fuga exterior conserve sus partículas y que desaparezcan al sellarla. Después continuar con Fase 2 (vacío y traje).
