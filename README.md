@@ -17,13 +17,13 @@ Build the mod with:
 ./gradlew build
 ```
 
-The distributable JAR is created in `build/libs/` as `orbiscraft-0.3.1+26.4.jar`.
+The distributable JAR is created in `build/libs/` as `orbiscraft-0.3.2+26.4.jar`.
 
 ## Implemented content
 
 - Oxygenator, pilot seat, thruster, sealed door, and launch platform blocks.
 - Equippable four-piece space suit, oxygen tank, and fuel crystal.
 - Dedicated OrbisCraft creative tab with English and Spanish names.
-- Bounded oxygenator room scanning that treats only full-collision blocks as walls, with vegetation requirements and persistent oxygen storage.
+- Bounded oxygenator room scanning using an extensible oxygen-producing vegetation tag for vanilla leaves, flowers, saplings, crops, bushes, berries, vines, aquatic plants, and potted plants.
 
 The implementation follows [ROADMAP.md](ROADMAP.md). Assets are stored in the mod namespace under `src/main/resources/assets/orbiscraft/`.

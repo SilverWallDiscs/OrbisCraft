@@ -8,10 +8,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import dev.silverwall.orbiscraft.registry.ModBlockTags;
 
 /**
  * Bounded flood-fill that finds the passable volume touching an oxygenator.
@@ -115,13 +113,7 @@ public final class RoomScanner {
     }
 
     private static boolean isVegetation(BlockState state) {
-        Block block = state.getBlock();
-        return block instanceof VegetationBlock
-                || block instanceof LeavesBlock
-                || block == Blocks.MOSS_BLOCK
-                || block == Blocks.MOSS_CARPET
-                || block == Blocks.PALE_MOSS_BLOCK
-                || block == Blocks.PALE_MOSS_CARPET;
+        return state.is(ModBlockTags.OXYGEN_PRODUCING_VEGETATION);
     }
 
     private enum Cell {
