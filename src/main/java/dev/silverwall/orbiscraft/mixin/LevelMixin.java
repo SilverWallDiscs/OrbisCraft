@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Observes successful world block-state changes so oxygenators can invalidate
- * only room scans whose previously inspected positions were affected.
+ * affected room scans and record the exact position of a newly opened wall.
  */
 @Mixin(Level.class)
 public abstract class LevelMixin {
@@ -24,7 +24,7 @@ public abstract class LevelMixin {
             CallbackInfoReturnable<Boolean> callback
     ) {
         if (callback.getReturnValue()) {
-            RoomScanTracker.onBlockChanged((Level) (Object) this, pos);
+            RoomScanTracker.onBlockChanged((Level) (Object) this, pos, state);
         }
     }
 }

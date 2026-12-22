@@ -2,6 +2,7 @@ package dev.silverwall.orbiscraft.block;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,13 +26,15 @@ import dev.silverwall.orbiscraft.registry.ModBlocks;
  * shape is full-block. Other non-solid blocks are also traversable.
  * Unloaded chunks are never force-loaded by the scan.
  *
- * Every position inspected by the flood-fill is returned as a dependency.
- * This includes interior cells, solid boundary cells and unloaded positions,
- * allowing RoomScanTracker to invalidate only scans affected by a block edit.
+ * The result records interior cells, airtight boundary cells, inspected
+ * dependencies and likely narrow openings. The tracker uses these sets to
+ * invalidate room state and place leak particles at the actual breach.
  */
 public final class RoomScanner {
     public static final int MAX_ROOM_AIR_BLOCKS = 4_096;
     public static final int AIR_BLOCKS_PER_REQUIRED_PLANT = 16;
+    private static final int MIN_WALL_NEIGHBORS_FOR_LEAK = 3;
+    private static final int MAX_INITIAL_LEAK_CANDIDATES = 12;
 
     private RoomScanner() {
     }
@@ -41,6 +44,7 @@ public final class RoomScanner {
         Set<Long> discovered = new HashSet<>();
         List<BlockPos> interiorPositions = new ArrayList<>();
         Set<BlockPos> checkedPositions = new HashSet<>();
+        Set<BlockPos> wallPositions = new HashSet<>();
 
         int airBlocks = 0;
         int vegetationBlocks = 0;
@@ -51,13 +55,16 @@ public final class RoomScanner {
             Cell cell = inspect(level, adjacent);
 
             if (cell == Cell.WALL) {
+                wallPositions.add(adjacent.immutable());
                 continue;
             }
             if (cell == Cell.UNLOADED) {
-                return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.UNLOADED_CHUNK);
+                return failure(level, airBlocks, vegetationBlocks, interiorPositions,
+                        checkedPositions, wallPositions, Failure.UNLOADED_CHUNK);
             }
             if (cell == Cell.OUT_OF_BOUNDS) {
-                return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.OUT_OF_BOUNDS);
+                return failure(level, airBlocks, vegetationBlocks, interiorPositions,
+                        checkedPositions, wallPositions, Failure.OUT_OF_BOUNDS);
             }
 
             if (discovered.add(adjacent.asLong())) {
@@ -66,7 +73,8 @@ public final class RoomScanner {
         }
 
         if (pending.isEmpty()) {
-            return failure(0, 0, interiorPositions, checkedPositions, Failure.NO_INTERIOR);
+            return failure(level, 0, 0, interiorPositions, checkedPositions,
+                    wallPositions, Failure.NO_INTERIOR);
         }
 
         while (!pending.isEmpty()) {
@@ -89,18 +97,22 @@ public final class RoomScanner {
                 checkedPositions.add(neighbor.immutable());
                 Cell cell = inspect(level, neighbor);
                 if (cell == Cell.WALL) {
+                    wallPositions.add(neighbor.immutable());
                     continue;
                 }
                 if (cell == Cell.UNLOADED) {
-                    return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.UNLOADED_CHUNK);
+                    return failure(level, airBlocks, vegetationBlocks, interiorPositions,
+                            checkedPositions, wallPositions, Failure.UNLOADED_CHUNK);
                 }
                 if (cell == Cell.OUT_OF_BOUNDS) {
-                    return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.OUT_OF_BOUNDS);
+                    return failure(level, airBlocks, vegetationBlocks, interiorPositions,
+                            checkedPositions, wallPositions, Failure.OUT_OF_BOUNDS);
                 }
 
                 discovered.add(neighbor.asLong());
                 if (discovered.size() > MAX_ROOM_AIR_BLOCKS) {
-                    return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.TOO_LARGE);
+                    return failure(level, airBlocks, vegetationBlocks, interiorPositions,
+                            checkedPositions, wallPositions, Failure.TOO_LARGE);
                 }
                 pending.addLast(neighbor.immutable());
             }
@@ -112,25 +124,93 @@ public final class RoomScanner {
                 vegetationBlocks,
                 List.copyOf(interiorPositions),
                 Set.copyOf(checkedPositions),
+                Set.copyOf(wallPositions),
+                List.of(),
                 Failure.NONE
         );
     }
 
     private static Result failure(
+            Level level,
             int airBlocks,
             int vegetationBlocks,
             List<BlockPos> interiorPositions,
             Set<BlockPos> checkedPositions,
+            Set<BlockPos> wallPositions,
             Failure failure
     ) {
+        List<BlockPos> leakPositions = failure == Failure.TOO_LARGE
+                ? findNarrowOpenings(level, interiorPositions)
+                : List.of();
+
         return new Result(
                 false,
                 airBlocks,
                 vegetationBlocks,
                 List.copyOf(interiorPositions),
                 Set.copyOf(checkedPositions),
+                Set.copyOf(wallPositions),
+                leakPositions,
                 failure
         );
+    }
+
+    /**
+     * Finds cells that look like a breach through an otherwise solid wall.
+     * This fallback is used when the oxygenator is first placed into a room
+     * that was already leaking and therefore has no prior wall-change event.
+     */
+    private static List<BlockPos> findNarrowOpenings(Level level, List<BlockPos> interiorPositions) {
+        List<LeakCandidate> candidates = new ArrayList<>();
+
+        for (BlockPos pos : interiorPositions) {
+            BlockState state = level.getBlockState(pos);
+            if (isVegetation(state) || isSealingWall(level, pos, state)) {
+                continue;
+            }
+
+            int solidNeighbors = 0;
+            int passableNeighbors = 0;
+            for (Direction direction : Direction.values()) {
+                BlockPos neighbor = pos.relative(direction);
+                if (!level.isInWorldBounds(neighbor) || !level.hasChunkAt(neighbor)) {
+                    continue;
+                }
+
+                BlockState neighborState = level.getBlockState(neighbor);
+                if (isSealingWall(level, neighbor, neighborState)) {
+                    solidNeighbors++;
+                } else {
+                    passableNeighbors++;
+                }
+            }
+
+            if (solidNeighbors >= MIN_WALL_NEIGHBORS_FOR_LEAK && passableNeighbors >= 2) {
+                candidates.add(new LeakCandidate(pos.immutable(), solidNeighbors));
+            }
+        }
+
+        candidates.sort(Comparator.comparingInt(LeakCandidate::solidNeighbors).reversed());
+        return candidates.stream()
+                .limit(MAX_INITIAL_LEAK_CANDIDATES)
+                .map(LeakCandidate::pos)
+                .toList();
+    }
+
+    /**
+     * Whether a block state forms an airtight face for OrbisCraft rooms.
+     */
+    public static boolean isSealingWall(Level level, BlockPos pos, BlockState state) {
+        if (isVegetation(state)) {
+            return false;
+        }
+
+        // The sealed door's thin panel is airtight only while closed.
+        if (state.is(ModBlocks.SEALED_DOOR)) {
+            return !state.getValue(DoorBlock.OPEN);
+        }
+
+        return Block.isShapeFullBlock(state.getCollisionShape(level, pos));
     }
 
     private static Cell inspect(Level level, BlockPos pos) {
@@ -142,28 +222,14 @@ public final class RoomScanner {
         }
 
         BlockState state = level.getBlockState(pos);
-
-        // Vegetation is interior even if its collision shape is full-block.
-        if (isVegetation(state)) {
-            return Cell.INTERIOR;
-        }
-
-        // A closed OrbisCraft sealed door closes the room even though its
-        // physical door panel has a thin collision shape. An open door leaks.
-        if (state.is(ModBlocks.SEALED_DOOR)) {
-            return state.getValue(DoorBlock.OPEN) ? Cell.INTERIOR : Cell.WALL;
-        }
-
-        if (Block.isShapeFullBlock(state.getCollisionShape(level, pos))) {
-            return Cell.WALL;
-        }
-
-        // Normal doors and non-solid decorations remain passable and leak air.
-        return Cell.INTERIOR;
+        return isSealingWall(level, pos, state) ? Cell.WALL : Cell.INTERIOR;
     }
 
     private static boolean isVegetation(BlockState state) {
         return state.is(ModBlockTags.OXYGEN_PRODUCING_VEGETATION);
+    }
+
+    private record LeakCandidate(BlockPos pos, int solidNeighbors) {
     }
 
     private enum Cell {
@@ -187,6 +253,8 @@ public final class RoomScanner {
             int vegetationBlocks,
             List<BlockPos> interiorPositions,
             Set<BlockPos> checkedPositions,
+            Set<BlockPos> wallPositions,
+            List<BlockPos> leakPositions,
             Failure failure
     ) {
         public int requiredVegetationBlocks() {

@@ -1,9 +1,13 @@
 package dev.silverwall.orbiscraft.block;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -16,17 +20,19 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
- * Stores the scanned room volume and oxygen reserve for an oxygenator.
+ * Stores room state and oxygen reserve, and emits local particles at air leaks.
  *
- * The server rescans only after a block in the previous scan's dependency set
- * changes (or a previously unloaded dependency chunk becomes available).
- * The client uses the same dependency tracking for its render-only room shape.
+ * The server rescans only after an inspected block changes. The client performs
+ * the same event-driven scan for the room surface and uses its local leak
+ * positions to display particles without additional network traffic.
  */
 public final class OxygenatorBlockEntity extends BlockEntity {
-    // Four production pulses per second make the visible room fill much faster.
     private static final int PRODUCTION_INTERVAL_TICKS = 5;
+    private static final int LEAK_PARTICLE_INTERVAL_TICKS = 4;
+    private static final int MAX_LEAK_PARTICLE_SOURCES = 8;
 
     private int productionTicks;
+    private int leakParticleTicks;
     private boolean roomScanDirty = true;
 
     private boolean roomSealed;
@@ -38,6 +44,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
 
     private RoomScanner.Result clientRenderScan;
     private boolean clientRenderScanDirty = true;
+    private final Set<BlockPos> leakPositions = new LinkedHashSet<>();
 
     public OxygenatorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.OXYGENATOR, pos, state);
@@ -50,6 +57,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
             OxygenatorBlockEntity oxygenator
     ) {
         if (level.isClientSide()) {
+            oxygenator.tickClient(level);
             return;
         }
 
@@ -83,7 +91,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
 
     private boolean scanRoom(Level level, BlockPos pos) {
         RoomScanner.Result result = RoomScanner.scan(level, pos);
-        RoomScanTracker.update(level, pos, result.checkedPositions());
+        RoomScanTracker.update(level, pos, result);
 
         boolean oldSealed = roomSealed;
         int oldAirBlocks = roomAirBlocks;
@@ -93,6 +101,12 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         roomSealed = result.sealed();
         roomAirBlocks = result.airBlocks();
         vegetationBlocks = result.vegetationBlocks();
+
+        if (roomSealed) {
+            leakPositions.clear();
+        } else {
+            leakPositions.addAll(result.leakPositions());
+        }
 
         if (!roomSealed) {
             oxygenUnits = 0;
@@ -105,6 +119,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
                 + ", vegetation=" + vegetationBlocks
                 + ", required=" + getRequiredVegetationBlocks()
                 + ", production=" + canProduceOxygen()
+                + ", leaks=" + leakPositions.size()
                 + ", failure=" + result.failure();
 
         if (!summary.equals(lastScanSummary)) {
@@ -118,8 +133,62 @@ public final class OxygenatorBlockEntity extends BlockEntity {
                 || oldOxygenUnits != oxygenUnits;
     }
 
+    private void tickClient(Level level) {
+        if (clientRenderScan == null || clientRenderScanDirty) {
+            refreshClientRenderScan(level);
+        }
+
+        if (leakPositions.isEmpty()) {
+            leakParticleTicks = 0;
+            return;
+        }
+
+        leakParticleTicks++;
+        if (leakParticleTicks < LEAK_PARTICLE_INTERVAL_TICKS) {
+            return;
+        }
+        leakParticleTicks = 0;
+
+        int emitted = 0;
+        for (BlockPos leakPos : leakPositions) {
+            if (emitted >= MAX_LEAK_PARTICLE_SOURCES) {
+                break;
+            }
+            if (!level.hasChunkAt(leakPos)) {
+                continue;
+            }
+
+            double x = leakPos.getX() + 0.5 + (Math.random() - 0.5) * 0.22;
+            double y = leakPos.getY() + 0.5 + (Math.random() - 0.5) * 0.22;
+            double z = leakPos.getZ() + 0.5 + (Math.random() - 0.5) * 0.22;
+            double velocityX = (Math.random() - 0.5) * 0.018;
+            double velocityY = 0.006 + Math.random() * 0.012;
+            double velocityZ = (Math.random() - 0.5) * 0.018;
+
+            level.addParticle(
+                    ParticleTypes.CLOUD,
+                    x, y, z,
+                    velocityX, velocityY, velocityZ
+            );
+            emitted++;
+        }
+    }
+
+    private void refreshClientRenderScan(Level level) {
+        clientRenderScan = RoomScanner.scan(level, worldPosition);
+        RoomScanTracker.update(level, worldPosition, clientRenderScan);
+
+        if (clientRenderScan.sealed()) {
+            leakPositions.clear();
+        } else {
+            leakPositions.addAll(clientRenderScan.leakPositions());
+        }
+
+        clientRenderScanDirty = false;
+    }
+
     /**
-     * Returns a client-side room snapshot for rendering. The flood-fill is
+     * Returns the client-side room snapshot for rendering. The flood-fill is
      * repeated only after a dependency block changes or a tracked chunk loads.
      */
     public RoomScanner.Result getClientRenderScan() {
@@ -128,12 +197,32 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         }
 
         if (clientRenderScan == null || clientRenderScanDirty) {
-            clientRenderScan = RoomScanner.scan(level, worldPosition);
-            RoomScanTracker.update(level, worldPosition, clientRenderScan.checkedPositions());
-            clientRenderScanDirty = false;
+            refreshClientRenderScan(level);
         }
 
         return clientRenderScan;
+    }
+
+    /**
+     * Called when one of the previous scan's dependencies changes. A boundary
+     * wall becoming passable is retained as the exact leak source; restoring
+     * an airtight state removes that marker on the next successful scan.
+     */
+    public void onRoomDependencyChanged(
+            BlockPos changedPos,
+            BlockState newState,
+            boolean wasBoundaryWall,
+            boolean nowSealing
+    ) {
+        if (wasBoundaryWall) {
+            if (nowSealing) {
+                leakPositions.remove(changedPos);
+            } else {
+                leakPositions.add(changedPos.immutable());
+            }
+        }
+
+        markRoomScanDirty();
     }
 
     /**
@@ -220,6 +309,10 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         roomAirBlocks = Math.max(0, input.getIntOr("room_air_blocks", 0));
         vegetationBlocks = Math.max(0, input.getIntOr("vegetation_blocks", 0));
         oxygenUnits = Math.max(0, input.getIntOr("oxygen_units", 0));
+
+        clientRenderScan = null;
+        clientRenderScanDirty = true;
+        leakPositions.clear();
 
         if (!roomSealed) {
             oxygenUnits = 0;

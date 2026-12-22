@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Oxygenator block with a persistent server-side room scanner.
+ * Oxygenator block with event-driven room scanning and client-side leak effects.
  */
 public final class OxygenatorBlock extends BaseEntityBlock {
     public OxygenatorBlock(BlockBehaviour.Properties properties) {
@@ -35,10 +35,6 @@ public final class OxygenatorBlock extends BaseEntityBlock {
             BlockState state,
             BlockEntityType<T> type
     ) {
-        if (level.isClientSide()) {
-            return null;
-        }
-
         return createTickerHelper(
                 type,
                 ModBlockEntities.OXYGENATOR,

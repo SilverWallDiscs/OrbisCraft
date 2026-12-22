@@ -31,9 +31,12 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Detectar cambios de estado del mundo y marcar únicamente los oxigenadores cuyos escaneos dependían de esa posición.~~
   - ~~Invalidar los escaneos cuando se carga un chunk pendiente y reconstruir el índice al cargar cada oxigenador.~~
   - ~~Usar el mismo sistema de invalidación para el contorno visual del cliente.~~
-- **1.4** Mostrar partículas donde esté la fuga.
+- **1.4** ~~Mostrar partículas donde esté la fuga.~~
+  - ~~Detectar posiciones de fuga a partir de paredes herméticas que pasan a ser transitables.~~
+  - ~~Localizar aperturas estrechas existentes al colocar el oxigenador en una habitación ya abierta.~~
+  - ~~Emitir partículas blancas de forma local en el cliente, sin paquetes adicionales por partícula.~~
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. La lógica de superficies herméticas y la visualización de 1.2 están implementadas y tienen CI aprobada; la validación manual de la puerta y el oxígeno sigue pendiente.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. La lógica de superficies herméticas y la visualización de 1.2 están implementadas y tienen CI aprobada; la validación manual de las partículas y de la fase 1.4 sigue pendiente.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
@@ -117,4 +120,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego que la sala se actualice al colocar o romper un bloque de la habitación, al plantar vegetación y al abrir/cerrar la puerta sellada. También comprobar que no haya escaneos repetidos sin cambios. Después continuar con 1.4 (partículas en la fuga).
+Validar en el juego que la sala se actualice al colocar o romper un bloque de la habitación, al plantar vegetación y al abrir/cerrar la puerta sellada. También comprobar que no haya escaneos repetidos sin cambios. Después de validar las partículas, continuar con Fase 2 (vacío y traje).
