@@ -104,9 +104,9 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Exigir que el operador ejecute la comprobación desde la dimensión de origen, cerca de la nave, para capturar sus chunks sin depender de otra dimensión.~~
   - ~~Rechazar el inicio del viaje si alguna posición está ocupada o no puede validarse; el origen y el destino deben permanecer intactos.~~
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
-  - Validación manual pendiente: ejecutar el comando desde el Overworld cerca de la nave y aterrizar en una zona despejada del End; repetir con una zona ocupada y comprobar que la operación se rechaza sin modificar la nave.
+  - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4 y 4.5 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.6 está implementada en 0.11.1+26.4 con CI aprobada: el destino se prepara con tickets temporales y se valida completo antes de registrar el viaje. Queda pendiente validar manualmente las zonas libres, ocupadas y con chunks sin cargar.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La fase 4.6 quedó validada en 0.11.1+26.4, incluida la preparación temporal de chunks del destino y la comprobación de zonas libres/ocupadas.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -221,4 +221,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la fase 4.6: ejecutar el comando desde la dimensión de origen cerca de la nave; comprobar que el destino del End se carga mediante tickets temporales, que una zona despejada se acepta, otra ocupada se rechaza y que los tickets se liberan.
+Implementar la fase 4.7 por entregas verificables: primero la ignición y la réplica visual agrupada de la nave; después el ascenso sincronizado con cámara estable, efectos de propulsores y transición de carga. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
