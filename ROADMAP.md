@@ -73,7 +73,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Dibujar el Sol, la Tierra y la Luna como billboards orientados hacia la cámara, con posición y tamaño definidos de forma independiente.~~
   - ~~Aplicar mezcla alfa a los tres astros para conservar el fondo transparente y dibujarlos después de las seis caras del skybox.~~
 
-**Estado:** las fases 2.1 y 2.2 están implementadas y validadas. La subfase 2.7 está implementada; queda pendiente comprobar la build de CI y la validación visual manual en el juego. Las fases 2.3 a 2.6 siguen pendientes.
+**Estado:** las fases 2.1 y 2.2 están implementadas y validadas. La subfase 2.7 está implementada y tiene CI aprobada; queda pendiente la validación visual manual en el juego. Las fases 2.3 a 2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
