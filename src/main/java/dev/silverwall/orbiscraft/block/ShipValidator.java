@@ -10,6 +10,7 @@ import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -46,7 +47,9 @@ public final class ShipValidator {
             case NONE -> createSummary(validation);
         };
 
-        player.displayClientMessage(message, false);
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendSystemMessage(message, true);
+        }
     }
 
     private static Component createSummary(Validation validation) {

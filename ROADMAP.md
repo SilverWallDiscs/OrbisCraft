@@ -79,7 +79,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra. (referir a 4.6.1)
 - **4.6** Aterrizar, revisando que el destino esté libre.
 
-**Estado de la fase 4:** 4.1 implementada, CI aprobada y validada manualmente por el usuario el 22 de diciembre de 2026. 4.2 implementada y con build/CI pendiente de esta entrega; su validación manual queda pendiente.
+**Estado de la fase 4:** 4.1 implementada, CI aprobada y validada manualmente por el usuario el 22 de diciembre de 2026. 4.2 implementada, build y CI aprobadas; su validación manual queda pendiente.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
