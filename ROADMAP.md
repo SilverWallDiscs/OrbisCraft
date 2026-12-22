@@ -21,14 +21,15 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **1.1** ~~Escanear el aire conectado al oxigenador con un límite máximo de 4.096 bloques; producir oxígeno solo en salas cerradas que tengan al menos 1 planta, hoja, árbol joven o musgo por cada 16 bloques de volumen. Guardar el volumen, vegetación y reserva de oxígeno en el mundo.~~
 - **Corrección 0.3.1** ~~Usar únicamente bloques con colisión sólida completa como paredes; antorchas y demás bloques no sólidos dentro de la habitación no deben generar fugas.~~
 - **Corrección 0.3.2** ~~Reconocer vegetación mediante un tag extensible antes de evaluar colisión: hojas (incluso con colisión completa), flores, saplings, cultivos, arbustos, bayas, enredaderas, plantas acuáticas, musgo y plantas en maceta.~~
-- **1.2** Definir las superficies herméticas (caras completas, vidrio y puerta sellada cerrada; las puertas normales dejan escapar el aire).
+- **1.2** ~~Definir las superficies herméticas: bloques de colisión completa y vidrio sellan la sala; la puerta sellada cerrada también sella, mientras que abierta y las puertas normales dejan escapar el aire.~~
   - ~~Burbuja translúcida blanca (5% de opacidad) que crece desde el oxigenador y se adapta al contorno de los bloques interiores, expandiéndose según la reserva de oxígeno.~~
   - ~~Porcentaje de llenado sobre el oxigenador, sincronizado desde el servidor.~~
+  - ~~Puerta sellada de dos bloques de alto, con apertura/cierre manual y geometría de puerta. Cerrada cuenta como pared hermética; abierta permite el paso del aire.~~
 - **Ajuste 0.4.1:** la reserva de oxígeno se actualiza cuatro veces por segundo para acelerar el llenado de la burbuja.
 - **1.3** Recalcular únicamente cuando cambie un bloque de la sala.
 - **1.4** Mostrar partículas donde esté la fuga.
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las implementaciones de 1.1 y de la visualización de 1.2 están listas; queda validar la burbuja, el porcentaje y el comportamiento con fugas dentro del juego.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. La lógica de superficies herméticas y la visualización de 1.2 están implementadas y tienen CI aprobada; la validación manual de la puerta y el oxígeno sigue pendiente.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
@@ -112,4 +113,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar 1.2 en el juego: comprobar que la burbuja blanca al 5% se aprecia sin tapar el interior, crece con mayor rapidez, se ajusta a la forma de la sala, muestra el porcentaje correcto y desaparece al perder el sellado. Después continuar con 1.3 (recalcular solo cuando cambie un bloque).
+Validar en el juego que la puerta se coloca como una puerta doble, que se puede abrir/cerrar manualmente, que cerrada mantiene la sala sellada y que abierta hace que se pierda el oxígeno. Después continuar con 1.3 (recalcular solo cuando cambie un bloque).

@@ -4,6 +4,7 @@ import java.util.function.Function;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.block.OxygenatorBlock;
+import dev.silverwall.orbiscraft.block.SealedDoorBlock;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -38,8 +39,11 @@ public final class ModBlocks {
 
     public static final Block SEALED_DOOR = register(
             "sealed_door",
-            Block::new,
-            BlockBehaviour.Properties.of().strength(3.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
+            SealedDoorBlock::new,
+            BlockBehaviour.Properties.of()
+                    .strength(3.0F)
+                    .noOcclusion()
+                    .sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
     public static final Block LAUNCH_PLATFORM = register(

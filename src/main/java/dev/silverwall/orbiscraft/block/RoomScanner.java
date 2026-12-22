@@ -10,16 +10,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import dev.silverwall.orbiscraft.registry.ModBlockTags;
+import dev.silverwall.orbiscraft.registry.ModBlocks;
 
 /**
  * Bounded flood-fill that finds the passable volume touching an oxygenator.
  *
- * Only full-collision blocks seal the room. Tagged vegetation is always
- * traversable interior, even when it has a full collision shape. Other
- * non-solid blocks such as torches and decorations are also traversable.
+ * Full-collision blocks seal the room. The OrbisCraft sealed door is treated
+ * as a full airtight wall while closed, and as traversable space while open.
+ * Tagged vegetation is always traversable interior, even when it has a
+ * full collision shape. Other non-solid blocks are also traversable.
  * Unloaded chunks are never force-loaded by the scan.
  */
 public final class RoomScanner {
@@ -129,11 +132,17 @@ public final class RoomScanner {
             return Cell.INTERIOR;
         }
 
+        // A closed OrbisCraft sealed door closes the room even though its
+        // physical door panel has a thin collision shape. An open door leaks.
+        if (state.is(ModBlocks.SEALED_DOOR)) {
+            return state.getValue(DoorBlock.OPEN) ? Cell.INTERIOR : Cell.WALL;
+        }
+
         if (Block.isShapeFullBlock(state.getCollisionShape(level, pos))) {
             return Cell.WALL;
         }
 
-        // Non-solid decorations (torches, flowers, carpets, etc.) are interior.
+        // Normal doors and non-solid decorations remain passable and leak air.
         return Cell.INTERIOR;
     }
 
