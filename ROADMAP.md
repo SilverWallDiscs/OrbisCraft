@@ -16,9 +16,10 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 **Listo cuando:** puedes colocar los cinco bloques y ponerte las cuatro piezas del traje. Fase implementada y CI aprobada; validación manual realizada.
 
-## Fase 1: Oxígeno (0.3.0)
+## Fase 1: Oxígeno (0.3.x)
 
 - **1.1** ~~Escanear el aire conectado al oxigenador con un límite máximo de 4.096 bloques; producir oxígeno solo en salas cerradas que tengan al menos 1 planta, hoja, árbol joven o musgo por cada 16 bloques de volumen. Guardar el volumen, vegetación y reserva de oxígeno en el mundo.~~
+- **Corrección 0.3.1** ~~Usar únicamente bloques con colisión sólida completa como paredes; antorchas, flores y demás bloques no sólidos dentro de la habitación no deben generar fugas.~~
 - **1.2** Definir las superficies herméticas (caras completas, vidrio y puerta sellada cerrada; las puertas normales dejan escapar el aire) y mostrar el llenado con una burbuja translúcida que crece desde el oxigenador, se amolda a los bloques y muestra un porcentaje.
 - **1.3** Recalcular únicamente cuando cambie un bloque de la sala.
 - **1.4** Mostrar partículas donde esté la fuga.
@@ -103,8 +104,8 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 - **Parche** (`1.0.1`): corrige errores.
 - **Menor** (`1.1.0`): añade funciones sin romper mundos existentes.
 - **Mayor** (`2.0.0`): cambios incompatibles.
-- Para versiones de prueba: `0.3.0-alpha.1`.
+- Para versiones de prueba: `0.3.1-alpha.1`.
 
 ## Siguiente paso
 
-Validar 1.1 en el juego: una sala sellada con una planta por cada 16 bloques debe producir oxígeno, una sala sin vegetación no debe producirlo y abrir una fuga debe vaciar la reserva. Después continuar con 1.2 (visualización del llenado de la sala).
+Validar 1.1 en el juego: una antorcha dentro de una sala con paredes sólidas no debe marcarla como abierta; una sala sellada con vegetación debe producir oxígeno y romper una pared debe dejar de considerarla sellada. Después continuar con 1.2 (visualización del llenado de la sala).

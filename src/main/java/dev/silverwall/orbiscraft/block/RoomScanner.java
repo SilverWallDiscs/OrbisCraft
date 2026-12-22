@@ -16,9 +16,10 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Bounded flood-fill that finds the passable volume touching an oxygenator.
  *
- * Full-collision blocks seal the room (including glass). Plants and leaves are
- * passable vegetation cells. Fluids and partial collision shapes count as leaks.
- * Unloaded chunks are never force-loaded by the scan.
+ * Only full-collision blocks seal the room (including glass). Every non-solid
+ * block inside the room is traversable interior, including torches, flowers,
+ * carpets, and other decorations. Vegetation is counted independently for
+ * oxygen production. Unloaded chunks are never force-loaded by the scan.
  */
 public final class RoomScanner {
     public static final int MAX_ROOM_AIR_BLOCKS = 4_096;
@@ -40,9 +41,6 @@ public final class RoomScanner {
 
             if (cell == Cell.WALL) {
                 continue;
-            }
-            if (cell == Cell.LEAK) {
-                return new Result(false, airBlocks, vegetationBlocks, Failure.LEAK);
             }
             if (cell == Cell.UNLOADED) {
                 return new Result(false, airBlocks, vegetationBlocks, Failure.UNLOADED_CHUNK);
@@ -80,9 +78,6 @@ public final class RoomScanner {
                 if (cell == Cell.WALL) {
                     continue;
                 }
-                if (cell == Cell.LEAK) {
-                    return new Result(false, airBlocks, vegetationBlocks, Failure.LEAK);
-                }
                 if (cell == Cell.UNLOADED) {
                     return new Result(false, airBlocks, vegetationBlocks, Failure.UNLOADED_CHUNK);
                 }
@@ -110,15 +105,13 @@ public final class RoomScanner {
         }
 
         BlockState state = level.getBlockState(pos);
-        if (state.isAir() || isVegetation(state)) {
-            return Cell.INTERIOR;
-        }
-
         if (Block.isShapeFullBlock(state.getCollisionShape(level, pos))) {
             return Cell.WALL;
         }
 
-        return Cell.LEAK;
+        // A non-solid block does not make a hole in the room. The flood-fill
+        // traverses it and continues until it reaches a genuinely open boundary.
+        return Cell.INTERIOR;
     }
 
     private static boolean isVegetation(BlockState state) {
@@ -134,14 +127,12 @@ public final class RoomScanner {
     private enum Cell {
         INTERIOR,
         WALL,
-        LEAK,
         UNLOADED,
         OUT_OF_BOUNDS
     }
 
     public enum Failure {
         NONE,
-        LEAK,
         UNLOADED_CHUNK,
         OUT_OF_BOUNDS,
         TOO_LARGE,
