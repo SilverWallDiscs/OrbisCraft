@@ -106,7 +106,7 @@ public final class SpaceSkyboxRenderer {
     ) {
         context.submitNodeCollector().submitCustomGeometry(
                 poseStack,
-                RenderTypes.entityCutoutNoCull(texture),
+                RenderTypes.entityCutout(texture),
                 (pose, buffer) -> {
                     vertex(buffer, pose, x1, y1, z1, 0.0F, 1.0F, normalX, normalY, normalZ);
                     vertex(buffer, pose, x2, y2, z2, 1.0F, 1.0F, normalX, normalY, normalZ);
