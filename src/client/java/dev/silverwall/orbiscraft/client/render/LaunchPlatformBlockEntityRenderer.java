@@ -16,13 +16,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Draws a low cyan rail only along the outside edge of a connected platform.
- * Adjacent platform tiles hide their shared edges, making the full footprint
- * readable without adding lines through the middle of the construction area.
+ * Draws a cyan anchor rail during normal construction and a red rail when
+ * validation detects that the ship structure has connected to the world.
  */
 public final class LaunchPlatformBlockEntityRenderer
         implements BlockEntityRenderer<LaunchPlatformBlockEntity, LaunchPlatformRenderState> {
     private static final int BORDER_COLOR = ARGB.colorFromFloat(0.68F, 0.30F, 0.84F, 1.0F);
+    private static final int WORLD_CONNECTED_COLOR = ARGB.colorFromFloat(0.95F, 1.0F, 0.12F, 0.12F);
     private static final float RAIL_HEIGHT = 0.22F;
     private static final float RAIL_WIDTH = 0.055F;
 
@@ -45,6 +45,8 @@ public final class LaunchPlatformBlockEntityRenderer
         BlockEntityRenderer.super.extractRenderState(
                 blockEntity, state, tickProgress, cameraPosition, crumblingOverlay
         );
+
+        state.borderColor = blockEntity.isConnectedToWorld() ? WORLD_CONNECTED_COLOR : BORDER_COLOR;
 
         Level level = blockEntity.getLevel();
         BlockPos pos = blockEntity.getBlockPos();
@@ -76,19 +78,19 @@ public final class LaunchPlatformBlockEntityRenderer
         collector.submitCustomGeometry(poseStack, RenderTypes.debugFilledBox(), (pose, buffer) -> {
             if (state.northEdge) {
                 box(buffer, pose, 0.0F, 1.0F - RAIL_HEIGHT, 0.0F,
-                        1.0F, 1.0F, RAIL_WIDTH);
+                        1.0F, 1.0F, RAIL_WIDTH, state.borderColor);
             }
             if (state.eastEdge) {
                 box(buffer, pose, 1.0F - RAIL_WIDTH, 1.0F - RAIL_HEIGHT, 0.0F,
-                        1.0F, 1.0F, 1.0F);
+                        1.0F, 1.0F, 1.0F, state.borderColor);
             }
             if (state.southEdge) {
                 box(buffer, pose, 0.0F, 1.0F - RAIL_HEIGHT, 1.0F - RAIL_WIDTH,
-                        1.0F, 1.0F, 1.0F);
+                        1.0F, 1.0F, 1.0F, state.borderColor);
             }
             if (state.westEdge) {
                 box(buffer, pose, 0.0F, 1.0F - RAIL_HEIGHT, 0.0F,
-                        RAIL_WIDTH, 1.0F, 1.0F);
+                        RAIL_WIDTH, 1.0F, 1.0F, state.borderColor);
             }
         });
     }
@@ -101,20 +103,21 @@ public final class LaunchPlatformBlockEntityRenderer
             VertexConsumer buffer,
             PoseStack.Pose pose,
             float minX, float minY, float minZ,
-            float maxX, float maxY, float maxZ
+            float maxX, float maxY, float maxZ,
+            int color
     ) {
         quad(buffer, pose,
-                minX, maxY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, minX, maxY, maxZ);
+                minX, maxY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, minX, maxY, maxZ, color);
         quad(buffer, pose,
-                minX, minY, maxZ, maxX, minY, maxZ, maxX, minY, minZ, minX, minY, minZ);
+                minX, minY, maxZ, maxX, minY, maxZ, maxX, minY, minZ, minX, minY, minZ, color);
         quad(buffer, pose,
-                minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ, maxX, minY, minZ);
+                minX, minY, minZ, minX, maxY, minZ, maxX, maxY, minZ, maxX, minY, minZ, color);
         quad(buffer, pose,
-                maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, minX, minY, maxZ);
+                maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, minX, minY, maxZ, color);
         quad(buffer, pose,
-                minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, minX, minY, minZ);
+                minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, minX, minY, minZ, color);
         quad(buffer, pose,
-                maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, maxX, minY, maxZ);
+                maxX, minY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, maxX, minY, maxZ, color);
     }
 
     private static void quad(
@@ -123,11 +126,12 @@ public final class LaunchPlatformBlockEntityRenderer
             float x1, float y1, float z1,
             float x2, float y2, float z2,
             float x3, float y3, float z3,
-            float x4, float y4, float z4
+            float x4, float y4, float z4,
+            int color
     ) {
-        buffer.addVertex(pose, x1, y1, z1).setColor(BORDER_COLOR);
-        buffer.addVertex(pose, x2, y2, z2).setColor(BORDER_COLOR);
-        buffer.addVertex(pose, x3, y3, z3).setColor(BORDER_COLOR);
-        buffer.addVertex(pose, x4, y4, z4).setColor(BORDER_COLOR);
+        buffer.addVertex(pose, x1, y1, z1).setColor(color);
+        buffer.addVertex(pose, x2, y2, z2).setColor(color);
+        buffer.addVertex(pose, x3, y3, z3).setColor(color);
+        buffer.addVertex(pose, x4, y4, z4).setColor(color);
     }
 }

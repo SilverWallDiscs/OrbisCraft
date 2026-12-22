@@ -17,14 +17,16 @@ Build the mod with:
 ./gradlew build
 ```
 
-The distributable JAR is created in `build/libs/` as `orbiscraft-0.7.0+26.4.jar`.
+The distributable JAR is created in `build/libs/` as `orbiscraft-0.7.1+26.4.jar`.
 
 ## Implemented content
 
 - Oxygenator, pilot seat, thruster, sealed door, and launch platform blocks.
-- Connected launch-platform tiles form a spacecraft construction footprint. A low cyan rail marks only its outside perimeter; shared edges between neighboring tiles are hidden.
-- Right-click the pilot seat with an empty hand to validate the ship on the server. The connected platform must have a pilot seat, an oxygenator with a sealed room, and at least one thruster per 32 platform blocks (rounded up). Place these blocks directly above platform tiles.
-- Validation is bounded to 4,096 platform tiles and never force-loads chunks; it reports incomplete validation when connected platform edges reach unloaded chunks.
+- Place one Launch Platform block as the ship anchor, then build the spacecraft above and around it.
+- Right-click the pilot seat with an empty hand to validate the full three-dimensional structure. Every non-air block connected by a face is included, regardless of height; air gaps and blocks touching only at edges or corners are not included.
+- The block directly beneath the Launch Platform anchor is ignored as ground support. All other connected blocks are scanned, so a path from the ship into the terrain makes the anchor perimeter turn red.
+- The structure must contain a pilot seat, an oxygenator with a sealed room, and one thruster per 32 connected ship blocks (rounded up).
+- Scanning follows occupied blocks only, has a 4,096-block safety limit, and never force-loads chunks; if an adjacent chunk is unavailable, validation reports that the scan is incomplete.
 - The sealed door is a hand-operated, two-block-tall door: closed doors seal oxygen rooms; open doors connect the room to the surrounding space.
 - Equippable four-piece space suit, oxygen tank, and fuel crystal.
 - Dedicated OrbisCraft creative tab with English and Spanish names.

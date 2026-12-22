@@ -18,11 +18,13 @@
   "commands.orbiscraft.air.none": "No se detecta oxígeno respirable en tu posición.",
   "hud.orbiscraft.oxygen": "OXÍGENO",
   "hud.orbiscraft.airlock_warning": "ALERTA DE ESCLUSA — PÉRDIDA DE PRESIÓN",
-  "message.orbiscraft.ship.validation.success": "Nave validada: %1$s bloques de plataforma, %2$s/%3$s propulsores. Hay asiento de piloto y una sala sellada con oxigenador.",
-  "message.orbiscraft.ship.validation.failed": "Nave incompleta: %1$s bloques de plataforma; asiento: %2$s; oxigenador: %3$s; sala sellada: %4$s; propulsores: %5$s/%6$s.",
+  "message.orbiscraft.ship.validation.success": "Nave validada: %1$s bloques conectados, %2$s/%3$s propulsores. Hay asiento y una sala sellada con oxigenador.",
+  "message.orbiscraft.ship.validation.failed": "Nave incompleta: %1$s bloques conectados; asiento: %2$s; oxigenador: %3$s; sala sellada: %4$s; propulsores: %5$s/%6$s.",
   "message.orbiscraft.ship.validation.present": "OK",
   "message.orbiscraft.ship.validation.missing": "FALTA",
   "message.orbiscraft.ship.validation.no_platform": "Coloca el asiento de piloto directamente sobre una loseta de plataforma para validar la nave.",
-  "message.orbiscraft.ship.validation.unloaded": "Validación detenida: un borde de la plataforma conectada está en un chunk no cargado. Acércate y vuelve a intentarlo.",
-  "message.orbiscraft.ship.validation.too_large": "Validación detenida: la plataforma conectada supera el límite de seguridad de 4.096 losetas."
+  "message.orbiscraft.ship.validation.unloaded": "Validación incompleta: hay bloques conectados cerca de un chunk no cargado. Acércate a esa zona y vuelve a intentarlo.",
+  "message.orbiscraft.ship.validation.too_large": "Validación detenida: la plataforma conectada supera el límite de seguridad de 4.096 losetas.",
+  "message.orbiscraft.ship.validation.no_anchor": "Coloca un bloque de Plataforma de lanzamiento conectado a la nave y vuelve a validar desde el asiento.",
+  "message.orbiscraft.ship.validation.world_connected": "Nave rechazada: hay más de %1$s bloques conectados. Parece estar unida al mundo; el anclaje se marcó en rojo."
 }

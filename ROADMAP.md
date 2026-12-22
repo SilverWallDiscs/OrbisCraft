@@ -69,17 +69,19 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 ## Fase 4: Nave (1.0.0)
 
 - **4.1** ~~Plataforma de construcción formada por bloques contiguos en un mismo nivel; los bordes compartidos se ocultan y un borde luminoso cian muestra el perímetro exterior del área.~~
-- **4.2** Validar asiento, oxigenador, sala sellada y propulsores (1 por cada 32 bloques, redondeando hacia arriba).
-  - ~~Al hacer clic derecho con la mano vacía en el asiento, validar en el servidor la plataforma conectada que tiene debajo.~~
-  - ~~El asiento, el oxigenador y los propulsores se cuentan cuando están directamente encima de una loseta de esa plataforma.~~
-  - ~~Exigir al menos un asiento, un oxigenador con una sala actualmente sellada y `ceil(losetas / 32)` propulsores.~~
-  - ~~Limitar el recorrido a 4.096 losetas y no cargar chunks a la fuerza; informar si hay chunks sin cargar.~~
+- **4.2** Validar la nave como una estructura 3D conectada a un único bloque de anclaje.
+  - ~~Recorrer únicamente bloques no aire conectados por sus seis caras, en cualquier altura; no usar una caja ni contar espacios vacíos.~~
+  - ~~Usar el asiento de piloto como punto de validación y localizar el bloque de anclaje dentro de la estructura.~~
+  - ~~Ignorar únicamente el bloque inmediatamente debajo del anclaje para no incluir el suelo que lo sostiene.~~
+  - ~~Contar asiento, oxigenador con sala sellada y propulsores en cualquier posición conectada; exigir un propulsor por cada 32 bloques de nave, redondeando hacia arriba.~~
+  - ~~Si la estructura supera 4.096 bloques conectados, marcar el anclaje en rojo por conexión al mundo; recorrer solo bloques ocupados y no forzar la carga de chunks.~~
+  - La fase queda pendiente de validación manual dentro del juego.
 - **4.3** Copiar bloques con su orientación.
 - **4.4** Copiar cofres, hornos y entidades.
 - **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra. (referir a 4.6.1)
 - **4.6** Aterrizar, revisando que el destino esté libre.
 
-**Estado de la fase 4:** 4.1 implementada, CI aprobada y validada manualmente por el usuario el 22 de diciembre de 2026. 4.2 implementada, build y CI aprobadas; su validación manual queda pendiente.
+**Estado de la fase 4:** 4.1 implementada, CI aprobada y validada manualmente por el usuario el 22 de diciembre de 2026. 4.2 ajustada a detección 3D; su validación manual queda pendiente.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -188,4 +190,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la fase 4.2: comprobar el asiento, el oxigenador y su sala sellada, y la cantidad mínima de propulsores (uno por cada 32 losetas de plataforma, redondeando hacia arriba).
+Validar en juego la fase 4.2: colocar un único bloque de anclaje, construir una nave en 3D encima, confirmar que el suelo bajo el anclaje se ignora y que conectar la nave al terreno pone el borde del anclaje en rojo.
