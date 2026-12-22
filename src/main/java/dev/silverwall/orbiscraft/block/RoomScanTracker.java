@@ -55,11 +55,57 @@ public final class RoomScanTracker {
         tracking.dependenciesByOxygenator.put(oxygenatorKey, dependencies);
         tracking.boundaryWallsByOxygenator.put(oxygenatorKey, walls);
 
+        if (result.sealed()) {
+            Set<Long> roomInteriors = new HashSet<>(result.interiorPositions().size());
+            for (BlockPos interiorPos : result.interiorPositions()) {
+                long interiorKey = interiorPos.asLong();
+                roomInteriors.add(interiorKey);
+                tracking.oxygenatorsByInteriorPosition
+                        .computeIfAbsent(interiorKey, ignored -> new HashSet<>())
+                        .add(oxygenatorKey);
+            }
+            tracking.roomInteriorsByOxygenator.put(oxygenatorKey, roomInteriors);
+        }
+
         for (long chunkKey : chunks) {
             tracking.oxygenatorsByChunk
                     .computeIfAbsent(chunkKey, ignored -> new HashSet<>())
                     .add(oxygenatorKey);
         }
+    }
+
+    /**
+     * Checks whether a position is inside any sealed room with stored oxygen.
+     * The position index makes this an inexpensive lookup rather than a flood-fill.
+     */
+    public static boolean isPositionInOxygenatedRoom(Level level, BlockPos position) {
+        if (level == null || position == null || level.isClientSide()) {
+            return false;
+        }
+
+        Tracking tracking = LEVELS.get(level);
+        if (tracking == null) {
+            return false;
+        }
+
+        Set<Long> oxygenators = tracking.oxygenatorsByInteriorPosition.get(position.asLong());
+        if (oxygenators == null || oxygenators.isEmpty()) {
+            return false;
+        }
+
+        for (long oxygenatorKey : oxygenators) {
+            BlockPos oxygenatorPos = BlockPos.of(oxygenatorKey);
+            if (!level.hasChunkAt(oxygenatorPos)) {
+                continue;
+            }
+
+            if (level.getBlockEntity(oxygenatorPos) instanceof OxygenatorBlockEntity oxygenator
+                    && oxygenator.hasBreathableOxygen()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static void unregister(Level level, BlockPos oxygenatorPos) {
@@ -73,7 +119,7 @@ public final class RoomScanTracker {
         }
 
         removeOxygenator(tracking, oxygenatorPos.asLong());
-        if (tracking.dependenciesByOxygenator.isEmpty()) {
+        if (tracking.dependenciesByOxygenator.isEmpty() && tracking.roomInteriorsByOxygenator.isEmpty()) {
             LEVELS.remove(level);
         }
     }
@@ -132,7 +178,15 @@ public final class RoomScanTracker {
 
     private static void removeOxygenator(Tracking tracking, long oxygenatorKey) {
         Set<Long> dependencies = tracking.dependenciesByOxygenator.remove(oxygenatorKey);
+        Set<Long> roomInteriors = tracking.roomInteriorsByOxygenator.remove(oxygenatorKey);
         tracking.boundaryWallsByOxygenator.remove(oxygenatorKey);
+
+        if (roomInteriors != null) {
+            for (long interiorKey : roomInteriors) {
+                removeIndexEntry(tracking.oxygenatorsByInteriorPosition, interiorKey, oxygenatorKey);
+            }
+        }
+
         if (dependencies == null) {
             return;
         }
@@ -171,5 +225,7 @@ public final class RoomScanTracker {
         private final Map<Long, Set<Long>> boundaryWallsByOxygenator = new HashMap<>();
         private final Map<Long, Set<Long>> oxygenatorsByPosition = new HashMap<>();
         private final Map<Long, Set<Long>> oxygenatorsByChunk = new HashMap<>();
+        private final Map<Long, Set<Long>> roomInteriorsByOxygenator = new HashMap<>();
+        private final Map<Long, Set<Long>> oxygenatorsByInteriorPosition = new HashMap<>();
     }
 }

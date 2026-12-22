@@ -333,6 +333,13 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         return oxygenUnits;
     }
 
+    /**
+     * Whether the sealed room currently has stored oxygen that a player can breathe.
+     */
+    public boolean hasBreathableOxygen() {
+        return roomSealed && roomAirBlocks > 0 && oxygenUnits > 0;
+    }
+
     public boolean canProduceOxygen() {
         return roomSealed
                 && roomAirBlocks > 0
