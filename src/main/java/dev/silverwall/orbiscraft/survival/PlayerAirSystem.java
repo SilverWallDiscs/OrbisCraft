@@ -28,7 +28,7 @@ public final class PlayerAirSystem {
     public static final int PHASE_TWO_TICKS = 60;
     public static final int PHASE_TWO_START_TICK = PHASE_ONE_TICKS + 1;
     public static final int DEATH_TICK = PHASE_ONE_TICKS + PHASE_TWO_TICKS + 1;
-    public static final int RECOVERY_TICKS = 20;
+    public static final int RECOVERY_DURATION_TICKS = 20;
     private static final Identifier SLOWDOWN_ID =
             Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "asphyxiation_slowdown");
 
@@ -135,7 +135,7 @@ public final class PlayerAirSystem {
         player.setAttached(ASPHYXIATION_TICKS, next);
         if (next >= DEATH_TICK) {
             resetPlayer(player);
-            player.hurtServer(level, level.damageSources().outOfWorld(), Float.MAX_VALUE);
+            player.hurtServer(level, level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
             return 0;
         }
         return next;
@@ -146,7 +146,7 @@ public final class PlayerAirSystem {
                 && player.getAttachedOrElse(ASPHYXIATION_AUDIBLE, false);
         player.setAttached(RECOVERED_FROM_PHASE_TWO, phaseTwo);
         player.setAttached(RECOVERY_FADE_FROM, previous);
-        player.setAttached(RECOVERY_TICKS, RECOVERY_TICKS);
+        player.setAttached(RECOVERY_TICKS, RECOVERY_DURATION_TICKS);
         player.setAttached(ASPHYXIATION_TICKS, 0);
     }
 
@@ -171,7 +171,7 @@ public final class PlayerAirSystem {
             int start = player.getAttachedOrCreate(RECOVERY_FADE_FROM);
             double initial = start >= PHASE_TWO_START_TICK ? 0.92D
                     : 0.75D * Math.min(1.0D, Math.max(0.0D, (start - 1.0D) / PHASE_ONE_TICKS));
-            amount = initial * recovery / RECOVERY_TICKS;
+            amount = initial * recovery / RECOVERY_DURATION_TICKS;
         }
         var attribute = player.getAttribute(Attributes.MOVEMENT_SPEED);
         if (attribute == null || amount <= 0.0D) {
