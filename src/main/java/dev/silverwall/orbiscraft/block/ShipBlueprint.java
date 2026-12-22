@@ -171,16 +171,63 @@ public final class ShipBlueprint {
         return CopyResult.success(placements.size(), copiedBlockEntities, copiedEntities);
     }
 
+    /**
+     * Checks whether the complete connected ship can fit at a destination
+     * anchor in another dimension. This method is read-only: it never places
+     * blocks, spawns entities, or force-loads destination chunks.
+     */
+    public static DestinationCheck validateDestination(
+            ServerLevel sourceLevel,
+            BlockPos sourceAnchorPos,
+            ServerLevel destinationLevel,
+            BlockPos destinationAnchorPos
+    ) {
+        CaptureResult capture = captureFromAnchor(sourceLevel, sourceAnchorPos);
+        if (!capture.success()) {
+            return DestinationCheck.failure(capture.failure());
+        }
+
+        ShipBlueprintData blueprint = capture.blueprint();
+        for (BlueprintBlock block : blueprint.blocks()) {
+            BlockPos destination = destinationAnchorPos.offset(block.relativePos());
+            if (!destinationLevel.isInWorldBounds(destination)) {
+                return DestinationCheck.failure(Failure.TARGET_OUT_OF_BOUNDS);
+            }
+            if (!destinationLevel.hasChunkAt(destination)) {
+                return DestinationCheck.failure(Failure.UNLOADED_CHUNK);
+            }
+            if (!destinationLevel.getBlockState(destination).isAir()) {
+                return DestinationCheck.failure(Failure.TARGET_OCCUPIED);
+            }
+        }
+
+        for (BlueprintEntity entity : blueprint.entities()) {
+            for (BlockPos relativePosition : entity.relativePositions()) {
+                BlockPos destination = destinationAnchorPos.offset(relativePosition);
+                if (!destinationLevel.isInWorldBounds(destination)) {
+                    return DestinationCheck.failure(Failure.ENTITY_OUT_OF_BOUNDS);
+                }
+                if (!destinationLevel.hasChunkAt(destination)) {
+                    return DestinationCheck.failure(Failure.UNLOADED_CHUNK);
+                }
+            }
+        }
+
+        int blockEntities = (int) blueprint.blocks().stream()
+                .filter(block -> block.blockEntityData() != null)
+                .count();
+        int entities = blueprint.entities().stream()
+                .mapToInt(BlueprintEntity::entityCount)
+                .sum();
+        return DestinationCheck.success(blueprint.blocks().size(), blockEntities, entities);
+    }
+
     private static CaptureResult capture(ServerLevel level, BlockPos pilotSeatPos) {
         if (!level.isInWorldBounds(pilotSeatPos)
                 || !level.hasChunkAt(pilotSeatPos)
                 || !level.getBlockState(pilotSeatPos).is(ModBlocks.PILOT_SEAT)) {
             return CaptureResult.failure(Failure.NO_PILOT_SEAT);
         }
-
-        ArrayDeque<BlockPos> pending = new ArrayDeque<>();
-        Set<Long> discovered = new HashSet<>();
-        List<AbsoluteBlock> capturedBlocks = new ArrayList<>();
 
         BlockPos anchorPos = null;
         BlockPos ignoredGroundPos = null;
@@ -192,8 +239,34 @@ public final class ShipBlueprint {
             ignoredGroundPos = anchorPos.below().immutable();
         }
 
-        pending.add(pilotSeatPos.immutable());
-        discovered.add(pilotSeatPos.asLong());
+        return captureConnected(level, pilotSeatPos, anchorPos, ignoredGroundPos);
+    }
+
+    private static CaptureResult captureFromAnchor(ServerLevel level, BlockPos anchorPos) {
+        if (!level.isInWorldBounds(anchorPos)
+                || !level.hasChunkAt(anchorPos)
+                || !level.getBlockState(anchorPos).is(ModBlocks.LAUNCH_PLATFORM)) {
+            return CaptureResult.failure(Failure.NO_ANCHOR);
+        }
+        return captureConnected(level, anchorPos, anchorPos.immutable(), anchorPos.below().immutable());
+    }
+
+    private static CaptureResult captureConnected(
+            ServerLevel level,
+            BlockPos startPos,
+            BlockPos initialAnchorPos,
+            BlockPos initialIgnoredGroundPos
+    ) {
+        ArrayDeque<BlockPos> pending = new ArrayDeque<>();
+        Set<Long> discovered = new HashSet<>();
+        List<AbsoluteBlock> capturedBlocks = new ArrayList<>();
+
+        BlockPos anchorPos = initialAnchorPos;
+        BlockPos ignoredGroundPos = initialIgnoredGroundPos;
+
+        pending.add(startPos.immutable());
+        discovered.add(startPos.asLong());
+        boolean hasPilotSeat = false;
 
         while (!pending.isEmpty()) {
             BlockPos current = pending.removeFirst();
@@ -214,6 +287,9 @@ public final class ShipBlueprint {
                 return CaptureResult.failure(Failure.TOO_LARGE);
             }
 
+            if (state.is(ModBlocks.PILOT_SEAT)) {
+                hasPilotSeat = true;
+            }
             if (anchorPos == null && state.is(ModBlocks.LAUNCH_PLATFORM)) {
                 anchorPos = current.immutable();
                 ignoredGroundPos = anchorPos.below().immutable();
@@ -246,6 +322,9 @@ public final class ShipBlueprint {
 
         if (anchorPos == null || capturedBlocks.isEmpty()) {
             return CaptureResult.failure(Failure.NO_ANCHOR);
+        }
+        if (!hasPilotSeat) {
+            return CaptureResult.failure(Failure.NO_PILOT_SEAT);
         }
 
         BlockPos finalAnchorPos = anchorPos;
@@ -412,6 +491,25 @@ public final class ShipBlueprint {
 
         private static CaptureResult failure(Failure failure) {
             return new CaptureResult(failure, null);
+        }
+    }
+
+    public record DestinationCheck(
+            Failure failure,
+            int checkedBlocks,
+            int checkedBlockEntities,
+            int checkedEntities
+    ) {
+        public boolean success() {
+            return failure == Failure.NONE;
+        }
+
+        private static DestinationCheck success(int blocks, int blockEntities, int entities) {
+            return new DestinationCheck(Failure.NONE, blocks, blockEntities, entities);
+        }
+
+        private static DestinationCheck failure(Failure failure) {
+            return new DestinationCheck(failure, 0, 0, 0);
         }
     }
 
