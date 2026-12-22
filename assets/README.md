@@ -1,6 +1,6 @@
 # Source assets
 
-This folder keeps original environment art separate from Minecraft runtime resources. The PNG files are preserved as supplied; this catalogue does not modify or re-encode them.
+This folder keeps original environment art and audio separate from Minecraft runtime resources. Source files are preserved as supplied; runtime resources are copied without re-encoding.
 
 ## Planet textures
 
@@ -23,9 +23,13 @@ The six cube faces are stored with their directional names:
 - `up.png`
 - `down.png`
 
+## Audio
+
+- `Compressed_air_in_void.ogg` — compressed air escaping into a vacuum. The runtime copy is `src/main/resources/assets/orbiscraft/sounds/compressed_air_in_void.ogg`.
+
 ## Intended future use
 
-These are source/master assets, not active Minecraft resources yet. When the planet renderer and space dimension are implemented, copy or adapt the required textures into the mod namespace under:
+The planet and skybox textures are source/master assets, not active Minecraft resources yet. When the planet renderer and space dimension are implemented, copy or adapt the required textures into the mod namespace under:
 
 - `src/main/resources/assets/orbiscraft/textures/environment/planets/`
 - `src/main/resources/assets/orbiscraft/textures/environment/sky/space/`

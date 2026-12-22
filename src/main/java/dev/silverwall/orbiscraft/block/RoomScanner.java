@@ -33,8 +33,12 @@ import dev.silverwall.orbiscraft.registry.ModBlocks;
 public final class RoomScanner {
     public static final int MAX_ROOM_AIR_BLOCKS = 4_096;
     public static final int AIR_BLOCKS_PER_REQUIRED_PLANT = 16;
-    private static final int MIN_WALL_NEIGHBORS_FOR_LEAK = 3;
     private static final int MAX_INITIAL_LEAK_CANDIDATES = 12;
+    private static final Direction[] OPENING_AXES = {
+            Direction.EAST,
+            Direction.UP,
+            Direction.SOUTH
+    };
 
     private RoomScanner() {
     }
@@ -156,9 +160,11 @@ public final class RoomScanner {
     }
 
     /**
-     * Finds cells that look like a breach through an otherwise solid wall.
-     * This fallback is used when the oxygenator is first placed into a room
-     * that was already leaking and therefore has no prior wall-change event.
+     * Finds openings in an otherwise airtight wall when an oxygenator is
+     * first placed in an already leaking room. A normal interior corner is
+     * not an opening: for a one-block breach, all four cells around the
+     * passage axis must be airtight. Open OrbisCraft sealed doors are handled
+     * explicitly because their two-block opening is larger than one cell.
      */
     private static List<BlockPos> findNarrowOpenings(Level level, List<BlockPos> interiorPositions) {
         List<LeakCandidate> candidates = new ArrayList<>();
@@ -169,36 +175,13 @@ public final class RoomScanner {
                 continue;
             }
 
-            int solidNeighbors = 0;
-            int passableNeighbors = 0;
-            boolean hasOppositePassablePair = false;
-            for (Direction direction : Direction.values()) {
-                BlockPos neighbor = pos.relative(direction);
-                if (!level.isInWorldBounds(neighbor) || !level.hasChunkAt(neighbor)) {
-                    continue;
-                }
-
-                BlockState neighborState = level.getBlockState(neighbor);
-                if (isSealingWall(level, neighbor, neighborState)) {
-                    solidNeighbors++;
-                } else {
-                    passableNeighbors++;
-                }
-
-                BlockPos opposite = pos.relative(direction.getOpposite());
-                if (level.isInWorldBounds(opposite)
-                        && level.hasChunkAt(opposite)
-                        && !isSealingWall(level, opposite, level.getBlockState(opposite))) {
-                    hasOppositePassablePair = true;
-                }
+            if (state.is(ModBlocks.SEALED_DOOR) && state.getValue(DoorBlock.OPEN)) {
+                candidates.add(new LeakCandidate(pos.immutable(), 4));
+                continue;
             }
 
-            // Requiring a clear pass-through axis avoids mistaking sealed
-            // interior corners (floor/ceiling plus two walls) for leaks.
-            if (solidNeighbors >= MIN_WALL_NEIGHBORS_FOR_LEAK
-                    && passableNeighbors >= 2
-                    && hasOppositePassablePair) {
-                candidates.add(new LeakCandidate(pos.immutable(), solidNeighbors));
+            if (hasAirtightOpeningFrame(level, pos)) {
+                candidates.add(new LeakCandidate(pos.immutable(), 4));
             }
         }
 
@@ -207,6 +190,50 @@ public final class RoomScanner {
                 .limit(MAX_INITIAL_LEAK_CANDIDATES)
                 .map(LeakCandidate::pos)
                 .toList();
+    }
+
+    /**
+     * A pre-existing one-cell leak must pass through a wall plane: the two
+     * cells along the passage axis are open and all four cells tangent to
+     * that axis are airtight. This deliberately rejects floor/wall corners,
+     * where a loose count of three solid neighbours produced false particles.
+     */
+    private static boolean hasAirtightOpeningFrame(Level level, BlockPos pos) {
+        for (Direction passage : OPENING_AXES) {
+            if (!isPassableAt(level, pos.relative(passage))
+                    || !isPassableAt(level, pos.relative(passage.getOpposite()))) {
+                continue;
+            }
+
+            boolean airtightFrame = true;
+            for (Direction tangent : Direction.values()) {
+                if (tangent.getAxis() == passage.getAxis()) {
+                    continue;
+                }
+                if (!isSealingAt(level, pos.relative(tangent))) {
+                    airtightFrame = false;
+                    break;
+                }
+            }
+
+            if (airtightFrame) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isSealingAt(Level level, BlockPos pos) {
+        return level.isInWorldBounds(pos)
+                && level.hasChunkAt(pos)
+                && isSealingWall(level, pos, level.getBlockState(pos));
+    }
+
+    private static boolean isPassableAt(Level level, BlockPos pos) {
+        return level.isInWorldBounds(pos)
+                && level.hasChunkAt(pos)
+                && !isSealingWall(level, pos, level.getBlockState(pos));
     }
 
     /**

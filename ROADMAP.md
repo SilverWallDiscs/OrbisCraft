@@ -35,8 +35,11 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Detectar posiciones de fuga a partir de paredes herméticas que pasan a ser transitables.~~
   - ~~Localizar aperturas estrechas existentes al colocar el oxigenador en una habitación ya abierta.~~
   - ~~Emitir partículas blancas de forma local en el cliente, sin paquetes adicionales por partícula.~~
+- **Corrección 0.4.5** ~~Excluir esquinas interiores de la detección de fugas: una abertura preexistente debe atravesar un plano de pared y tener sus cuatro vecinos laterales herméticos; reconocer por separado la puerta sellada abierta.~~
+  - ~~Registrar y reproducir `Compressed_air_in_void.ogg` una sola vez al perderse de golpe el oxígeno almacenado, solo en biomas etiquetados sin atmósfera.~~
+  - ~~Incluir los biomas del End en el tag `orbiscraft:no_atmosphere` y permitir que datapacks añadan biomas de planetas.~~
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. La detección y visualización de fugas de 1.4 están implementadas y tienen CI aprobada; queda pendiente la validación visual de esta última actualización.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. La corrección 0.4.5 está implementada y tiene CI aprobada; falta validar en juego que las esquinas ya no produzcan partículas y que el sonido se reproduzca únicamente en el vacío.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
@@ -120,4 +123,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego que las partículas aparezcan exactamente en la abertura al romper una pared o abrir la puerta sellada, que desaparezcan al reparar/cerrar, que señalen fugas preexistentes y que no aparezcan en habitaciones selladas. Después continuar con Fase 2 (vacío y traje).
+Validar en el juego la corrección 0.4.5: comprobar que las partículas solo aparecen en los agujeros reales y puertas selladas abiertas, que desaparecen al reparar/cerrar la abertura y que el sonido de aire comprimido solo se escucha al perder oxígeno en biomas sin atmósfera. Después continuar con Fase 2 (vacío y traje).

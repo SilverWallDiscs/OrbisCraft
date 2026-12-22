@@ -5,6 +5,7 @@ import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import dev.silverwall.orbiscraft.registry.ModCreativeTabs;
 import dev.silverwall.orbiscraft.registry.ModItems;
+import dev.silverwall.orbiscraft.registry.ModSounds;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import org.slf4j.Logger;
@@ -15,7 +16,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.4.4+26.4";
+    public static final String VERSION = "0.4.5+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -23,6 +24,7 @@ public final class OrbisCraft implements ModInitializer {
         ModBlocks.initialize();
         ModBlockEntities.initialize();
         ModItems.initialize();
+        ModSounds.initialize();
         ModCreativeTabs.initialize();
 
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> RoomScanTracker.onChunkLoaded(world, chunk));

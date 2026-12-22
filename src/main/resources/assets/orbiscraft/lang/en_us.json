@@ -13,5 +13,6 @@
   "item.orbiscraft.space_boots": "Space Suit Boots",
   "gui.orbiscraft.oxygen_percentage": "Oxygen: %1$s%%",
   "gui.orbiscraft.oxygen_leaking": "Oxygen: unsealed",
-  "gui.orbiscraft.oxygen_no_vegetation": "Oxygen: no vegetation"
+  "gui.orbiscraft.oxygen_no_vegetation": "Oxygen: no vegetation",
+  "subtitles.orbiscraft.compressed_air_in_void": "Pressurized air escapes into the vacuum"
 }

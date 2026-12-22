@@ -4,7 +4,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.registry.ModBiomeTags;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
+import dev.silverwall.orbiscraft.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.particles.ParticleTypes;
@@ -12,6 +14,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -97,6 +100,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         int oldAirBlocks = roomAirBlocks;
         int oldVegetationBlocks = vegetationBlocks;
         int oldOxygenUnits = oxygenUnits;
+        boolean pressureBurst = oldSealed && !result.sealed() && oldOxygenUnits > 0;
 
         roomSealed = result.sealed();
         roomAirBlocks = result.airBlocks();
@@ -112,6 +116,10 @@ public final class OxygenatorBlockEntity extends BlockEntity {
             oxygenUnits = 0;
         } else if (oxygenUnits > roomAirBlocks) {
             oxygenUnits = roomAirBlocks;
+        }
+
+        if (pressureBurst) {
+            playVacuumPressureBurst(level, pos);
         }
 
         String summary = "sealed=" + roomSealed
@@ -131,6 +139,30 @@ public final class OxygenatorBlockEntity extends BlockEntity {
                 || oldAirBlocks != roomAirBlocks
                 || oldVegetationBlocks != vegetationBlocks
                 || oldOxygenUnits != oxygenUnits;
+    }
+
+    /**
+     * Plays the compressed-air burst only when stored room oxygen is lost into
+     * a biome explicitly marked as having no atmosphere. The biome tag makes
+     * this work for the End and for future planet biomes without hardcoding
+     * dimension identifiers into the pressure system.
+     */
+    private void playVacuumPressureBurst(Level level, BlockPos oxygenatorPos) {
+        if (level.isClientSide()) {
+            return;
+        }
+
+        BlockPos soundPos = leakPositions.stream().findFirst().orElse(oxygenatorPos);
+        if (level.getBiome(soundPos).is(ModBiomeTags.NO_ATMOSPHERE)) {
+            level.playSound(
+                    null,
+                    soundPos,
+                    ModSounds.COMPRESSED_AIR_IN_VOID,
+                    SoundSource.BLOCKS,
+                    1.0F,
+                    1.0F
+            );
+        }
     }
 
     private void tickClient(Level level) {
