@@ -47,5 +47,14 @@
   "message.orbiscraft.ship.travel.started": "Travel simulation saved. It will run for %1$s seconds and resume after a normal server restart.",
   "message.orbiscraft.ship.travel.cleared": "Saved ship travel record cleared.",
   "message.orbiscraft.ship.travel.no_anchor": "The source position must contain a Launch Platform block.",
-  "message.orbiscraft.ship.travel.already_active": "A ship travel record is already active. Check its status or clear it first."
+  "message.orbiscraft.ship.travel.already_active": "A ship travel record is already active. Check its status or clear it first.",
+  "message.orbiscraft.ship.travel.destination_clear": "Landing area clear: checked %1$s blocks, %2$s block entities and %3$s entities. No chunks were force-loaded.",
+  "message.orbiscraft.ship.travel.no_seat": "The connected ship must contain a Pilot Seat.",
+  "message.orbiscraft.ship.travel.destination_unloaded": "Landing check cancelled: one or more source or destination chunks are not loaded. No chunks were force-loaded.",
+  "message.orbiscraft.ship.travel.ship_too_large": "Landing check cancelled: the ship exceeds the 4,096 connected-block safety limit.",
+  "message.orbiscraft.ship.travel.ship_too_many_entities": "Landing check cancelled: the ship contains more than 512 non-player entities.",
+  "message.orbiscraft.ship.travel.destination_out_of_bounds": "Landing check cancelled: part of the ship would be outside the destination world bounds.",
+  "message.orbiscraft.ship.travel.destination_occupied": "Landing area is occupied. Clear every block position required by the ship and try again. Nothing was changed.",
+  "message.orbiscraft.ship.travel.destination_entity_out_of_bounds": "Landing check cancelled: an entity aboard the ship would be outside the destination world bounds.",
+  "message.orbiscraft.ship.travel.preflight_failed": "Landing preflight failed. The source ship and destination were left unchanged."
 }
