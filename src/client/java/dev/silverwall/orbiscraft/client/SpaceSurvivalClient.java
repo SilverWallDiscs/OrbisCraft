@@ -63,6 +63,14 @@ public final class SpaceSurvivalClient {
             if (recovery > 0 && phaseTwoRecovery && audible && helmet) playRegain(mc);
         }
 
+        if (!helmet) {
+            stopDistress(mc);
+            if (regain != null) {
+                mc.getSoundManager().stop(regain);
+                regain = null;
+            }
+        }
+
         boolean calmAllowed = mc.level.dimension().equals(ModDimensions.SPACE)
                 && helmet && oxygen > 0 && asphyxia == 0 && recovery == 0
                 && !player.isCreative() && !player.isSpectator();
