@@ -314,7 +314,7 @@ public final class ShipBlueprint {
                 maxX + 1.0, maxY + 1.0, maxZ + 1.0
         );
         List<Entity> roots = level.getEntities(
-                null,
+                (Entity) null,
                 shipBounds,
                 entity -> !(entity instanceof Player)
                         && entity.getVehicle() == null
