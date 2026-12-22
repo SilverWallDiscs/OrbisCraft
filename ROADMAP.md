@@ -80,9 +80,13 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - Reproducir regain_air_after_almost_dying solo al recuperar oxígeno desde la fase 2 y con casco.
   - Sin casco, iniciar inmediatamente la fase 1 y continuar por las fases 2 y 3 sin sonidos.
   - Mantener sonido, overlay y oscurecimiento locales al jugador afectado mediante estado sincronizado individual.
-  - **Pendiente:** barra de durabilidad del traje y desgaste al recibir daño.
+  - ~~Barra de durabilidad visible en cada pieza y desgaste al recibir daño.~~
 
-**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. El nuevo sistema de oxígeno/asfixia, los audios y el overlay están implementados y la CI está aprobada; queda pendiente la validación manual dentro del juego. La barra de durabilidad y las fases 2.5–2.6 siguen pendientes.
+- **2.6** ~~Al llegar a cero de durabilidad, cada pieza permanece equipada y no desaparece.~~
+  - ~~Una pieza rota deja de contar como pieza funcional del traje y desactiva la protección de soporte vital.~~
+  - ~~Reparar las piezas dañadas con Cristales de combustible en un yunque, usando el tag extensible `orbiscraft:repairs_space_suit`.~~
+
+**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. El sistema de oxígeno/asfixia, los audios, el overlay, la barra de durabilidad y la fase 2.6 están implementados con CI aprobada; la validación manual de esta entrega queda pendiente. Las fases 2.5 y siguientes siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
@@ -162,4 +166,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego el oxígeno, las tres fases de asfixia, la recuperación, los sonidos y el overlay. Después, completar la barra de durabilidad y continuar con la recarga del traje.
+Validar en el juego el oxígeno, las tres fases de asfixia, la recuperación, los sonidos y el overlay. Después, validar la durabilidad cero, la pérdida de soporte vital y la reparación con Cristales de combustible; luego continuar con la fase 2.5.

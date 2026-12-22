@@ -75,10 +75,14 @@ public final class PlayerAirSystem {
      * An incomplete suit is treated as having no functioning helmet.
      */
     public static boolean isWearingCompleteSpaceSuit(net.minecraft.world.entity.LivingEntity player) {
-        return player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET)
-                && player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SPACE_CHESTPLATE)
-                && player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SPACE_LEGGINGS)
-                && player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.SPACE_BOOTS);
+        return isFunctionalSuitPiece(player.getItemBySlot(EquipmentSlot.HEAD), ModItems.SPACE_HELMET)
+                && isFunctionalSuitPiece(player.getItemBySlot(EquipmentSlot.CHEST), ModItems.SPACE_CHESTPLATE)
+                && isFunctionalSuitPiece(player.getItemBySlot(EquipmentSlot.LEGS), ModItems.SPACE_LEGGINGS)
+                && isFunctionalSuitPiece(player.getItemBySlot(EquipmentSlot.FEET), ModItems.SPACE_BOOTS);
+    }
+
+    private static boolean isFunctionalSuitPiece(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.Item expected) {
+        return stack.is(expected) && !stack.isBroken();
     }
 
     private static void tickLevel(ServerLevel level) {
