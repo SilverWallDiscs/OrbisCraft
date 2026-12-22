@@ -7,8 +7,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Diagnostic commands for OrbisCraft survival systems and ship construction.
@@ -67,7 +67,9 @@ public final class OrbisCraftCommands {
                                                                     Component message = result.success()
                                                                             ? Component.translatable(
                                                                                     "message.orbiscraft.ship.copy.success",
-                                                                                    result.copiedBlocks())
+                                                                                    result.copiedBlocks(),
+                                                                                    result.copiedBlockEntities(),
+                                                                                    result.copiedEntities())
                                                                             : copyFailureMessage(result.failure());
 
                                                                     context.getSource().sendSuccess(() -> message, false);
@@ -87,8 +89,12 @@ public final class OrbisCraftCommands {
             case NO_ANCHOR -> "message.orbiscraft.ship.copy.no_anchor";
             case UNLOADED_CHUNK -> "message.orbiscraft.ship.copy.unloaded";
             case TOO_LARGE -> "message.orbiscraft.ship.copy.too_large";
+            case TOO_MANY_ENTITIES -> "message.orbiscraft.ship.copy.too_many_entities";
             case TARGET_OUT_OF_BOUNDS -> "message.orbiscraft.ship.copy.out_of_bounds";
             case TARGET_OCCUPIED -> "message.orbiscraft.ship.copy.target_occupied";
+            case ENTITY_OUT_OF_BOUNDS -> "message.orbiscraft.ship.copy.entity_out_of_bounds";
+            case BLOCK_ENTITY_RESTORE_FAILED -> "message.orbiscraft.ship.copy.block_entity_failed";
+            case ENTITY_LOAD_FAILED -> "message.orbiscraft.ship.copy.entity_failed";
             case PLACEMENT_FAILED -> "message.orbiscraft.ship.copy.placement_failed";
             case NONE -> "message.orbiscraft.ship.copy.placement_failed";
         });
