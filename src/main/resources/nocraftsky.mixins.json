@@ -3,7 +3,10 @@
   "package": "dev.silverwall.nocraftsky.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ServerPlayerEntityMixin"
+    "ServerPlayerEntityMixin",
+    "LivingEntityMixin",
+    "PlayerEntityMixin",
+    "ItemEntityMixin"
   ],
   "client": [],
   "injectors": {

@@ -1,6 +1,7 @@
 package dev.silverwall.nocraftsky;
 
 import dev.silverwall.nocraftsky.config.NoCraftsSkyConfig;
+import dev.silverwall.nocraftsky.item.ModItems;
 import dev.silverwall.nocraftsky.world.PlanetChunkGenerator;
 import dev.silverwall.nocraftsky.world.PlanetRegistry;
 import net.fabricmc.api.ModInitializer;
@@ -22,6 +23,9 @@ public class NoCraftsSkyMod implements ModInitializer {
 
         // Initialize planet registry
         PlanetRegistry.initialize();
+
+        // Register items
+        ModItems.initialize();
 
         // Register the custom chunk generator codec
         Registry.register(
