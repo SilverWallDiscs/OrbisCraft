@@ -1,139 +1,161 @@
 package dev.silverwall.orbiscraft.client.render;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.silverwall.orbiscraft.OrbisCraft;
-import dev.silverwall.orbiscraft.registry.ModDimensions;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.MappableRingBuffer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
+import com.mojang.blaze3d.textures.TextureWithSampler;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.lwjgl.system.MemoryUtil;
 
-/**
- * Draws a camera-centered cubemap from OrbisCraft's six supplied space-sky
- * textures. The cube stays close enough to the camera to avoid being clipped
- * or completely washed out by the biome fog at short render distances.
- */
+import java.util.Optional;
+
 public final class SpaceSkyboxRenderer {
-    private static final int FULL_BRIGHT = 0x00F000F0;
-    private static final float MINIMUM_RADIUS = 12.0F;
-    private static final float MAXIMUM_RADIUS = 48.0F;
-    private static final float FAR_PLANE_RADIUS_FACTOR = 0.20F;
+    private static final float RADIUS = 96.0F;
+    private static final Vector4f WHITE = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
+    private static final Vector3f ZERO = new Vector3f();
+    private static final Matrix4f IDENTITY_TEXTURE = new Matrix4f();
 
-    private static final Identifier NORTH = texture("north");
-    private static final Identifier SOUTH = texture("south");
-    private static final Identifier EAST = texture("east");
-    private static final Identifier WEST = texture("west");
-    private static final Identifier UP = texture("up");
-    private static final Identifier DOWN = texture("down");
+    /*
+     * Projection-only textured pipeline: deliberately does not inherit the
+     * fog or lighting snippets used by world/entity render types.
+     */
+    private static final RenderPipeline SKYBOX_PIPELINE = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+                    .withLocation(Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "pipeline/space_skybox"))
+                    .withVertexShader("core/position_tex_color")
+                    .withFragmentShader("core/position_tex_color")
+                    .withSampler("Sampler0")
+                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                    .withDepthWrite(false)
+                    .withCull(false)
+                    .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+                    .build()
+    );
+
+    private static final Identifier[] FACES = {
+            texture("north"), texture("south"), texture("east"),
+            texture("west"), texture("up"), texture("down")
+    };
+
+    private static final ByteBufferBuilder ALLOCATOR = new ByteBufferBuilder(RenderType.SMALL_BUFFER_SIZE);
+    private static MappableRingBuffer vertexBuffer;
+    private static GpuBuffer indexBuffer;
+    private static VertexFormat.IndexType indexType;
+    private static boolean geometryReady;
 
     private SpaceSkyboxRenderer() {
     }
 
-    public static void register() {
-        LevelRenderEvents.COLLECT_SUBMITS.register(SpaceSkyboxRenderer::collectSubmits);
-    }
+    public static void render(RenderPass renderPass) {
+        ensureGeometry();
 
-    private static void collectSubmits(LevelSubmitContext context) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || !minecraft.level.dimension().equals(ModDimensions.SPACE)) {
-            return;
-        }
-
-        CameraRenderState camera = context.levelState().cameraRenderState;
-        if (camera == null || !camera.initialized) {
-            return;
-        }
-
-        // The submit pose is camera-relative. Keep the cube well inside the
-        // far plane and fog range even when the player uses a short view distance.
-        float radius = Math.max(
-                MINIMUM_RADIUS,
-                Math.min(MAXIMUM_RADIUS, camera.depthFar * FAR_PLANE_RADIUS_FACTOR)
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(SKYBOX_PIPELINE, renderPass.activeSubpass()));
+        RenderSystem.bindDefaultUniforms(renderPass);
+        renderPass.setUniform(
+                "DynamicTransforms",
+                RenderSystem.getDynamicUniforms().writeTransform(
+                        RenderSystem.getModelViewMatrix(),
+                        WHITE,
+                        ZERO,
+                        IDENTITY_TEXTURE
+                )
         );
-        PoseStack poseStack = context.poseStack();
+        renderPass.setVertexBuffer(0, vertexBuffer.currentBuffer());
+        renderPass.setIndexBuffer(indexBuffer, indexType);
 
-        submitFace(context, poseStack, NORTH,
-                -radius, -radius, -radius,
-                 radius, -radius, -radius,
-                 radius,  radius, -radius,
-                -radius,  radius, -radius,
-                0.0F, 0.0F, 1.0F);
+        Minecraft minecraft = Minecraft.getInstance();
+        for (int face = 0; face < FACES.length; face++) {
+            TextureWithSampler texture = minecraft.getTextureManager().getTexture(FACES[face]);
+            renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
+            renderPass.drawIndexed(6, 1, face * 6, face * 4, 0);
+        }
 
-        submitFace(context, poseStack, SOUTH,
-                 radius, -radius, radius,
-                -radius, -radius, radius,
-                -radius,  radius, radius,
-                 radius,  radius, radius,
-                0.0F, 0.0F, -1.0F);
-
-        submitFace(context, poseStack, EAST,
-                 radius, -radius, -radius,
-                 radius, -radius,  radius,
-                 radius,  radius,  radius,
-                 radius,  radius, -radius,
-                -1.0F, 0.0F, 0.0F);
-
-        submitFace(context, poseStack, WEST,
-                -radius, -radius,  radius,
-                -radius, -radius, -radius,
-                -radius,  radius, -radius,
-                -radius,  radius,  radius,
-                 1.0F, 0.0F, 0.0F);
-
-        submitFace(context, poseStack, UP,
-                -radius, radius, -radius,
-                 radius, radius, -radius,
-                 radius, radius,  radius,
-                -radius, radius,  radius,
-                0.0F, -1.0F, 0.0F);
-
-        submitFace(context, poseStack, DOWN,
-                -radius, -radius,  radius,
-                 radius, -radius,  radius,
-                 radius, -radius, -radius,
-                -radius, -radius, -radius,
-                0.0F, 1.0F, 0.0F);
+        vertexBuffer.rotate();
     }
 
-    private static void submitFace(
-            LevelSubmitContext context,
-            PoseStack poseStack,
-            Identifier texture,
+    private static void ensureGeometry() {
+        if (geometryReady) {
+            return;
+        }
+
+        BufferBuilder builder = new BufferBuilder(
+                ALLOCATOR,
+                VertexFormat.Mode.QUADS,
+                DefaultVertexFormat.POSITION_TEX_COLOR
+        );
+
+        // Keep the original face order and UV mapping from the previous renderer.
+        face(builder,
+                -RADIUS, -RADIUS, -RADIUS,  RADIUS, -RADIUS, -RADIUS,
+                 RADIUS,  RADIUS, -RADIUS, -RADIUS,  RADIUS, -RADIUS);
+        face(builder,
+                 RADIUS, -RADIUS,  RADIUS, -RADIUS, -RADIUS,  RADIUS,
+                -RADIUS,  RADIUS,  RADIUS,  RADIUS,  RADIUS,  RADIUS);
+        face(builder,
+                 RADIUS, -RADIUS, -RADIUS,  RADIUS, -RADIUS,  RADIUS,
+                 RADIUS,  RADIUS,  RADIUS,  RADIUS,  RADIUS, -RADIUS);
+        face(builder,
+                -RADIUS, -RADIUS,  RADIUS, -RADIUS, -RADIUS, -RADIUS,
+                -RADIUS,  RADIUS, -RADIUS, -RADIUS,  RADIUS,  RADIUS);
+        face(builder,
+                -RADIUS,  RADIUS, -RADIUS,  RADIUS,  RADIUS, -RADIUS,
+                 RADIUS,  RADIUS,  RADIUS, -RADIUS,  RADIUS,  RADIUS);
+        face(builder,
+                -RADIUS, -RADIUS,  RADIUS,  RADIUS, -RADIUS,  RADIUS,
+                 RADIUS, -RADIUS, -RADIUS, -RADIUS, -RADIUS, -RADIUS);
+
+        try (MeshData mesh = builder.buildOrThrow()) {
+            MeshData.DrawState drawState = mesh.drawState();
+            int vertexBytes = drawState.vertexCount() * drawState.format().getVertexSize();
+            vertexBuffer = new MappableRingBuffer(
+                    () -> OrbisCraft.MOD_ID + " space skybox vertices",
+                    GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE,
+                    vertexBytes
+            );
+
+            try (GpuBuffer.MappedView mapped = RenderSystem.getDevice()
+                    .createCommandEncoder()
+                    .mapBuffer(vertexBuffer.currentBuffer().slice(0, mesh.vertexBuffer().remaining()), false, true)) {
+                MemoryUtil.memCopy(mesh.vertexBuffer(), mapped.data());
+            }
+
+            indexBuffer = SKYBOX_PIPELINE.getVertexFormat().uploadImmediateIndexBuffer(mesh.indexBuffer());
+            indexType = drawState.indexType();
+        }
+
+        geometryReady = true;
+    }
+
+    private static void face(
+            BufferBuilder builder,
             float x1, float y1, float z1,
             float x2, float y2, float z2,
             float x3, float y3, float z3,
-            float x4, float y4, float z4,
-            float normalX, float normalY, float normalZ
+            float x4, float y4, float z4
     ) {
-        context.submitNodeCollector().submitCustomGeometry(
-                poseStack,
-                RenderTypes.entityCutout(texture),
-                (pose, buffer) -> {
-                    vertex(buffer, pose, x1, y1, z1, 0.0F, 1.0F, normalX, normalY, normalZ);
-                    vertex(buffer, pose, x2, y2, z2, 1.0F, 1.0F, normalX, normalY, normalZ);
-                    vertex(buffer, pose, x3, y3, z3, 1.0F, 0.0F, normalX, normalY, normalZ);
-                    vertex(buffer, pose, x4, y4, z4, 0.0F, 0.0F, normalX, normalY, normalZ);
-                }
-        );
+        vertex(builder, x1, y1, z1, 0.0F, 1.0F);
+        vertex(builder, x2, y2, z2, 1.0F, 1.0F);
+        vertex(builder, x3, y3, z3, 1.0F, 0.0F);
+        vertex(builder, x4, y4, z4, 0.0F, 0.0F);
     }
 
-    private static void vertex(
-            VertexConsumer buffer,
-            PoseStack.Pose pose,
-            float x, float y, float z,
-            float u, float v,
-            float normalX, float normalY, float normalZ
-    ) {
-        buffer.addVertex(pose, x, y, z)
-                .setColor(0xFFFFFFFF)
-                .setUv(u, v)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(FULL_BRIGHT)
-                .setNormal(pose, normalX, normalY, normalZ);
+    private static void vertex(BufferBuilder builder, float x, float y, float z, float u, float v) {
+        builder.addVertex(x, y, z).setUv(u, v).setColor(0xFFFFFFFF);
     }
 
     private static Identifier texture(String face) {

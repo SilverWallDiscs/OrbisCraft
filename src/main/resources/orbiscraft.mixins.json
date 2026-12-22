@@ -4,6 +4,9 @@
   "mixins": [
     "LevelMixin"
   ],
+  "client": [
+    "SpaceSkyRendererMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

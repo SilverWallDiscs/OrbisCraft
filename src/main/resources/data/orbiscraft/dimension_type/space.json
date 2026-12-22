@@ -15,6 +15,6 @@
     "max_inclusive": 15
   },
   "monster_spawn_block_light_limit": 0,
-  "skybox": "none",
+  "skybox": "end",
   "cardinal_light": "default"
 }
