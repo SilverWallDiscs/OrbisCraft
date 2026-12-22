@@ -56,5 +56,10 @@
   "message.orbiscraft.ship.travel.destination_out_of_bounds": "Se canceló el aterrizaje: parte de la nave quedaría fuera de los límites del mundo de destino.",
   "message.orbiscraft.ship.travel.destination_occupied": "La zona de aterrizaje está ocupada. Libera todas las posiciones que necesita la nave e inténtalo de nuevo. No se modificó nada.",
   "message.orbiscraft.ship.travel.destination_entity_out_of_bounds": "Se canceló la comprobación: una entidad de la nave quedaría fuera de los límites del destino.",
-  "message.orbiscraft.ship.travel.preflight_failed": "Falló la comprobación previa del aterrizaje. La nave de origen y el destino no se modificaron."
+  "message.orbiscraft.ship.travel.preflight_failed": "Falló la comprobación previa del aterrizaje. La nave de origen y el destino no se modificaron.",
+  "message.orbiscraft.ship.travel.source_dimension_required": "Ejecuta este comando mientras estás en la dimensión de origen y cerca de la nave completa. Los chunks de la nave deben estar cargados.",
+  "message.orbiscraft.ship.travel.preparing_destination": "Preparando %1$s chunks de destino con tickets temporales de carga...",
+  "message.orbiscraft.ship.travel.destination_loading_failed": "No se pudieron preparar los chunks de destino. No se inició el viaje y la nave no se modificó.",
+  "message.orbiscraft.ship.travel.source_unloaded": "Parte de la nave de origen está en un chunk descargado. Acércate para que toda la nave esté cargada e inténtalo de nuevo.",
+  "message.orbiscraft.ship.travel.destination_too_many_chunks": "La nave ocupa demasiados chunks de destino para prepararlos con seguridad (límite: 256)."
 }
