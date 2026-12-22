@@ -42,7 +42,6 @@ public final class OrbisCraftCommands {
                                 )
                                 .then(Commands.literal("ship")
                                         .then(Commands.literal("copy")
-                                                .requires(source -> source.hasPermission(2))
                                                 .then(Commands.argument("seat", BlockPosArgument.blockPos())
                                                         .then(Commands.argument("target", BlockPosArgument.blockPos())
                                                                 .executes(context -> {
@@ -53,6 +52,14 @@ public final class OrbisCraftCommands {
                                                                             context, "seat");
                                                                     BlockPos targetAnchor = BlockPosArgument.getBlockPos(
                                                                             context, "target");
+
+                                                                    if (!level.getServer().getPlayerList()
+                                                                            .isOp(player.getGameProfile())) {
+                                                                        context.getSource().sendFailure(
+                                                                                Component.translatable(
+                                                                                        "message.orbiscraft.ship.copy.permission"));
+                                                                        return 0;
+                                                                    }
 
                                                                     ShipBlueprint.CopyResult result =
                                                                             ShipBlueprint.copy(level, seatPos, targetAnchor);

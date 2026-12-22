@@ -34,5 +34,6 @@
   "message.orbiscraft.ship.copy.too_large": "The ship exceeds the 4,096 connected-block limit.",
   "message.orbiscraft.ship.copy.out_of_bounds": "The copy would extend outside the world bounds.",
   "message.orbiscraft.ship.copy.target_occupied": "The destination area is not empty. No blocks were changed.",
-  "message.orbiscraft.ship.copy.placement_failed": "The copy could not be completed. Partial placement was rolled back."
+  "message.orbiscraft.ship.copy.placement_failed": "The copy could not be completed. Partial placement was rolled back.",
+  "message.orbiscraft.ship.copy.permission": "Only an operator can copy ships."
 }
