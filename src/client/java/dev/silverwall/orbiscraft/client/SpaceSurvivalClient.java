@@ -119,7 +119,7 @@ public final class SpaceSurvivalClient {
 
     private static void renderHelmetOverlay(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !PlayerAirSystem.isWearingCompleteSpaceSuit(mc.player)) return;
+        if (mc.player == null || !PlayerAirSystem.isWearingSpaceHelmet(mc.player)) return;
         // Source dimensions match the 240x135 PNG; destination dimensions fill the GUI,
         // intentionally stretching the helmet glass to the current screen aspect ratio.
         graphics.blit(GuiPipeline.TEXTURED, HELMET_OVERLAY, 0, 0, 0.0F, 0.0F,

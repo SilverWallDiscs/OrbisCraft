@@ -74,6 +74,11 @@ public final class PlayerAirSystem {
      * Life support only works when all four space suit pieces are equipped.
      * An incomplete suit is treated as having no functioning helmet.
      */
+    /** The visual helmet overlay only depends on the helmet item itself. */
+    public static boolean isWearingSpaceHelmet(net.minecraft.world.entity.LivingEntity player) {
+        return player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET);
+    }
+
     public static boolean isWearingCompleteSpaceSuit(net.minecraft.world.entity.LivingEntity player) {
         return isFunctionalSuitPiece(player.getItemBySlot(EquipmentSlot.HEAD), ModItems.SPACE_HELMET)
                 && isFunctionalSuitPiece(player.getItemBySlot(EquipmentSlot.CHEST), ModItems.SPACE_CHESTPLATE)

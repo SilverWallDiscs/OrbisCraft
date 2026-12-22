@@ -74,7 +74,8 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - No afectar creativo ni espectador; reiniciar efectos al morir, reaparecer o salir de un ambiente sin atmósfera.
 - **2.4** Casco espacial y respiración.
   - Requerir las cuatro piezas equipadas (casco, pechera, pantalones y botas) para activar la protección y el sistema de oxígeno.
-  - Mostrar la barra de oxígeno y el overlay estirado únicamente con el traje completo.
+  - Mostrar la barra de oxígeno únicamente con el traje completo.
+  - ~~Mostrar el overlay visual al llevar el casco, aunque falten otras piezas; el overlay no concede protección ni oxígeno.~~
   - Reproducir calm_respiration cada 200 ticks / 10 segundos en el espacio, con casco y oxígeno.
   - Reproducir dispair_respiration una vez al comenzar la asfixia, solo si llevaba casco; detenerla al recuperarse.
   - Reproducir regain_air_after_almost_dying solo al recuperar oxígeno desde la fase 2 y con casco.
