@@ -57,7 +57,7 @@ public final class SpaceSurvivalClient {
         int recovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERY_TICKS, 0);
         boolean audible = player.getAttachedOrElse(PlayerAirSystem.ASPHYXIATION_AUDIBLE, false);
         boolean phaseTwoRecovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERED_FROM_PHASE_TWO, false);
-        boolean airlockAlarmActive = player.getAttachedOrElse(PlayerAirSystem.AIRLOCK_ALARM_ACTIVE, false);
+        boolean airlockAlarmActive = player.getAttachedOrElse(PlayerAirSystem.PRESSURE_WARNING_ACTIVE, false);
         if (airlockAlarmActive && !wasAirlockAlarmActive) playAirlockAlarm(mc);
         wasAirlockAlarmActive = airlockAlarmActive;
         boolean completeSuit = PlayerAirSystem.isWearingCompleteSpaceSuit(player);
@@ -142,7 +142,7 @@ public final class SpaceSurvivalClient {
     private static void renderAirlockWarning(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null
-                || !mc.player.getAttachedOrElse(PlayerAirSystem.AIRLOCK_ALARM_ACTIVE, false)) {
+                || !mc.player.getAttachedOrElse(PlayerAirSystem.PRESSURE_WARNING_ACTIVE, false)) {
             return;
         }
 

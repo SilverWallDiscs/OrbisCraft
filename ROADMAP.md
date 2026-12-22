@@ -61,9 +61,9 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 - **3.1** Tratar cada lado de una puerta sellada como una habitación distinta. Con la puerta abierta, el oxígeno pasa a la otra sala. Al cerrarla, la sala que no tiene oxigenador se queda sin oxígeno.
 - **3.2** Despresurizar al conectar con el vacío.
-- **3.3** Indicador HUD de pérdida de presión y sonido de alarma local para los jugadores que estaban dentro de una sala presurizada cuando se conecta con el vacío.
+- **3.3** Indicador HUD de pérdida de presión para los jugadores afectados. El sonido espacial `Compressed_air_in_void.ogg` se reproduce una sola vez en el bloque roto, únicamente cuando la nueva abertura conecta una sala con oxígeno con el vacío; no se reproduce por abrir una puerta ni durante escaneos posteriores.
 
-**Estado:** 3.3 implementada y con CI aprobada; validación manual pendiente. Las fases 3.1 y 3.2 siguen pendientes.
+**Estado:** 3.3 implementada y con CI aprobada; sonido de despresurización corregido para ser un evento espacial de una sola reproducción al romper un bloque que conecta con el vacío. Validación manual pendiente. Las fases 3.1 y 3.2 siguen pendientes.
 
 **Listo cuando:** sales y entras sin vaciar la cabina.
 
@@ -185,4 +185,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar el indicador y la alarma de pérdida de presión de la fase 3.3. Después, continuar con la lógica de habitaciones independientes de la fase 3.1 y la despresurización de la fase 3.2.
+Validar el indicador HUD y que el sonido de aire saliendo al vacío se reproduzca una sola vez al romper un bloque que conecta con el vacío, sin sonar al abrir puertas ni durante escaneos posteriores. Después, continuar con la lógica de habitaciones independientes de la fase 3.1 y la despresurización de la fase 3.2.

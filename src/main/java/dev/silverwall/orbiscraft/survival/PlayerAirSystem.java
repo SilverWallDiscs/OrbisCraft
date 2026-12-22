@@ -32,8 +32,8 @@ public final class PlayerAirSystem {
     public static final int PHASE_TWO_START_TICK = PHASE_ONE_TICKS + 1;
     public static final int DEATH_TICK = PHASE_ONE_TICKS + PHASE_TWO_TICKS + 1;
     public static final int RECOVERY_DURATION_TICKS = 20;
-    public static final int AIRLOCK_ALARM_DURATION_TICKS = 100;
-    private static final Map<ServerPlayer, Integer> AIRLOCK_ALARM_TIMERS = new WeakHashMap<>();
+    public static final int PRESSURE_WARNING_DURATION_TICKS = 100;
+    private static final Map<ServerPlayer, Integer> PRESSURE_WARNING_TIMERS = new WeakHashMap<>();
     private static final Identifier SLOWDOWN_ID =
             Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "asphyxiation_slowdown");
 
@@ -61,8 +61,8 @@ public final class PlayerAirSystem {
             Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "recovered_from_phase_two"),
             b -> b.initializer(() -> false).persistent(Codec.BOOL)
                     .syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
-    public static final AttachmentType<Boolean> AIRLOCK_ALARM_ACTIVE = AttachmentRegistry.create(
-            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "airlock_alarm_active"),
+    public static final AttachmentType<Boolean> PRESSURE_WARNING_ACTIVE = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "pressure_warning_active"),
             b -> b.initializer(() -> false)
                     .syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
 
@@ -100,35 +100,35 @@ public final class PlayerAirSystem {
     }
 
     /** Starts or refreshes a short pressure-loss warning for an affected player. */
-    public static void triggerAirlockAlarm(ServerPlayer player) {
+    public static void triggerPressureWarning(ServerPlayer player) {
         if (player == null) {
             return;
         }
-        AIRLOCK_ALARM_TIMERS.put(player, AIRLOCK_ALARM_DURATION_TICKS);
-        setBooleanIfNeeded(player, AIRLOCK_ALARM_ACTIVE, true);
+        PRESSURE_WARNING_TIMERS.put(player, PRESSURE_WARNING_DURATION_TICKS);
+        setBooleanIfNeeded(player, PRESSURE_WARNING_ACTIVE, true);
     }
 
-    private static void tickAirlockAlarm(ServerPlayer player) {
-        Integer remaining = AIRLOCK_ALARM_TIMERS.get(player);
+    private static void tickPressureWarning(ServerPlayer player) {
+        Integer remaining = PRESSURE_WARNING_TIMERS.get(player);
         if (remaining == null) {
             return;
         }
         if (remaining <= 1) {
-            AIRLOCK_ALARM_TIMERS.remove(player);
-            setBooleanIfNeeded(player, AIRLOCK_ALARM_ACTIVE, false);
+            PRESSURE_WARNING_TIMERS.remove(player);
+            setBooleanIfNeeded(player, PRESSURE_WARNING_ACTIVE, false);
         } else {
-            AIRLOCK_ALARM_TIMERS.put(player, remaining - 1);
+            PRESSURE_WARNING_TIMERS.put(player, remaining - 1);
         }
     }
 
-    private static void clearAirlockAlarm(ServerPlayer player) {
-        AIRLOCK_ALARM_TIMERS.remove(player);
-        setBooleanIfNeeded(player, AIRLOCK_ALARM_ACTIVE, false);
+    private static void clearPressureWarning(ServerPlayer player) {
+        PRESSURE_WARNING_TIMERS.remove(player);
+        setBooleanIfNeeded(player, PRESSURE_WARNING_ACTIVE, false);
     }
 
     private static void tickLevel(ServerLevel level) {
         for (ServerPlayer player : level.players()) {
-            tickAirlockAlarm(player);
+            tickPressureWarning(player);
             if (!player.isAlive() || player.isCreative() || player.isSpectator()
                     || !hasNoAtmosphere(level, player.blockPosition())) {
                 resetPlayer(player);
@@ -248,7 +248,7 @@ public final class PlayerAirSystem {
     }
 
     private static void resetPlayer(ServerPlayer player) {
-        clearAirlockAlarm(player);
+        clearPressureWarning(player);
         setIntIfNeeded(player, SUIT_OXYGEN, MAX_OXYGEN);
         setIntIfNeeded(player, ASPHYXIATION_TICKS, 0);
         setBooleanIfNeeded(player, ASPHYXIATION_AUDIBLE, false);

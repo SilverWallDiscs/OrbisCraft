@@ -14,9 +14,9 @@
       "orbiscraft:regain_air_after_almost_dying"
     ]
   },
-  "airlock_alarm": {
+  "compressed_air_in_void": {
     "sounds": [
-      "orbiscraft:airlock_alarm"
+      "orbiscraft:compressed_air_in_void"
     ]
   }
 }

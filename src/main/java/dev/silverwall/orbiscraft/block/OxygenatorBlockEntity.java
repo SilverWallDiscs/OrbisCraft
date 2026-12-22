@@ -107,7 +107,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
                 && level instanceof ServerLevel serverLevel) {
             for (ServerPlayer player : serverLevel.players()) {
                 if (RoomScanTracker.isPositionInTrackedRoom(level, pos, player.blockPosition())) {
-                    PlayerAirSystem.triggerAirlockAlarm(player);
+                    PlayerAirSystem.triggerPressureWarning(player);
                 }
             }
         }

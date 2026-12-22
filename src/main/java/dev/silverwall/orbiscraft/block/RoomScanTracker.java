@@ -6,7 +6,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import dev.silverwall.orbiscraft.registry.ModSounds;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -124,6 +126,25 @@ public final class RoomScanTracker {
         return false;
     }
 
+    /**
+     * Plays the decompression effect once for this breach, at the broken wall block.
+     * Called only after the room scan confirms that the breach actually reaches vacuum.
+     */
+    public static void playVacuumBreachSoundOnce(Level level, BlockPos breachPos) {
+        if (level == null || breachPos == null || level.isClientSide()
+                || !dev.silverwall.orbiscraft.survival.PlayerAirSystem.hasNoAtmosphere(level, breachPos)) {
+            return;
+        }
+
+        Tracking tracking = LEVELS.get(level);
+        if (tracking == null || !tracking.playedVacuumBreachSounds.add(breachPos.asLong())) {
+            return;
+        }
+
+        level.playSound(null, breachPos, ModSounds.COMPRESSED_AIR_IN_VOID,
+                SoundSource.BLOCKS, 1.0F, 1.0F);
+    }
+
     public static void unregister(Level level, BlockPos oxygenatorPos) {
         if (level == null) {
             return;
@@ -156,6 +177,9 @@ public final class RoomScanTracker {
         }
 
         boolean nowSealing = RoomScanner.isSealingWall(level, changedPos, newState);
+        if (nowSealing) {
+            tracking.playedVacuumBreachSounds.remove(changedPos.asLong());
+        }
         for (long oxygenatorKey : affected) {
             if (level.getBlockEntity(BlockPos.of(oxygenatorKey)) instanceof OxygenatorBlockEntity oxygenator) {
                 boolean wasBoundaryWall = tracking.boundaryWallsByOxygenator
@@ -243,5 +267,6 @@ public final class RoomScanTracker {
         private final Map<Long, Set<Long>> oxygenatorsByChunk = new HashMap<>();
         private final Map<Long, Set<Long>> roomInteriorsByOxygenator = new HashMap<>();
         private final Map<Long, Set<Long>> oxygenatorsByInteriorPosition = new HashMap<>();
+        private final Set<Long> playedVacuumBreachSounds = new HashSet<>();
     }
 }
