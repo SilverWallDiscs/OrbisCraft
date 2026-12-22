@@ -103,6 +103,13 @@ public final class RoomScanner {
         }
 
         BlockState state = level.getBlockState(pos);
+
+        // Tagged plants are always part of the room volume, even when their
+        // collision shape fills a block (notably leaf blocks).
+        if (isVegetation(state)) {
+            return Cell.INTERIOR;
+        }
+
         if (Block.isShapeFullBlock(state.getCollisionShape(level, pos))) {
             return Cell.WALL;
         }

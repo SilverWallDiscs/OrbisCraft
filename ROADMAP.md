@@ -20,7 +20,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 - **1.1** ~~Escanear el aire conectado al oxigenador con un límite máximo de 4.096 bloques; producir oxígeno solo en salas cerradas que tengan al menos 1 planta, hoja, árbol joven o musgo por cada 16 bloques de volumen. Guardar el volumen, vegetación y reserva de oxígeno en el mundo.~~
 - **Corrección 0.3.1** ~~Usar únicamente bloques con colisión sólida completa como paredes; antorchas y demás bloques no sólidos dentro de la habitación no deben generar fugas.~~
-- **Corrección 0.3.2** ~~Reconocer vegetación mediante un tag extensible: hojas, flores, saplings, cultivos, arbustos, bayas, enredaderas, plantas acuáticas, musgo y plantas en maceta.~~
+- **Corrección 0.3.2** ~~Reconocer vegetación mediante un tag extensible antes de evaluar colisión: hojas (incluso con colisión completa), flores, saplings, cultivos, arbustos, bayas, enredaderas, plantas acuáticas, musgo y plantas en maceta.~~
 - **1.2** Definir las superficies herméticas (caras completas, vidrio y puerta sellada cerrada; las puertas normales dejan escapar el aire) y mostrar el llenado con una burbuja translúcida que crece desde el oxigenador, se amolda a los bloques y muestra un porcentaje.
 - **1.3** Recalcular únicamente cuando cambie un bloque de la sala.
 - **1.4** Mostrar partículas donde esté la fuga.
