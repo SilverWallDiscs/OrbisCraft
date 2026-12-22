@@ -75,17 +75,25 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Ignorar únicamente el bloque inmediatamente debajo del anclaje para no incluir el suelo que lo sostiene.~~
   - ~~Contar asiento, oxigenador con sala sellada y propulsores en cualquier posición conectada; exigir un propulsor por cada 32 bloques de nave, redondeando hacia arriba.~~
   - ~~Si la estructura supera 4.096 bloques conectados, marcar el anclaje en rojo por conexión al mundo; recorrer solo bloques ocupados y no forzar la carga de chunks.~~
-- **4.3** Copiar bloques con su orientación.
+- **4.3** ~~Copiar bloques con su orientación.~~
   - ~~Capturar la estructura conectada desde el asiento de piloto y guardar cada bloque respecto al anclaje.~~
   - ~~Copiar el estado de bloque original sin perder propiedades de orientación ni estados de bloques multipartes.~~
   - ~~Permitir probar la copia hacia un anclaje de destino indicado por coordenadas; no sobrescribir bloques existentes.~~
-  - Los datos de inventarios, entidades y bloques de entidad se copian en la fase 4.4.
-  - La fase queda pendiente de validación manual dentro del juego.
+  - ~~Capturar la estructura conectada y copiarla respecto al anclaje de destino.~~
+  - ~~Conservar estados, orientaciones y partes múltiples de los bloques.~~
+  - ~~No sobrescribir bloques existentes ni forzar la carga de chunks.~~
+  - ~~Validación manual completada por el usuario.~~
 - **4.4** Copiar cofres, hornos y entidades.
+  - ~~Copiar los datos de bloques de entidad: inventarios, nombres, contenido y estado interno.~~
+  - ~~Restaurar esos datos después de colocar todos los bloques, sin modificar la nave original.~~
+  - ~~Copiar entidades no jugador y sus pasajeros manteniendo posición y orientación relativas.~~
+  - ~~Generar UUID nuevos y excluir jugadores para evitar duplicados de usuarios.~~
+  - ~~Prevalidar los chunks de destino y revertir la copia si falla la restauración de bloques de entidad o entidades.~~
+  - La fase queda pendiente de validación manual dentro del juego.
 - **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra. (referir a 4.6.1)
 - **4.6** Aterrizar, revisando que el destino esté libre.
 
-**Estado de la fase 4:** 4.1 implementada, CI aprobada y validada manualmente por el usuario el 22 de diciembre de 2026. 4.2 implementada, CI aprobada y validada manualmente por el usuario el 22 de diciembre de 2026. 4.3 implementada y con build/CI pendiente de esta entrega; su validación manual queda pendiente.
+**Estado de la fase 4:** 4.1, 4.2 y 4.3 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.4 implementada y con CI aprobada en la versión 0.9.0; queda pendiente la validación manual del usuario.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -194,4 +202,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la fase 4.3: copiar una nave a otra coordenada y comprobar que escaleras, puertas, bloques orientables y piezas multipartes conservan su orientación y estados.
+Validar en juego la fase 4.4: copiar cofres y hornos con contenido, bloques de entidad con datos personalizados y entidades no jugador; comprobar que la nave original permanece intacta.
