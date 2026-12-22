@@ -53,17 +53,17 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Corrección 0.5.1: ajustar la distancia del cubo al plano lejano y orientar las normales hacia el interior.~~
   - ~~Corrección 0.5.2: usar `OverlayTexture.NO_OVERLAY` en los vértices del skybox para evitar el overlay de entidades.~~
   - ~~Documentar el comando de acceso para pruebas: `/execute in orbiscraft:space run tp @s 0 100 0`.~~
-- **2.2** Comprobar si el jugador está en una sala con oxígeno.
-  - Mantener un índice de las posiciones interiores de cada sala sellada.
-  - Consultar si la posición del jugador pertenece a una sala sellada con reserva de oxígeno mayor que cero.
-  - Exponer `/orbiscraft air` para verificar dentro del juego si hay aire respirable en la posición del jugador, en inglés y español.
-  - Evitar volver a ejecutar el flood-fill cada vez que se consulta el aire del jugador.
+- **2.2** ~~Comprobar si el jugador está en una sala con oxígeno.~~
+  - ~~Mantener un índice de las posiciones interiores de cada sala sellada.~~
+  - ~~Consultar si la posición del jugador pertenece a una sala sellada con reserva de oxígeno mayor que cero.~~
+  - ~~Exponer `/orbiscraft air` para verificar dentro del juego si hay aire respirable en la posición del jugador, en inglés y español.~~
+  - ~~Evitar volver a ejecutar el flood-fill cada vez que se consulta el aire del jugador.~~
 - **2.3** Barra de aire y daño gradual.
 - **2.4** Traje con dos barras: **oxígeno** (se gasta al respirar fuera de una sala presurizada) y **durabilidad** (baja al recibir daño).
 - **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
 
-**Estado:** la fase 2.1 está implementada, tiene CI aprobada y fue validada manualmente. La fase 2.2 está implementada en la versión 0.5.3; queda pendiente validar dentro del juego el índice de salas y el comando `/orbiscraft air`. Las fases 2.3 a 2.6 siguen pendientes.
+**Estado:** las fases 2.1 y 2.2 están implementadas y tienen CI aprobada. La fase 2.1 fue validada manualmente por el usuario. La fase 2.2 está en la versión 0.5.3+26.4; queda pendiente validar en el juego el resultado de `/orbiscraft air` dentro de salas con oxígeno, fuera de ellas y después de abrir/cerrar una fuga. Las fases 2.3 a 2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
@@ -138,4 +138,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Probar la versión 0.5.3 en el juego: entrar en `orbiscraft:space`, comprobar que aparecen las seis texturas, girar la cámara para ver las seis caras y confirmar que el cielo sigue centrado al moverse. Solo después continuar con Fase 2.2 (detección de salas con oxígeno).
+Probar la versión 0.5.3 en el juego: construir una sala sellada con oxigenador y vegetación suficiente, esperar a que suba la reserva y ejecutar `/orbiscraft air` (debe indicar aire respirable). Salir de la sala o abrir una pared/puerta y repetir el comando (debe indicar que no hay aire). Volver a sellarla, esperar a que se reponga la reserva y comprobar que vuelve a detectar aire. Después continuar con Fase 2.3 (barra de aire y daño gradual).
