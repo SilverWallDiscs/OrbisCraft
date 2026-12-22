@@ -6,25 +6,32 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
 
 /**
- * Captures and duplicates the block-state layout of a connected spacecraft.
- *
- * The capture is relative to the Launch Platform anchor. BlockState objects
- * are kept unchanged so directional properties such as facing, axis, rotation,
- * hinge, half and door state survive the copy. Block entity data and entities
- * are intentionally left for roadmap item 4.4.
+ * Captures and duplicates a connected spacecraft, including block-entity data
+ * and non-player entities. The source remains untouched.
  */
 public final class ShipBlueprint {
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final int MAX_COPIED_ENTITIES = 512;
 
     private ShipBlueprint() {
     }
@@ -36,10 +43,10 @@ public final class ShipBlueprint {
         }
 
         ShipBlueprintData blueprint = capture.blueprint();
+        BlockPos offset = targetAnchorPos.subtract(blueprint.sourceAnchor());
         List<Placement> placements = new ArrayList<>(blueprint.blocks().size());
 
-        // Validate the complete destination before changing the world. We only
-        // copy into empty cells, so the operation cannot overwrite a base.
+        // Preflight every block destination before modifying the world.
         for (BlueprintBlock block : blueprint.blocks()) {
             BlockPos destination = targetAnchorPos.offset(block.relativePos());
             if (!level.isInWorldBounds(destination)) {
@@ -51,30 +58,117 @@ public final class ShipBlueprint {
             if (!level.getBlockState(destination).isAir()) {
                 return CopyResult.failure(Failure.TARGET_OCCUPIED);
             }
-            placements.add(new Placement(destination, block.state()));
+            placements.add(new Placement(destination, block.state(), block.blockEntityData()));
         }
 
-        // Put lower blocks first so multiblock structures such as doors can
-        // establish their lower half before their upper half is placed.
+        // Also preflight every root/passenger location; never force-load chunks.
+        for (BlueprintEntity entity : blueprint.entities()) {
+            for (BlockPos relativePosition : entity.relativePositions()) {
+                BlockPos destination = targetAnchorPos.offset(relativePosition);
+                if (!level.isInWorldBounds(destination)) {
+                    return CopyResult.failure(Failure.ENTITY_OUT_OF_BOUNDS);
+                }
+                if (!level.hasChunkAt(destination)) {
+                    return CopyResult.failure(Failure.UNLOADED_CHUNK);
+                }
+            }
+        }
+
+        // Lower blocks first so multipart blocks such as doors can establish
+        // their lower half before the upper half is placed.
         placements.sort(Comparator
                 .comparingInt((Placement placement) -> placement.pos().getY())
                 .thenComparingInt(placement -> placement.pos().getZ())
                 .thenComparingInt(placement -> placement.pos().getX()));
 
-        List<BlockPos> placed = new ArrayList<>(placements.size());
+        List<BlockPos> placedBlocks = new ArrayList<>(placements.size());
+        List<Entity> spawnedRoots = new ArrayList<>(blueprint.entities().size());
+
         for (Placement placement : placements) {
             if (!level.setBlock(placement.pos(), placement.state(), Block.UPDATE_ALL)) {
-                // Best-effort rollback: preflight ensured these positions were
-                // empty and no partial copy should be left behind on failure.
-                for (BlockPos placedPos : placed) {
-                    level.setBlock(placedPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                }
+                rollbackBlocks(level, placedBlocks);
                 return CopyResult.failure(Failure.PLACEMENT_FAILED);
             }
-            placed.add(placement.pos());
+            placedBlocks.add(placement.pos());
         }
 
-        return CopyResult.success(placements.size());
+        // Restore block entities only after all corresponding block states exist.
+        int copiedBlockEntities = 0;
+        try {
+            for (Placement placement : placements) {
+                if (placement.blockEntityData() == null) {
+                    continue;
+                }
+
+                BlockEntity destinationEntity = level.getBlockEntity(placement.pos());
+                if (destinationEntity == null) {
+                    rollbackBlocks(level, placedBlocks);
+                    return CopyResult.failure(Failure.BLOCK_ENTITY_RESTORE_FAILED);
+                }
+
+                destinationEntity.loadWithComponents(TagValueInput.create(
+                        ProblemReporter.DISCARDING,
+                        level.registryAccess(),
+                        placement.blockEntityData()
+                ));
+                destinationEntity.setChanged();
+                level.sendBlockUpdated(
+                        placement.pos(),
+                        placement.state(),
+                        placement.state(),
+                        Block.UPDATE_ALL
+                );
+                copiedBlockEntities++;
+            }
+        } catch (RuntimeException exception) {
+            rollbackBlocks(level, placedBlocks);
+            return CopyResult.failure(Failure.BLOCK_ENTITY_RESTORE_FAILED);
+        }
+
+        // Recreate each top-level entity once. Passengers are serialized with
+        // the root and are shifted/regenerated by the recursive post-load hook.
+        int copiedEntities = 0;
+        for (BlueprintEntity snapshot : blueprint.entities()) {
+            Entity clone;
+            try {
+                clone = net.minecraft.world.entity.EntityType.loadEntityRecursive(
+                        TagValueInput.create(
+                                ProblemReporter.DISCARDING,
+                                level.registryAccess(),
+                                snapshot.data()
+                        ),
+                        level,
+                        EntitySpawnReason.COMMAND,
+                        entity -> {
+                            entity.setUUID(UUID.randomUUID());
+                            entity.setPos(
+                                    entity.getX() + offset.getX(),
+                                    entity.getY() + offset.getY(),
+                                    entity.getZ() + offset.getZ()
+                            );
+                            return entity;
+                        }
+                );
+            } catch (RuntimeException exception) {
+                rollbackEntities(spawnedRoots);
+                rollbackBlocks(level, placedBlocks);
+                return CopyResult.failure(Failure.ENTITY_LOAD_FAILED);
+            }
+
+            if (clone == null || !level.tryAddFreshEntityWithPassengers(clone)) {
+                if (clone != null) {
+                    discardEntityTree(clone);
+                }
+                rollbackEntities(spawnedRoots);
+                rollbackBlocks(level, placedBlocks);
+                return CopyResult.failure(Failure.ENTITY_LOAD_FAILED);
+            }
+
+            spawnedRoots.add(clone);
+            copiedEntities += snapshot.entityCount();
+        }
+
+        return CopyResult.success(placements.size(), copiedBlockEntities, copiedEntities);
     }
 
     private static CaptureResult capture(ServerLevel level, BlockPos pilotSeatPos) {
@@ -125,9 +219,6 @@ public final class ShipBlueprint {
                 ignoredGroundPos = anchorPos.below().immutable();
             }
 
-            // Keep every absolute source position until the anchor is known.
-            // This also preserves blocks visited before a non-adjacent anchor
-            // is found while traversing the same connected ship.
             capturedBlocks.add(new AbsoluteBlock(current.immutable(), state));
 
             for (Direction direction : DIRECTIONS) {
@@ -159,31 +250,152 @@ public final class ShipBlueprint {
 
         BlockPos finalAnchorPos = anchorPos;
         BlockPos finalIgnoredGroundPos = ignoredGroundPos;
-        List<BlueprintBlock> blocks = capturedBlocks.stream()
-                .filter(block -> !block.pos().equals(finalIgnoredGroundPos))
-                .map(block -> new BlueprintBlock(
-                        block.pos().subtract(finalAnchorPos).immutable(),
-                        block.state()
-                ))
-                .toList();
+        List<BlueprintBlock> blocks = new ArrayList<>(capturedBlocks.size());
+        for (AbsoluteBlock block : capturedBlocks) {
+            if (block.pos().equals(finalIgnoredGroundPos)) {
+                continue;
+            }
+
+            BlockEntity blockEntity = level.getBlockEntity(block.pos());
+            CompoundTag blockEntityData = blockEntity == null
+                    ? null
+                    : blockEntity.saveWithoutMetadata(level.registryAccess());
+
+            blocks.add(new BlueprintBlock(
+                    block.pos().subtract(finalAnchorPos).immutable(),
+                    block.state(),
+                    blockEntityData
+            ));
+        }
 
         if (blocks.isEmpty()) {
             return CaptureResult.failure(Failure.NO_ANCHOR);
         }
 
-        return CaptureResult.success(new ShipBlueprintData(blocks));
+        List<BlueprintEntity> entities = captureEntities(level, capturedBlocks, finalAnchorPos);
+        if (entities == null) {
+            return CaptureResult.failure(Failure.TOO_MANY_ENTITIES);
+        }
+
+        return CaptureResult.success(new ShipBlueprintData(
+                List.copyOf(blocks),
+                List.copyOf(entities),
+                finalAnchorPos
+        ));
+    }
+
+    private static List<BlueprintEntity> captureEntities(
+            ServerLevel level,
+            List<AbsoluteBlock> blocks,
+            BlockPos anchorPos
+    ) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+
+        for (AbsoluteBlock block : blocks) {
+            BlockPos pos = block.pos();
+            minX = Math.min(minX, pos.getX());
+            minY = Math.min(minY, pos.getY());
+            minZ = Math.min(minZ, pos.getZ());
+            maxX = Math.max(maxX, pos.getX());
+            maxY = Math.max(maxY, pos.getY());
+            maxZ = Math.max(maxZ, pos.getZ());
+        }
+
+        AABB shipBounds = new AABB(
+                minX, minY, minZ,
+                maxX + 1.0, maxY + 1.0, maxZ + 1.0
+        );
+        List<Entity> roots = level.getEntities(
+                null,
+                shipBounds,
+                entity -> !(entity instanceof Player)
+                        && entity.getVehicle() == null
+                        && entity.shouldBeSaved()
+                        && entity.getSelfAndPassengers().noneMatch(passenger -> passenger instanceof Player)
+        );
+
+        List<BlueprintEntity> result = new ArrayList<>();
+        int totalEntityCount = 0;
+
+        for (Entity root : roots) {
+            List<Entity> tree = root.getSelfAndPassengers().toList();
+            if (tree.isEmpty()) {
+                continue;
+            }
+
+            totalEntityCount += tree.size();
+            if (totalEntityCount > MAX_COPIED_ENTITIES) {
+                return null;
+            }
+
+            TagValueOutput output = TagValueOutput.createWithContext(
+                    ProblemReporter.DISCARDING,
+                    level.registryAccess()
+            );
+            if (!root.saveAsPassenger(output)) {
+                totalEntityCount -= tree.size();
+                continue;
+            }
+
+            List<BlockPos> relativePositions = tree.stream()
+                    .map(entity -> entity.blockPosition().subtract(anchorPos).immutable())
+                    .toList();
+
+            result.add(new BlueprintEntity(
+                    output.buildResult(),
+                    relativePositions,
+                    tree.size()
+            ));
+        }
+
+        return result;
+    }
+
+    private static void rollbackBlocks(ServerLevel level, List<BlockPos> placedBlocks) {
+        for (int i = placedBlocks.size() - 1; i >= 0; i--) {
+            level.setBlock(
+                    placedBlocks.get(i),
+                    Blocks.AIR.defaultBlockState(),
+                    Block.UPDATE_ALL
+            );
+        }
+    }
+
+    private static void rollbackEntities(List<Entity> spawnedRoots) {
+        for (Entity root : spawnedRoots) {
+            discardEntityTree(root);
+        }
+    }
+
+    private static void discardEntityTree(Entity root) {
+        List<Entity> tree = root.getSelfAndPassengers().toList();
+        for (Entity entity : tree) {
+            entity.discard();
+        }
     }
 
     private record AbsoluteBlock(BlockPos pos, BlockState state) {
     }
 
-    private record BlueprintBlock(BlockPos relativePos, BlockState state) {
+    private record BlueprintBlock(BlockPos relativePos, BlockState state, CompoundTag blockEntityData) {
     }
 
-    private record ShipBlueprintData(List<BlueprintBlock> blocks) {
+    private record BlueprintEntity(CompoundTag data, List<BlockPos> relativePositions, int entityCount) {
     }
 
-    private record Placement(BlockPos pos, BlockState state) {
+    private record ShipBlueprintData(
+            List<BlueprintBlock> blocks,
+            List<BlueprintEntity> entities,
+            BlockPos sourceAnchor
+    ) {
+    }
+
+    private record Placement(BlockPos pos, BlockState state, CompoundTag blockEntityData) {
     }
 
     private record CaptureResult(Failure failure, ShipBlueprintData blueprint) {
@@ -200,17 +412,22 @@ public final class ShipBlueprint {
         }
     }
 
-    public record CopyResult(Failure failure, int copiedBlocks) {
+    public record CopyResult(
+            Failure failure,
+            int copiedBlocks,
+            int copiedBlockEntities,
+            int copiedEntities
+    ) {
         public boolean success() {
             return failure == Failure.NONE;
         }
 
-        private static CopyResult success(int count) {
-            return new CopyResult(Failure.NONE, count);
+        private static CopyResult success(int blocks, int blockEntities, int entities) {
+            return new CopyResult(Failure.NONE, blocks, blockEntities, entities);
         }
 
         private static CopyResult failure(Failure failure) {
-            return new CopyResult(failure, 0);
+            return new CopyResult(failure, 0, 0, 0);
         }
     }
 
@@ -220,8 +437,12 @@ public final class ShipBlueprint {
         NO_ANCHOR,
         UNLOADED_CHUNK,
         TOO_LARGE,
+        TOO_MANY_ENTITIES,
         TARGET_OUT_OF_BOUNDS,
         TARGET_OCCUPIED,
+        ENTITY_OUT_OF_BOUNDS,
+        BLOCK_ENTITY_RESTORE_FAILED,
+        ENTITY_LOAD_FAILED,
         PLACEMENT_FAILED
     }
 }
