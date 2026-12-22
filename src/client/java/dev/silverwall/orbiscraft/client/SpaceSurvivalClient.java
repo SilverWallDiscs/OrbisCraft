@@ -50,7 +50,7 @@ public final class SpaceSurvivalClient {
         var player = mc.player;
         int asphyxia = player.getAttachedOrElse(PlayerAirSystem.ASPHYXIATION_TICKS, 0);
         int oxygen = player.getAttachedOrElse(PlayerAirSystem.SUIT_OXYGEN, PlayerAirSystem.MAX_OXYGEN);
-        int recovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERY_TICKS, 0);
+        int recovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERY_DURATION_TICKS, 0);
         boolean audible = player.getAttachedOrElse(PlayerAirSystem.ASPHYXIATION_AUDIBLE, false);
         boolean phaseTwoRecovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERED_FROM_PHASE_TWO, false);
         boolean helmet = player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET);

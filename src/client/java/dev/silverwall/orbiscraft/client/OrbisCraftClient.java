@@ -1,6 +1,7 @@
 package dev.silverwall.orbiscraft.client;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.block.OxygenatorBlockEntity;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.client.hud.AirBarHud;
 import dev.silverwall.orbiscraft.client.render.OxygenatorBlockEntityRenderer;
