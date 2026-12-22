@@ -200,6 +200,15 @@ public final class OrbisCraftCommands {
                                                                                                                 return 0;
                                                                                                             }
 
+                                                                                                            context.getSource().sendSuccess(
+                                                                                                                    () -> Component.translatable(
+                                                                                                                            "message.orbiscraft.ship.travel.destination_clear",
+                                                                                                                            destinationCheck.checkedBlocks(),
+                                                                                                                            destinationCheck.checkedBlockEntities(),
+                                                                                                                            destinationCheck.checkedEntities()
+                                                                                                                    ),
+                                                                                                                    false
+                                                                                                            );
                                                                                                             Component message = Component.translatable(
                                                                                                                     "message.orbiscraft.ship.travel.started",
                                                                                                                     durationTicks / 20);
