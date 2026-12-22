@@ -1,71 +1,33 @@
 package dev.silverwall.orbiscraft.client.hud;
 
+import dev.silverwall.orbiscraft.registry.ModItems;
 import dev.silverwall.orbiscraft.survival.PlayerAirSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EquipmentSlot;
 
-/**
- * Minimal air meter shown only in environments with no breathable atmosphere.
- * The value itself is synchronized from the authoritative server attachment.
- */
 public final class AirBarHud {
     private static final int BAR_WIDTH = 92;
     private static final int BAR_HEIGHT = 7;
-
-    private AirBarHud() {
-    }
+    private AirBarHud() {}
 
     public static void render(GuiGraphicsExtractor graphics) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.level == null) {
-            return;
-        }
-
-        if (!PlayerAirSystem.hasNoAtmosphere(minecraft.level, minecraft.player.blockPosition())) {
-            return;
-        }
-
-        int air = minecraft.player.getAttachedOrElse(
-                PlayerAirSystem.AIR_SUPPLY,
-                PlayerAirSystem.MAX_AIR
-        );
-        air = Math.max(0, Math.min(PlayerAirSystem.MAX_AIR, air));
-        int percentage = Math.round(air * 100.0F / PlayerAirSystem.MAX_AIR);
-
-        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
-        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
-        int x = screenWidth / 2 - BAR_WIDTH / 2;
-        int y = screenHeight - 58;
-
-        int valueColor = percentage > 50 ? 0xFF71D8F5
-                : percentage > 20 ? 0xFFFFC857
-                : 0xFFFF6666;
-
-        graphics.text(
-                minecraft.font,
-                Component.translatable("hud.orbiscraft.air").getString(),
-                x,
-                y - 11,
-                0xFFE8F7FF,
-                true
-        );
-        graphics.text(
-                minecraft.font,
-                percentage + "%",
-                x + BAR_WIDTH - 22,
-                y - 11,
-                valueColor,
-                true
-        );
-
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.player.isCreative() || mc.player.isSpectator()) return;
+        if (!PlayerAirSystem.hasNoAtmosphere(mc.level, mc.player.blockPosition())
+                || !mc.player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET)) return;
+        int oxygen = mc.player.getAttachedOrElse(PlayerAirSystem.SUIT_OXYGEN, PlayerAirSystem.MAX_OXYGEN);
+        oxygen = Math.max(0, Math.min(PlayerAirSystem.MAX_OXYGEN, oxygen));
+        int percent = Math.round(oxygen * 100.0F / PlayerAirSystem.MAX_OXYGEN);
+        int x = graphics.guiWidth() / 2 - BAR_WIDTH / 2;
+        int y = graphics.guiHeight() - 58;
+        int color = percent > 50 ? 0xFF71D8F5 : percent > 20 ? 0xFFFFC857 : 0xFFFF6666;
+        graphics.text(mc.font, Component.translatable("hud.orbiscraft.oxygen"), x, y - 11, 0xFFE8F7FF, true);
+        graphics.text(mc.font, percent + "%", x + BAR_WIDTH - 22, y - 11, color, true);
         graphics.fill(x - 1, y - 1, x + BAR_WIDTH + 1, y + BAR_HEIGHT + 1, 0xD0000000);
         graphics.fill(x, y, x + BAR_WIDTH, y + BAR_HEIGHT, 0xFF17232D);
-
-        int innerWidth = BAR_WIDTH - 2;
-        int filledWidth = Math.round(innerWidth * air / (float) PlayerAirSystem.MAX_AIR);
-        if (filledWidth > 0) {
-            graphics.fill(x + 1, y + 1, x + 1 + filledWidth, y + BAR_HEIGHT - 1, valueColor);
-        }
+        int filled = Math.round((BAR_WIDTH - 2) * oxygen / (float) PlayerAirSystem.MAX_OXYGEN);
+        if (filled > 0) graphics.fill(x + 1, y + 1, x + 1 + filled, y + BAR_HEIGHT - 1, color);
     }
 }

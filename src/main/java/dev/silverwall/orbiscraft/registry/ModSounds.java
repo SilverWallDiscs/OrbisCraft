@@ -6,25 +6,15 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
-/**
- * Sound events used by OrbisCraft.
- */
 public final class ModSounds {
-    private static final Identifier COMPRESSED_AIR_IN_VOID_ID = Identifier.fromNamespaceAndPath(
-            OrbisCraft.MOD_ID,
-            "compressed_air_in_void"
-    );
+    public static final SoundEvent CALM_RESPIRATION = register("calm_respiration");
+    public static final SoundEvent DISPAIR_RESPIRATION = register("dispair_respiration");
+    public static final SoundEvent REGAIN_AIR_AFTER_ALMOST_DYING = register("regain_air_after_almost_dying");
 
-    public static final SoundEvent COMPRESSED_AIR_IN_VOID = Registry.register(
-            BuiltInRegistries.SOUND_EVENT,
-            COMPRESSED_AIR_IN_VOID_ID,
-            SoundEvent.createVariableRangeEvent(COMPRESSED_AIR_IN_VOID_ID)
-    );
-
-    private ModSounds() {
+    private ModSounds() {}
+    private static SoundEvent register(String name) {
+        Identifier id = Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, name);
+        return Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
     }
-
-    public static void initialize() {
-        // Static registration happens when this class is first loaded.
-    }
+    public static void initialize() {}
 }

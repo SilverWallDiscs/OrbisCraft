@@ -5,96 +5,210 @@ import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.registry.ModBiomeTags;
 import dev.silverwall.orbiscraft.registry.ModDimensions;
+import dev.silverwall.orbiscraft.registry.ModItems;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 
-/**
- * Server-authoritative personal air reserve for environments without a
- * breathable atmosphere. A pressurized room restores the reserve immediately.
- *
- * This is intentionally separate from vanilla's underwater air supply:
- * vanilla automatically replenishes that value whenever the player is not
- * submerged, which would make it unsuitable for vacuum survival.
- */
 public final class PlayerAirSystem {
-    public static final int MAX_AIR = 300;
-    public static final int AIR_UPDATE_INTERVAL_TICKS = 5;
-    public static final int AIR_PER_UPDATE = AIR_UPDATE_INTERVAL_TICKS;
-    public static final int DAMAGE_INTERVAL_TICKS = 40;
-    public static final float DAMAGE_AMOUNT = 2.0F;
+    public static final int MAX_OXYGEN = 4_800;
+    public static final int OXYGEN_REFILL_PER_TICK = 48;
+    public static final int PHASE_ONE_TICKS = 200;
+    public static final int PHASE_TWO_TICKS = 60;
+    public static final int PHASE_TWO_START_TICK = PHASE_ONE_TICKS + 1;
+    public static final int DEATH_TICK = PHASE_ONE_TICKS + PHASE_TWO_TICKS + 1;
+    public static final int RECOVERY_TICKS = 20;
+    private static final Identifier SLOWDOWN_ID =
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "asphyxiation_slowdown");
 
-    public static final AttachmentType<Integer> AIR_SUPPLY = AttachmentRegistry.create(
-            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "player_air"),
-            builder -> builder
-                    .initializer(() -> MAX_AIR)
-                    .persistent(Codec.INT)
-                    .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly())
-    );
+    public static final AttachmentType<Integer> SUIT_OXYGEN = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "suit_oxygen"),
+            b -> b.initializer(() -> MAX_OXYGEN).persistent(Codec.INT)
+                    .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
+    public static final AttachmentType<Integer> ASPHYXIATION_TICKS = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "asphyxiation_ticks"),
+            b -> b.initializer(() -> 0).persistent(Codec.INT)
+                    .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
+    public static final AttachmentType<Boolean> ASPHYXIATION_AUDIBLE = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "asphyxiation_audible"),
+            b -> b.initializer(() -> false).persistent(Codec.BOOL)
+                    .syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
+    public static final AttachmentType<Integer> RECOVERY_TICKS = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "recovery_ticks"),
+            b -> b.initializer(() -> 0).persistent(Codec.INT)
+                    .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
+    public static final AttachmentType<Integer> RECOVERY_FADE_FROM = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "recovery_fade_from"),
+            b -> b.initializer(() -> 0).persistent(Codec.INT)
+                    .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
+    public static final AttachmentType<Boolean> RECOVERED_FROM_PHASE_TWO = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "recovered_from_phase_two"),
+            b -> b.initializer(() -> false).persistent(Codec.BOOL)
+                    .syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
 
-    private PlayerAirSystem() {
-    }
+    private PlayerAirSystem() {}
 
     public static void register() {
         ServerTickEvents.END_LEVEL_TICK.register(PlayerAirSystem::tickLevel);
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> resetPlayer(newPlayer));
     }
 
-    /**
-     * Shared environment predicate used by both the server simulation and the
-     * client HUD. The dedicated space dimension is always airless; datapacks
-     * can mark additional planet biomes through orbiscraft:no_atmosphere.
-     */
-    public static boolean hasNoAtmosphere(Level level, BlockPos position) {
-        return level != null
-                && position != null
+    public static boolean hasNoAtmosphere(Level level, BlockPos pos) {
+        return level != null && pos != null
                 && (level.dimension().equals(ModDimensions.SPACE)
-                    || level.getBiome(position).is(ModBiomeTags.NO_ATMOSPHERE));
+                    || level.getBiome(pos).is(ModBiomeTags.NO_ATMOSPHERE));
+    }
+
+    public static boolean isWearingSpaceHelmet(net.minecraft.world.entity.LivingEntity player) {
+        return player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET);
     }
 
     private static void tickLevel(ServerLevel level) {
-        long gameTime = level.getGameTime();
-        if (gameTime % AIR_UPDATE_INTERVAL_TICKS != 0L) {
-            return;
-        }
-
         for (ServerPlayer player : level.players()) {
-            BlockPos playerPosition = player.blockPosition();
-            boolean hostileEnvironment = hasNoAtmosphere(level, playerPosition);
-
-            if (!hostileEnvironment || player.isCreative() || player.isSpectator()) {
-                refillIfNeeded(player);
+            if (!player.isAlive() || player.isCreative() || player.isSpectator()
+                    || !hasNoAtmosphere(level, player.blockPosition())) {
+                resetPlayer(player);
                 continue;
             }
-
-            if (RoomScanTracker.isPositionInOxygenatedRoom(level, playerPosition)) {
-                refillIfNeeded(player);
-                continue;
-            }
-
-            int currentAir = player.getAttachedOrCreate(AIR_SUPPLY);
-            int nextAir = Math.max(0, currentAir - AIR_PER_UPDATE);
-            if (nextAir != currentAir) {
-                player.setAttached(AIR_SUPPLY, nextAir);
-            }
-
-            // One heart every two seconds after the personal reserve is empty.
-            if (nextAir == 0 && gameTime % DAMAGE_INTERVAL_TICKS == 0L) {
-                player.hurtServer(level, level.damageSources().drown(), DAMAGE_AMOUNT);
-            }
+            tickPlayer(level, player, player.blockPosition());
         }
     }
 
-    private static void refillIfNeeded(ServerPlayer player) {
-        Integer currentAir = player.getAttached(AIR_SUPPLY);
-        if (currentAir == null || currentAir < MAX_AIR) {
-            player.setAttached(AIR_SUPPLY, MAX_AIR);
+    private static void tickPlayer(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        boolean helmet = isWearingSpaceHelmet(player);
+        boolean breathable = RoomScanTracker.isPositionInOxygenatedRoom(level, pos);
+        int oxygen = player.getAttachedOrCreate(SUIT_OXYGEN);
+        int asphyxia = player.getAttachedOrCreate(ASPHYXIATION_TICKS);
+        int recovery = player.getAttachedOrCreate(RECOVERY_TICKS);
+
+        if (breathable) {
+            int refilled = Math.min(MAX_OXYGEN, oxygen + OXYGEN_REFILL_PER_TICK);
+            setInt(player, SUIT_OXYGEN, oxygen, refilled);
+            if (asphyxia > 0) {
+                beginRecovery(player, asphyxia);
+                applySlowdown(player);
+            } else if (recovery > 0) {
+                advanceRecovery(player, recovery);
+            } else removeSlowdown(player);
+            return;
         }
+
+        if (helmet && oxygen > 0) {
+            int remaining = oxygen - 1;
+            player.setAttached(SUIT_OXYGEN, remaining);
+            if (asphyxia > 0) {
+                beginRecovery(player, asphyxia);
+                applySlowdown(player);
+            } else if (recovery > 0) {
+                advanceRecovery(player, recovery);
+            } else if (remaining == 0) {
+                if (advanceAsphyxiation(level, player, true, 0) > 0) applySlowdown(player);
+            } else removeSlowdown(player);
+            return;
+        }
+
+        if (recovery > 0) {
+            clearRecovery(player);
+            asphyxia = 0;
+        }
+        if (advanceAsphyxiation(level, player, helmet, asphyxia) > 0) applySlowdown(player);
+        else removeSlowdown(player);
+    }
+
+    private static int advanceAsphyxiation(ServerLevel level, ServerPlayer player, boolean helmet, int current) {
+        int next = current <= 0 ? 1 : current + 1;
+        if (current <= 0) {
+            clearRecovery(player);
+            player.setAttached(ASPHYXIATION_AUDIBLE, helmet);
+        }
+        player.setAttached(ASPHYXIATION_TICKS, next);
+        if (next >= DEATH_TICK) {
+            resetPlayer(player);
+            player.hurtServer(level, level.damageSources().outOfWorld(), Float.MAX_VALUE);
+            return 0;
+        }
+        return next;
+    }
+
+    private static void beginRecovery(ServerPlayer player, int previous) {
+        boolean phaseTwo = previous >= PHASE_TWO_START_TICK
+                && player.getAttachedOrElse(ASPHYXIATION_AUDIBLE, false);
+        player.setAttached(RECOVERED_FROM_PHASE_TWO, phaseTwo);
+        player.setAttached(RECOVERY_FADE_FROM, previous);
+        player.setAttached(RECOVERY_TICKS, RECOVERY_TICKS);
+        player.setAttached(ASPHYXIATION_TICKS, 0);
+    }
+
+    private static void advanceRecovery(ServerPlayer player, int remaining) {
+        int next = Math.max(0, remaining - 1);
+        player.setAttached(RECOVERY_TICKS, next);
+        if (next == 0) {
+            clearRecovery(player);
+            removeSlowdown(player);
+        } else applySlowdown(player);
+    }
+
+    private static void applySlowdown(ServerPlayer player) {
+        int asphyxia = player.getAttachedOrCreate(ASPHYXIATION_TICKS);
+        int recovery = player.getAttachedOrCreate(RECOVERY_TICKS);
+        double amount = 0.0D;
+        if (asphyxia > 0) {
+            amount = asphyxia < PHASE_TWO_START_TICK
+                    ? 0.75D * Math.min(1.0D, (asphyxia - 1.0D) / PHASE_ONE_TICKS)
+                    : 0.92D;
+        } else if (recovery > 0) {
+            int start = player.getAttachedOrCreate(RECOVERY_FADE_FROM);
+            double initial = start >= PHASE_TWO_START_TICK ? 0.92D
+                    : 0.75D * Math.min(1.0D, Math.max(0.0D, (start - 1.0D) / PHASE_ONE_TICKS));
+            amount = initial * recovery / RECOVERY_TICKS;
+        }
+        var attribute = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (attribute == null || amount <= 0.0D) {
+            removeSlowdown(player);
+            return;
+        }
+        attribute.addOrUpdateTransientModifier(new AttributeModifier(
+                SLOWDOWN_ID, -Math.min(0.92D, amount), AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+    }
+
+    private static void removeSlowdown(ServerPlayer player) {
+        var attribute = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (attribute != null) attribute.removeModifier(SLOWDOWN_ID);
+    }
+
+    private static void clearRecovery(ServerPlayer player) {
+        setIntIfNeeded(player, RECOVERY_TICKS, 0);
+        setIntIfNeeded(player, RECOVERY_FADE_FROM, 0);
+        setBooleanIfNeeded(player, RECOVERED_FROM_PHASE_TWO, false);
+        setBooleanIfNeeded(player, ASPHYXIATION_AUDIBLE, false);
+    }
+
+    private static void resetPlayer(ServerPlayer player) {
+        setIntIfNeeded(player, SUIT_OXYGEN, MAX_OXYGEN);
+        setIntIfNeeded(player, ASPHYXIATION_TICKS, 0);
+        setBooleanIfNeeded(player, ASPHYXIATION_AUDIBLE, false);
+        clearRecovery(player);
+        removeSlowdown(player);
+    }
+
+    private static void setInt(ServerPlayer p, AttachmentType<Integer> t, int oldValue, int value) {
+        if (oldValue != value) p.setAttached(t, value);
+    }
+    private static void setIntIfNeeded(ServerPlayer p, AttachmentType<Integer> t, int value) {
+        if (p.getAttachedOrElse(t, value) != value) p.setAttached(t, value);
+    }
+    private static void setBooleanIfNeeded(ServerPlayer p, AttachmentType<Boolean> t, boolean value) {
+        if (p.getAttachedOrElse(t, value) != value) p.setAttached(t, value);
     }
 }
