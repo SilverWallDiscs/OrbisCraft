@@ -1,10 +1,12 @@
 package dev.silverwall.orbiscraft;
 
+import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import dev.silverwall.orbiscraft.registry.ModCreativeTabs;
 import dev.silverwall.orbiscraft.registry.ModItems;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,7 +15,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.4.2+26.4";
+    public static final String VERSION = "0.4.3+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -22,6 +24,8 @@ public final class OrbisCraft implements ModInitializer {
         ModBlockEntities.initialize();
         ModItems.initialize();
         ModCreativeTabs.initialize();
+
+        ServerChunkEvents.CHUNK_LOAD.register(RoomScanTracker::onChunkLoaded);
 
         LOGGER.info("OrbisCraft {} initialized for Minecraft 26.4.", VERSION);
     }

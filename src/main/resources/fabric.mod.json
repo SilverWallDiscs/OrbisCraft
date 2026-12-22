@@ -13,6 +13,9 @@
     "main": ["dev.silverwall.orbiscraft.OrbisCraft"],
     "client": ["dev.silverwall.orbiscraft.client.OrbisCraftClient"]
   },
+  "mixins": [
+    "orbiscraft.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "26.4",

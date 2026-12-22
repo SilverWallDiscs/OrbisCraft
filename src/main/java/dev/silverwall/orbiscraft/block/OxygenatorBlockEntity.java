@@ -18,18 +18,16 @@ import net.minecraft.world.level.storage.ValueOutput;
 /**
  * Stores the scanned room volume and oxygen reserve for an oxygenator.
  *
- * Server values are synchronized to tracking clients. The client independently
- * caches the room's voxel positions for rendering, avoiding a large per-tick
- * network payload.
+ * The server rescans only after a block in the previous scan's dependency set
+ * changes (or a previously unloaded dependency chunk becomes available).
+ * The client uses the same dependency tracking for its render-only room shape.
  */
 public final class OxygenatorBlockEntity extends BlockEntity {
-    private static final int SCAN_INTERVAL_TICKS = 100;
     // Four production pulses per second make the visible room fill much faster.
     private static final int PRODUCTION_INTERVAL_TICKS = 5;
-    private static final int CLIENT_RENDER_SCAN_INTERVAL_TICKS = 20;
 
-    private int scanTicks;
     private int productionTicks;
+    private boolean roomScanDirty = true;
 
     private boolean roomSealed;
     private int roomAirBlocks;
@@ -39,7 +37,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
     private String lastScanSummary;
 
     private RoomScanner.Result clientRenderScan;
-    private long lastClientRenderScanTick = Long.MIN_VALUE;
+    private boolean clientRenderScanDirty = true;
 
     public OxygenatorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.OXYGENATOR, pos, state);
@@ -57,9 +55,8 @@ public final class OxygenatorBlockEntity extends BlockEntity {
 
         boolean changed = false;
 
-        oxygenator.scanTicks++;
-        if (oxygenator.scanTicks >= SCAN_INTERVAL_TICKS) {
-            oxygenator.scanTicks = 0;
+        if (oxygenator.roomScanDirty) {
+            oxygenator.roomScanDirty = false;
             changed |= oxygenator.scanRoom(level, pos);
         }
 
@@ -86,6 +83,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
 
     private boolean scanRoom(Level level, BlockPos pos) {
         RoomScanner.Result result = RoomScanner.scan(level, pos);
+        RoomScanTracker.update(level, pos, result.checkedPositions());
 
         boolean oldSealed = roomSealed;
         int oldAirBlocks = roomAirBlocks;
@@ -121,23 +119,43 @@ public final class OxygenatorBlockEntity extends BlockEntity {
     }
 
     /**
-     * Returns a client-side room snapshot for the renderer, cached briefly so
-     * the flood-fill is not repeated for every rendered frame.
+     * Returns a client-side room snapshot for rendering. The flood-fill is
+     * repeated only after a dependency block changes or a tracked chunk loads.
      */
     public RoomScanner.Result getClientRenderScan() {
         if (level == null || !level.isClientSide()) {
             return null;
         }
 
-        long gameTime = level.getGameTime();
-        if (clientRenderScan == null
-                || gameTime < lastClientRenderScanTick
-                || gameTime - lastClientRenderScanTick >= CLIENT_RENDER_SCAN_INTERVAL_TICKS) {
+        if (clientRenderScan == null || clientRenderScanDirty) {
             clientRenderScan = RoomScanner.scan(level, worldPosition);
-            lastClientRenderScanTick = gameTime;
+            RoomScanTracker.update(level, worldPosition, clientRenderScan.checkedPositions());
+            clientRenderScanDirty = false;
         }
 
         return clientRenderScan;
+    }
+
+    /**
+     * Invalidates the server calculation or client render snapshot according
+     * to which side owns this block entity.
+     */
+    public void markRoomScanDirty() {
+        if (level == null) {
+            return;
+        }
+
+        if (level.isClientSide()) {
+            clientRenderScanDirty = true;
+        } else {
+            roomScanDirty = true;
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        RoomScanTracker.unregister(level, worldPosition);
+        super.setRemoved();
     }
 
     @Override
@@ -202,9 +220,6 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         roomAirBlocks = Math.max(0, input.getIntOr("room_air_blocks", 0));
         vegetationBlocks = Math.max(0, input.getIntOr("vegetation_blocks", 0));
         oxygenUnits = Math.max(0, input.getIntOr("oxygen_units", 0));
-
-        clientRenderScan = null;
-        lastClientRenderScanTick = Long.MIN_VALUE;
 
         if (!roomSealed) {
             oxygenUnits = 0;

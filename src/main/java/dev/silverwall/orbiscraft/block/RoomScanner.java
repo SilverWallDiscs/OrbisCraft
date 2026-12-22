@@ -21,9 +21,13 @@ import dev.silverwall.orbiscraft.registry.ModBlocks;
  *
  * Full-collision blocks seal the room. The OrbisCraft sealed door is treated
  * as a full airtight wall while closed, and as traversable space while open.
- * Tagged vegetation is always traversable interior, even when it has a
- * full collision shape. Other non-solid blocks are also traversable.
+ * Tagged vegetation is always traversable interior, even when its collision
+ * shape is full-block. Other non-solid blocks are also traversable.
  * Unloaded chunks are never force-loaded by the scan.
+ *
+ * Every position inspected by the flood-fill is returned as a dependency.
+ * This includes interior cells, solid boundary cells and unloaded positions,
+ * allowing RoomScanTracker to invalidate only scans affected by a block edit.
  */
 public final class RoomScanner {
     public static final int MAX_ROOM_AIR_BLOCKS = 4_096;
@@ -36,22 +40,24 @@ public final class RoomScanner {
         ArrayDeque<BlockPos> pending = new ArrayDeque<>();
         Set<Long> discovered = new HashSet<>();
         List<BlockPos> interiorPositions = new ArrayList<>();
+        Set<BlockPos> checkedPositions = new HashSet<>();
 
         int airBlocks = 0;
         int vegetationBlocks = 0;
 
         for (Direction direction : Direction.values()) {
             BlockPos adjacent = oxygenatorPos.relative(direction);
+            checkedPositions.add(adjacent.immutable());
             Cell cell = inspect(level, adjacent);
 
             if (cell == Cell.WALL) {
                 continue;
             }
             if (cell == Cell.UNLOADED) {
-                return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.UNLOADED_CHUNK);
+                return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.UNLOADED_CHUNK);
             }
             if (cell == Cell.OUT_OF_BOUNDS) {
-                return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.OUT_OF_BOUNDS);
+                return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.OUT_OF_BOUNDS);
             }
 
             if (discovered.add(adjacent.asLong())) {
@@ -60,7 +66,7 @@ public final class RoomScanner {
         }
 
         if (pending.isEmpty()) {
-            return failure(0, 0, interiorPositions, Failure.NO_INTERIOR);
+            return failure(0, 0, interiorPositions, checkedPositions, Failure.NO_INTERIOR);
         }
 
         while (!pending.isEmpty()) {
@@ -80,20 +86,21 @@ public final class RoomScanner {
                     continue;
                 }
 
+                checkedPositions.add(neighbor.immutable());
                 Cell cell = inspect(level, neighbor);
                 if (cell == Cell.WALL) {
                     continue;
                 }
                 if (cell == Cell.UNLOADED) {
-                    return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.UNLOADED_CHUNK);
+                    return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.UNLOADED_CHUNK);
                 }
                 if (cell == Cell.OUT_OF_BOUNDS) {
-                    return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.OUT_OF_BOUNDS);
+                    return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.OUT_OF_BOUNDS);
                 }
 
                 discovered.add(neighbor.asLong());
                 if (discovered.size() > MAX_ROOM_AIR_BLOCKS) {
-                    return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.TOO_LARGE);
+                    return failure(airBlocks, vegetationBlocks, interiorPositions, checkedPositions, Failure.TOO_LARGE);
                 }
                 pending.addLast(neighbor.immutable());
             }
@@ -104,6 +111,7 @@ public final class RoomScanner {
                 airBlocks,
                 vegetationBlocks,
                 List.copyOf(interiorPositions),
+                Set.copyOf(checkedPositions),
                 Failure.NONE
         );
     }
@@ -112,9 +120,17 @@ public final class RoomScanner {
             int airBlocks,
             int vegetationBlocks,
             List<BlockPos> interiorPositions,
+            Set<BlockPos> checkedPositions,
             Failure failure
     ) {
-        return new Result(false, airBlocks, vegetationBlocks, List.copyOf(interiorPositions), failure);
+        return new Result(
+                false,
+                airBlocks,
+                vegetationBlocks,
+                List.copyOf(interiorPositions),
+                Set.copyOf(checkedPositions),
+                failure
+        );
     }
 
     private static Cell inspect(Level level, BlockPos pos) {
@@ -170,6 +186,7 @@ public final class RoomScanner {
             int airBlocks,
             int vegetationBlocks,
             List<BlockPos> interiorPositions,
+            Set<BlockPos> checkedPositions,
             Failure failure
     ) {
         public int requiredVegetationBlocks() {

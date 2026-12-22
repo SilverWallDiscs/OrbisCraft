@@ -26,7 +26,11 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Porcentaje de llenado sobre el oxigenador, sincronizado desde el servidor.~~
   - ~~Puerta sellada de dos bloques de alto, con apertura/cierre manual y geometría de puerta. Cerrada cuenta como pared hermética; abierta permite el paso del aire.~~
 - **Ajuste 0.4.1:** la reserva de oxígeno se actualiza cuatro veces por segundo para acelerar el llenado de la burbuja.
-- **1.3** Recalcular únicamente cuando cambie un bloque de la sala.
+- **1.3** ~~Recalcular únicamente cuando cambie un bloque de la sala, sin temporizadores de escaneo periódicos en el servidor ni en el cliente.~~
+  - ~~Registrar como dependencias las celdas interiores, las paredes herméticas inspeccionadas y las posiciones que pertenecen a chunks aún no cargados.~~
+  - ~~Detectar cambios de estado del mundo y marcar únicamente los oxigenadores cuyos escaneos dependían de esa posición.~~
+  - ~~Invalidar los escaneos cuando se carga un chunk pendiente y reconstruir el índice al cargar cada oxigenador.~~
+  - ~~Usar el mismo sistema de invalidación para el contorno visual del cliente.~~
 - **1.4** Mostrar partículas donde esté la fuga.
 
 **Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. La lógica de superficies herméticas y la visualización de 1.2 están implementadas y tienen CI aprobada; la validación manual de la puerta y el oxígeno sigue pendiente.
@@ -113,4 +117,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego que la puerta se coloca como una puerta doble, que se puede abrir/cerrar manualmente, que cerrada mantiene la sala sellada y que abierta hace que se pierda el oxígeno. Después continuar con 1.3 (recalcular solo cuando cambie un bloque).
+Validar en el juego que la sala se actualice al colocar o romper un bloque de la habitación, al plantar vegetación y al abrir/cerrar la puerta sellada. También comprobar que no haya escaneos repetidos sin cambios. Después continuar con 1.4 (partículas en la fuga).

@@ -17,7 +17,7 @@ Build the mod with:
 ./gradlew build
 ```
 
-The distributable JAR is created in `build/libs/` as `orbiscraft-0.4.2+26.4.jar`.
+The distributable JAR is created in `build/libs/` as `orbiscraft-0.4.3+26.4.jar`.
 
 ## Implemented content
 
