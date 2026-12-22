@@ -25,7 +25,6 @@ public final class SpaceSurvivalClient {
     private static int previousAsphyxia;
     private static int calmCountdown = CALM_INTERVAL;
     private static boolean wasBreathingCalmly;
-    private static boolean wasAirlockAlarmActive;
     private SpaceSurvivalClient() {}
 
     public static void register() {
@@ -48,7 +47,6 @@ public final class SpaceSurvivalClient {
             previousAsphyxia = 0;
             calmCountdown = CALM_INTERVAL;
             wasBreathingCalmly = false;
-            wasAirlockAlarmActive = false;
             return;
         }
         var player = mc.player;
@@ -57,9 +55,6 @@ public final class SpaceSurvivalClient {
         int recovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERY_TICKS, 0);
         boolean audible = player.getAttachedOrElse(PlayerAirSystem.ASPHYXIATION_AUDIBLE, false);
         boolean phaseTwoRecovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERED_FROM_PHASE_TWO, false);
-        boolean airlockAlarmActive = player.getAttachedOrElse(PlayerAirSystem.PRESSURE_WARNING_ACTIVE, false);
-        if (airlockAlarmActive && !wasAirlockAlarmActive) playAirlockAlarm(mc);
-        wasAirlockAlarmActive = airlockAlarmActive;
         boolean completeSuit = PlayerAirSystem.isWearingCompleteSpaceSuit(player);
 
         if (asphyxia > 0) {
@@ -113,10 +108,6 @@ public final class SpaceSurvivalClient {
         if (regain != null) mc.getSoundManager().stop(regain);
         regain = SimpleSoundInstance.forLocalAmbience(ModSounds.REGAIN_AIR_AFTER_ALMOST_DYING, 1.0F, 1.0F);
         mc.getSoundManager().play(regain);
-    }
-    private static void playAirlockAlarm(Minecraft mc) {
-        mc.getSoundManager().play(
-                SimpleSoundInstance.forLocalAmbience(ModSounds.AIRLOCK_ALARM, 1.0F, 1.0F));
     }
     private static void stopDistress(Minecraft mc) {
         if (distress != null) { mc.getSoundManager().stop(distress); distress = null; }
