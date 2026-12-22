@@ -7,6 +7,8 @@ base {
     archivesName = 'no-crafts-sky'
 }
 
+def modVersion = project.version.toString()
+
 repositories {
     // Loom provides the Minecraft and Fabric repositories automatically.
 }
@@ -29,10 +31,10 @@ dependencies {
 }
 
 processResources {
-    inputs.property "version", project.version
+    inputs.property "version", modVersion
 
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand "version": modVersion
     }
 }
 
