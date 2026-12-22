@@ -22,11 +22,11 @@ import dev.silverwall.orbiscraft.block.OxygenatorBlockEntity;
 import dev.silverwall.orbiscraft.block.RoomScanner;
 
 /**
- * Draws a translucent voxel surface that expands from the oxygenator following
- * the room scan order. Internal faces are omitted, leaving a continuous shell.
+ * Draws a very subtle white voxel surface that expands from the oxygenator
+ * following the room scan order. Internal faces are omitted, leaving a shell.
  */
 public final class OxygenatorBlockEntityRenderer implements BlockEntityRenderer<OxygenatorBlockEntity, OxygenatorRenderState> {
-    private static final int BUBBLE_COLOR = ARGB.colorFromFloat(0.24f, 0.16f, 0.78f, 1.0f);
+    private static final int BUBBLE_COLOR = ARGB.colorFromFloat(0.05f, 1.0f, 1.0f, 1.0f);
 
     public OxygenatorBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }

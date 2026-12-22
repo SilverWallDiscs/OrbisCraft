@@ -24,7 +24,8 @@ import net.minecraft.world.level.storage.ValueOutput;
  */
 public final class OxygenatorBlockEntity extends BlockEntity {
     private static final int SCAN_INTERVAL_TICKS = 100;
-    private static final int PRODUCTION_INTERVAL_TICKS = 20;
+    // Four production pulses per second make the visible room fill much faster.
+    private static final int PRODUCTION_INTERVAL_TICKS = 5;
     private static final int CLIENT_RENDER_SCAN_INTERVAL_TICKS = 20;
 
     private int scanTicks;

@@ -9,7 +9,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Texturas de oxigenador, asiento y plataforma.~~
   - ~~Iconos del traje, tanque de oxígeno y cristal de combustible.~~
   - ~~Texturas del propulsor y de la puerta sellada.~~
-  - ~~Texturas del traje puesto en el personaje.~~
+  - ~~Texturas del traje puestas en el personaje.~~
   - ~~Modelos de bloques, estados, modelos de ítems y definiciones de ítems en JSON.~~
   - ~~Material equipable del traje y textura de equipo para el personaje.~~
   - ~~Nombres en inglés y español y objetos disponibles en la pestaña creativa de OrbisCraft.~~
@@ -22,8 +22,9 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **Corrección 0.3.1** ~~Usar únicamente bloques con colisión sólida completa como paredes; antorchas y demás bloques no sólidos dentro de la habitación no deben generar fugas.~~
 - **Corrección 0.3.2** ~~Reconocer vegetación mediante un tag extensible antes de evaluar colisión: hojas (incluso con colisión completa), flores, saplings, cultivos, arbustos, bayas, enredaderas, plantas acuáticas, musgo y plantas en maceta.~~
 - **1.2** Definir las superficies herméticas (caras completas, vidrio y puerta sellada cerrada; las puertas normales dejan escapar el aire).
-  - ~~Burbuja translúcida que crece desde el oxigenador y se adapta al contorno de los bloques interiores, expandiéndose desde el oxigenador según la reserva de oxígeno.~~
+  - ~~Burbuja translúcida blanca (5% de opacidad) que crece desde el oxigenador y se adapta al contorno de los bloques interiores, expandiéndose según la reserva de oxígeno.~~
   - ~~Porcentaje de llenado sobre el oxigenador, sincronizado desde el servidor.~~
+- **Ajuste 0.4.1:** la reserva de oxígeno se actualiza cuatro veces por segundo para acelerar el llenado de la burbuja.
 - **1.3** Recalcular únicamente cuando cambie un bloque de la sala.
 - **1.4** Mostrar partículas donde esté la fuga.
 
@@ -104,11 +105,11 @@ Para probar esta fase basta con dos destinos fijos: el planeta inicial y una lun
 
 Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minecraft, por ejemplo `1.0.0+26.4`.
 
-- **Parche** (`1.0.1`): corrige errores.
+- **Parche** (`1.0.1`): corrige errores o ajustes pequeños.
 - **Menor** (`1.1.0`): añade funciones sin romper mundos existentes.
 - **Mayor** (`2.0.0`): cambios incompatibles.
 - Para versiones de prueba: `0.4.0-alpha.1`.
 
 ## Siguiente paso
 
-Validar 1.2 en el juego: la burbuja debe crecer desde el oxigenador, ajustarse a la forma de la sala, mostrar el porcentaje correcto y desaparecer al perder el sellado. Después continuar con 1.3 (recalcular solo cuando cambie un bloque).
+Validar 1.2 en el juego: comprobar que la burbuja blanca al 5% se aprecia sin tapar el interior, crece con mayor rapidez, se ajusta a la forma de la sala, muestra el porcentaje correcto y desaparece al perder el sellado. Después continuar con 1.3 (recalcular solo cuando cambie un bloque).
