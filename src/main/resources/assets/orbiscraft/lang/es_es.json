@@ -61,5 +61,18 @@
   "message.orbiscraft.ship.travel.preparing_destination": "Preparando %1$s chunks de destino con tickets temporales de carga...",
   "message.orbiscraft.ship.travel.destination_loading_failed": "No se pudieron preparar los chunks de destino. No se inició el viaje y la nave no se modificó.",
   "message.orbiscraft.ship.travel.source_unloaded": "Parte de la nave de origen está en un chunk descargado. Acércate para que toda la nave esté cargada e inténtalo de nuevo.",
-  "message.orbiscraft.ship.travel.destination_too_many_chunks": "La nave ocupa demasiados chunks de destino para prepararlos con seguridad (límite: 256)."
+  "message.orbiscraft.ship.travel.destination_too_many_chunks": "La nave ocupa demasiados chunks de destino para prepararlos con seguridad (límite: 256).",
+  "message.orbiscraft.ship.launch.empty": "No hay un registro de ignición guardado.",
+  "message.orbiscraft.ship.launch.status": "Secuencia de despegue: %1$s | %2$s en [%3$s] | %4$s propulsores | %5$s/%6$s segundos (%7$s%%) | activa: %8$s.",
+  "message.orbiscraft.ship.launch.started": "Ignición iniciada para %1$s bloques conectados y %2$s propulsores. La nave original y sus inventarios permanecen intactos. Duración: %3$s segundos.",
+  "message.orbiscraft.ship.launch.resumed": "Ignición guardada reanudada: %1$s propulsores, %2$s/%3$s segundos (%4$s%%).",
+  "message.orbiscraft.ship.launch.cleared": "Se borró el registro guardado de ignición.",
+  "message.orbiscraft.ship.launch.no_anchor": "La posición seleccionada no es un anclaje de Plataforma de lanzamiento cargado.",
+  "message.orbiscraft.ship.launch.no_seat": "La nave conectada debe contener un Asiento de piloto.",
+  "message.orbiscraft.ship.launch.unloaded": "La nave conectada alcanza un chunk descargado. Acércate para que toda la nave esté cargada.",
+  "message.orbiscraft.ship.launch.too_large": "La nave conectada supera el límite de seguridad de 4.096 bloques.",
+  "message.orbiscraft.ship.launch.too_many_entities": "La nave conectada contiene demasiadas entidades para una vista previa segura.",
+  "message.orbiscraft.ship.launch.no_thrusters": "No se encontraron bloques Propulsor conectados a esta nave.",
+  "message.orbiscraft.ship.launch.invalid": "No se pudo capturar la nave para la ignición.",
+  "message.orbiscraft.ship.launch.already_active": "Ya hay una secuencia de ignición activa. Consulta su estado o bórrala primero."
 }

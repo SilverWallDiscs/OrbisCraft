@@ -173,6 +173,29 @@ public final class ShipBlueprint {
     }
 
     /**
+     * Captures a ship from its launch anchor and returns the connected thrusters
+     * used by the synchronized ignition sequence.
+     */
+    public static LaunchPlan prepareLaunch(ServerLevel sourceLevel, BlockPos sourceAnchorPos) {
+        CaptureResult capture = captureFromAnchor(sourceLevel, sourceAnchorPos);
+        if (!capture.success()) {
+            return new LaunchPlan(capture.failure(), 0, List.of());
+        }
+
+        ShipBlueprintData blueprint = capture.blueprint();
+        List<BlockPos> thrusters = blueprint.blocks().stream()
+                .filter(block -> block.state().is(ModBlocks.THRUSTER))
+                .map(block -> sourceAnchorPos.offset(block.relativePos()).immutable())
+                .toList();
+
+        if (thrusters.isEmpty()) {
+            return new LaunchPlan(Failure.NO_THRUSTERS, blueprint.blocks().size(), List.of());
+        }
+
+        return new LaunchPlan(Failure.NONE, blueprint.blocks().size(), thrusters);
+    }
+
+    /**
      * Captures the complete ship while the player is near its source, then
      * calculates the exact destination chunks that must be prepared.
      */
@@ -609,6 +632,12 @@ public final class ShipBlueprint {
         }
     }
 
+    public record LaunchPlan(Failure failure, int connectedBlocks, List<BlockPos> thrusterPositions) {
+        public boolean success() {
+            return failure == Failure.NONE;
+        }
+    }
+
     public record DestinationCheck(
             Failure failure,
             int checkedBlocks,
@@ -651,6 +680,7 @@ public final class ShipBlueprint {
         NONE,
         NO_PILOT_SEAT,
         NO_ANCHOR,
+        NO_THRUSTERS,
         UNLOADED_CHUNK,
         SOURCE_UNLOADED_CHUNK,
         DESTINATION_TOO_MANY_CHUNKS,

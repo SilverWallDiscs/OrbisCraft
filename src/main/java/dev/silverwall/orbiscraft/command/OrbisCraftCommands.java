@@ -9,6 +9,7 @@ import net.minecraft.commands.arguments.IntegerArgument;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
+import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
@@ -225,6 +226,114 @@ public final class OrbisCraftCommands {
                                                         )
                                                 )
                                         )
+                                        .then(Commands.literal("launch")
+                                                .then(Commands.literal("status")
+                                                        .executes(context -> {
+                                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                                            if (!isOperator(player, context.getSource().getServer())) {
+                                                                context.getSource().sendFailure(Component.translatable(
+                                                                        "message.orbiscraft.ship.travel.permission"));
+                                                                return 0;
+                                                            }
+
+                                                            ShipLaunchSavedData data = ShipLaunchSavedData.get(
+                                                                    context.getSource().getServer());
+                                                            if (!data.hasRecord()) {
+                                                                context.getSource().sendSuccess(() -> Component.translatable(
+                                                                        "message.orbiscraft.ship.launch.empty"), false);
+                                                            } else {
+                                                                context.getSource().sendSuccess(() -> Component.translatable(
+                                                                        "message.orbiscraft.ship.launch.status",
+                                                                        data.getPhase(),
+                                                                        data.getSourceDimension(),
+                                                                        formatPos(data.getSourceAnchor()),
+                                                                        data.getThrusterCount(),
+                                                                        data.getElapsedSeconds(),
+                                                                        data.getDurationSeconds(),
+                                                                        data.getProgressPercent(),
+                                                                        data.isActive()), false);
+                                                            }
+                                                            return 1;
+                                                        })
+                                                )
+                                                .then(Commands.literal("debug")
+                                                        .then(Commands.literal("ignite")
+                                                                .then(Commands.argument("anchor", BlockPosArgument.blockPos())
+                                                                        .then(Commands.argument("durationTicks",
+                                                                                        IntegerArgument.integer(20, 1200))
+                                                                                .executes(context -> {
+                                                                                    ServerPlayer player = context.getSource()
+                                                                                            .getPlayerOrException();
+                                                                                    MinecraftServer server = context.getSource().getServer();
+                                                                                    if (!isOperator(player, server)) {
+                                                                                        context.getSource().sendFailure(Component.translatable(
+                                                                                                "message.orbiscraft.ship.travel.permission"));
+                                                                                        return 0;
+                                                                                    }
+
+                                                                                    ServerLevel level = context.getSource().getLevel();
+                                                                                    BlockPos anchor = BlockPosArgument.getBlockPos(
+                                                                                            context, "anchor");
+                                                                                    int durationTicks = IntegerArgument.getInteger(
+                                                                                            context, "durationTicks");
+
+                                                                                    ShipBlueprint.LaunchPlan plan =
+                                                                                            ShipBlueprint.prepareLaunch(level, anchor);
+                                                                                    if (!plan.success()) {
+                                                                                        String key = switch (plan.failure()) {
+                                                                                            case NO_ANCHOR -> "message.orbiscraft.ship.launch.no_anchor";
+                                                                                            case NO_PILOT_SEAT -> "message.orbiscraft.ship.launch.no_seat";
+                                                                                            case SOURCE_UNLOADED_CHUNK, UNLOADED_CHUNK ->
+                                                                                                    "message.orbiscraft.ship.launch.unloaded";
+                                                                                            case TOO_LARGE -> "message.orbiscraft.ship.launch.too_large";
+                                                                                            case TOO_MANY_ENTITIES -> "message.orbiscraft.ship.launch.too_many_entities";
+                                                                                            case NO_THRUSTERS -> "message.orbiscraft.ship.launch.no_thrusters";
+                                                                                            default -> "message.orbiscraft.ship.launch.invalid";
+                                                                                        };
+                                                                                        context.getSource().sendFailure(Component.translatable(key));
+                                                                                        return 0;
+                                                                                    }
+
+                                                                                    ShipLaunchSavedData data = ShipLaunchSavedData.get(server);
+                                                                                    if (!data.beginIgnition(
+                                                                                            level.dimension().identifier().toString(),
+                                                                                            anchor,
+                                                                                            plan.thrusterPositions(),
+                                                                                            durationTicks,
+                                                                                            server.overworld().getGameTime())) {
+                                                                                        context.getSource().sendFailure(Component.translatable(
+                                                                                                "message.orbiscraft.ship.launch.already_active"));
+                                                                                        return 0;
+                                                                                    }
+
+                                                                                    context.getSource().sendSuccess(() -> Component.translatable(
+                                                                                            "message.orbiscraft.ship.launch.started",
+                                                                                            plan.connectedBlocks(),
+                                                                                            plan.thrusterPositions().size(),
+                                                                                            durationTicks / 20), false);
+                                                                                    return 1;
+                                                                                })
+                                                                        )
+                                                                )
+                                                        )
+                                                        .then(Commands.literal("clear")
+                                                                .executes(context -> {
+                                                                    ServerPlayer player = context.getSource()
+                                                                            .getPlayerOrException();
+                                                                    if (!isOperator(player, context.getSource().getServer())) {
+                                                                        context.getSource().sendFailure(Component.translatable(
+                                                                                "message.orbiscraft.ship.travel.permission"));
+                                                                        return 0;
+                                                                    }
+                                                                    ShipLaunchSavedData.get(
+                                                                            context.getSource().getServer()).clear();
+                                                                    context.getSource().sendSuccess(() -> Component.translatable(
+                                                                            "message.orbiscraft.ship.launch.cleared"), false);
+                                                                    return 1;
+                                                                })
+                                                        )
+                                                )
+                                        )
                                 )
                 )
         );
@@ -339,6 +448,7 @@ public final class OrbisCraftCommands {
     private static Component travelDestinationFailureMessage(ShipBlueprint.Failure failure) {
         return Component.translatable(switch (failure) {
             case NO_PILOT_SEAT -> "message.orbiscraft.ship.travel.no_seat";
+            case NO_THRUSTERS -> "message.orbiscraft.ship.launch.no_thrusters";
             case NO_ANCHOR -> "message.orbiscraft.ship.travel.no_anchor";
             case UNLOADED_CHUNK -> "message.orbiscraft.ship.travel.destination_unloaded";
             case SOURCE_UNLOADED_CHUNK -> "message.orbiscraft.ship.travel.source_unloaded";
@@ -358,6 +468,7 @@ public final class OrbisCraftCommands {
     private static Component copyFailureMessage(ShipBlueprint.Failure failure) {
         return Component.translatable(switch (failure) {
             case NO_PILOT_SEAT -> "message.orbiscraft.ship.copy.no_seat";
+            case NO_THRUSTERS -> "message.orbiscraft.ship.launch.no_thrusters";
             case NO_ANCHOR -> "message.orbiscraft.ship.copy.no_anchor";
             case UNLOADED_CHUNK -> "message.orbiscraft.ship.copy.unloaded";
             case SOURCE_UNLOADED_CHUNK -> "message.orbiscraft.ship.copy.unloaded";

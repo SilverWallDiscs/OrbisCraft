@@ -153,17 +153,17 @@ ci.cancel();
 
 **Paso E: llegar.** Cuando `client.currentScreen == null`, empieza la cinemática de llegada y pon `activo = false`.
 
-- **4.7** Viajar a otro planeta en 4 pasos:
-  1. **Despegar:** los propulsores se encienden, la nave asciende de forma continua y una cámara estática la muestra alejándose hacia el espacio. El último fotograma cubre la carga.
-     - La nave se presenta como una sola réplica visual temporal, renderizada como una estructura agrupada; no se teletransporta cada bloque ni se modifica la nave real en cada tick.
-     - La réplica sube con aceleración suave (ease-in/ease-out), inclinación o vibración ligera opcional y llamas/partículas de los propulsores.
-     - El servidor sincroniza el instante de inicio, la duración y la fase; todos los jugadores ven la misma trayectoria y los mismos efectos.
-     - La cámara queda en un punto de observación estable mientras la nave se aleja y reduce su escala visual.
-     - Al terminar el ascenso, se captura el último fotograma y se usa como cobertura de carga; durante esa cobertura se transfiere la nave real con sus bloques, inventarios y entidades. Al llegar, la réplica desaparece y se muestra la nave reconstruida en destino.
-     - Si el proceso se interrumpe, el diario de viaje de 4.5 permite recuperar la fase y el progreso sin crear una segunda nave.
-  2. **Viajar** hasta el otro planeta (4.8).
-  3. **Quedarse en órbita**, sin obligación de aterrizar.
-  4. **Aterrizar** desde el menú, con cinemática de descenso y revisando el destino.
+- **4.7** Despegar la nave y viajar a otro planeta, en entregas verificables:
+  - **4.7.1 Ignición sincronizada**:
+    - ~~Capturar la nave conectada desde el anclaje, contar bloques y localizar todos los propulsores sin forzar chunks.~~
+    - ~~Guardar fase, dimensión, anclaje, temporizador y posiciones de propulsores en datos del mundo; reanudar tras reiniciar el servidor.~~
+    - ~~Emitir llamas y humo desde cada propulsor con autoridad del servidor, sincronizados para todos los jugadores y sin modificar bloques, inventarios ni entidades de la nave original.~~
+    - Validación manual pendiente: iniciar la ignición desde el anclaje, observar partículas en todos los propulsores, comprobar el estado/tiempo y verificar que cofres y bloques siguen intactos.
+  - **4.7.2 Réplica visual agrupada**: representar todos los bloques y orientaciones de la nave como una única estructura temporal, sin teletransportar los bloques reales.
+  - **4.7.3 Ascenso cinematográfico**: elevación continua con aceleración suave, cámara de observación fija y efectos de propulsión sincronizados.
+  - **4.7.4 Transición segura**: cubrir el último fotograma, transferir la nave real con inventarios y entidades, y retirar la réplica.
+  - **4.7.5 Recuperación**: reanudar o revertir el proceso tras reinicios sin duplicar la nave.
+  - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
   - La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.
   - Mostrar destino y tiempo restante.

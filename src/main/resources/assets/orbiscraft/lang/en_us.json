@@ -61,5 +61,18 @@
   "message.orbiscraft.ship.travel.preparing_destination": "Preparing %1$s destination chunks with temporary loading tickets...",
   "message.orbiscraft.ship.travel.destination_loading_failed": "The destination chunks could not be prepared. No travel was started and the ship was not changed.",
   "message.orbiscraft.ship.travel.source_unloaded": "Part of the source ship is in an unloaded chunk. Stand closer so the entire ship is loaded, then try again.",
-  "message.orbiscraft.ship.travel.destination_too_many_chunks": "The ship footprint spans too many destination chunks to prepare safely (limit: 256)."
+  "message.orbiscraft.ship.travel.destination_too_many_chunks": "The ship footprint spans too many destination chunks to prepare safely (limit: 256).",
+  "message.orbiscraft.ship.launch.empty": "No launch ignition record is saved.",
+  "message.orbiscraft.ship.launch.status": "Launch sequence: %1$s | %2$s at [%3$s] | %4$s thrusters | %5$s/%6$s seconds (%7$s%%) | active: %8$s.",
+  "message.orbiscraft.ship.launch.started": "Ignition started for %1$s connected blocks and %2$s thrusters. The source ship and all inventories remain untouched. Duration: %3$s seconds.",
+  "message.orbiscraft.ship.launch.resumed": "Saved ship ignition resumed: %1$s thrusters, %2$s/%3$s seconds (%4$s%%).",
+  "message.orbiscraft.ship.launch.cleared": "The saved launch ignition record was cleared.",
+  "message.orbiscraft.ship.launch.no_anchor": "The selected position is not a loaded Launch Platform anchor.",
+  "message.orbiscraft.ship.launch.no_seat": "The connected ship must contain a Pilot Seat.",
+  "message.orbiscraft.ship.launch.unloaded": "The connected ship reaches an unloaded chunk. Move closer so the full ship is loaded.",
+  "message.orbiscraft.ship.launch.too_large": "The connected ship exceeds the 4,096-block safety limit.",
+  "message.orbiscraft.ship.launch.too_many_entities": "The connected ship contains too many entities for a safe launch preview.",
+  "message.orbiscraft.ship.launch.no_thrusters": "No connected Thruster blocks were found on this ship.",
+  "message.orbiscraft.ship.launch.invalid": "The ship could not be captured for launch ignition.",
+  "message.orbiscraft.ship.launch.already_active": "A launch ignition sequence is already active. Check its status or clear it first."
 }

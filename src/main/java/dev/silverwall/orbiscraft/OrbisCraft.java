@@ -2,6 +2,7 @@ package dev.silverwall.orbiscraft;
 
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
+import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
 import dev.silverwall.orbiscraft.command.OrbisCraftCommands;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
@@ -16,7 +17,7 @@ import org.slf4j.LoggerFactory;
 
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.11.1+26.4";
+    public static final String VERSION = "0.12.0+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -28,6 +29,7 @@ public final class OrbisCraft implements ModInitializer {
         ModCreativeTabs.initialize();
         OrbisCraftCommands.register();
         ShipTravelSavedData.register();
+        ShipLaunchSavedData.register();
         PlayerAirSystem.register();
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) ->
                 RoomScanTracker.onChunkLoaded(world, chunk));
