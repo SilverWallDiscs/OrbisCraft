@@ -1,16 +1,22 @@
 package dev.silverwall.orbiscraft.client.render;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
 
 /**
- * Holds the latest server snapshot and submits its blocks from the launch
- * platform renderer. Every block shares one parent transform.
+ * Holds the latest server snapshot and submits its baked block models from the
+ * launch platform renderer. Every block shares one parent transform.
  */
 public final class ShipReplicaClient {
     private static volatile ShipReplicaPayload activeReplica;
@@ -52,13 +58,30 @@ public final class ShipReplicaClient {
         poseStack.pushPose();
         poseStack.translate(0.0, maxY - minY + 2.0, 0.0);
         for (ShipReplicaPayload.BlockEntry block : replica.blocks()) {
+            var model = Minecraft.getInstance().getModelManager()
+                    .getBlockStateModelSet()
+                    .get(block.state());
+            List<BlockStateModelPart> parts = new ArrayList<>();
+            model.collectParts(RandomSource.create(), parts);
+            if (parts.isEmpty()) {
+                continue;
+            }
+
             poseStack.pushPose();
             poseStack.translate(
                     block.relativePos().getX(),
                     block.relativePos().getY(),
                     block.relativePos().getZ()
             );
-            collector.submitBlock(poseStack, block.state(), 0x00F000F0, 0, 0);
+            collector.submitBlockModel(
+                    poseStack,
+                    RenderTypes.solid(),
+                    parts,
+                    new int[] {-1},
+                    0x00F000F0,
+                    0,
+                    0
+            );
             poseStack.popPose();
         }
         poseStack.popPose();
