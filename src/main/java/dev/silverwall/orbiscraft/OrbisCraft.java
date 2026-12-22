@@ -1,6 +1,7 @@
 package dev.silverwall.orbiscraft;
 
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
+import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.command.OrbisCraftCommands;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
@@ -26,6 +27,7 @@ public final class OrbisCraft implements ModInitializer {
         ModSounds.initialize();
         ModCreativeTabs.initialize();
         OrbisCraftCommands.register();
+        ShipTravelSavedData.register();
         PlayerAirSystem.register();
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) ->
                 RoomScanTracker.onChunkLoaded(world, chunk));
