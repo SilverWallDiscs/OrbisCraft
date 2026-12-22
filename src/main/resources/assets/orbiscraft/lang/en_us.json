@@ -10,5 +10,8 @@
   "item.orbiscraft.space_helmet": "Space Suit Helmet",
   "item.orbiscraft.space_chestplate": "Space Suit Chestplate",
   "item.orbiscraft.space_leggings": "Space Suit Leggings",
-  "item.orbiscraft.space_boots": "Space Suit Boots"
+  "item.orbiscraft.space_boots": "Space Suit Boots",
+  "gui.orbiscraft.oxygen_percentage": "Oxygen: %1$s%%",
+  "gui.orbiscraft.oxygen_leaking": "Oxygen: unsealed",
+  "gui.orbiscraft.oxygen_no_vegetation": "Oxygen: no vegetation"
 }

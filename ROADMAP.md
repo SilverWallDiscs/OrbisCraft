@@ -16,18 +16,20 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 **Listo cuando:** puedes colocar los cinco bloques y ponerte las cuatro piezas del traje. Fase implementada y CI aprobada; validación manual realizada.
 
-## Fase 1: Oxígeno (0.3.x)
+## Fase 1: Oxígeno (0.4.0)
 
 - **1.1** ~~Escanear el aire conectado al oxigenador con un límite máximo de 4.096 bloques; producir oxígeno solo en salas cerradas que tengan al menos 1 planta, hoja, árbol joven o musgo por cada 16 bloques de volumen. Guardar el volumen, vegetación y reserva de oxígeno en el mundo.~~
 - **Corrección 0.3.1** ~~Usar únicamente bloques con colisión sólida completa como paredes; antorchas y demás bloques no sólidos dentro de la habitación no deben generar fugas.~~
 - **Corrección 0.3.2** ~~Reconocer vegetación mediante un tag extensible antes de evaluar colisión: hojas (incluso con colisión completa), flores, saplings, cultivos, arbustos, bayas, enredaderas, plantas acuáticas, musgo y plantas en maceta.~~
-- **1.2** Definir las superficies herméticas (caras completas, vidrio y puerta sellada cerrada; las puertas normales dejan escapar el aire) y mostrar el llenado con una burbuja translúcida que crece desde el oxigenador, se amolda a los bloques y muestra un porcentaje.
+- **1.2** Definir las superficies herméticas (caras completas, vidrio y puerta sellada cerrada; las puertas normales dejan escapar el aire).
+  - ~~Burbuja translúcida que crece desde el oxigenador y se adapta al contorno de los bloques interiores, expandiéndose desde el oxigenador según la reserva de oxígeno.~~
+  - ~~Porcentaje de llenado sobre el oxigenador, sincronizado desde el servidor.~~
 - **1.3** Recalcular únicamente cuando cambie un bloque de la sala.
 - **1.4** Mostrar partículas donde esté la fuga.
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. La implementación de 1.1 y CI están listas; queda probar los casos de sala, fugas, vegetación y persistencia dentro del juego.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las implementaciones de 1.1 y de la visualización de 1.2 están listas; queda validar la burbuja, el porcentaje y el comportamiento con fugas dentro del juego.
 
-## Fase 2: Vacío y traje (0.4.0)
+## Fase 2: Vacío y traje (0.5.0)
 
 - **2.1** Crear la dimensión de espacio, vacía y con cielo estrellado.
 - **2.2** Comprobar si el jugador está en una sala con oxígeno.
@@ -38,7 +40,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
-## Fase 3: Esclusa (0.5.0)
+## Fase 3: Esclusa (0.6.0)
 
 - **3.1** Tratar cada lado de una puerta sellada como una habitación distinta. Con la puerta abierta, el oxígeno pasa a la otra sala. Al cerrarla, la sala que no tiene oxigenador se queda sin oxígeno.
 - **3.2** Despresurizar al conectar con el vacío.
@@ -105,8 +107,8 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 - **Parche** (`1.0.1`): corrige errores.
 - **Menor** (`1.1.0`): añade funciones sin romper mundos existentes.
 - **Mayor** (`2.0.0`): cambios incompatibles.
-- Para versiones de prueba: `0.3.2-alpha.1`.
+- Para versiones de prueba: `0.4.0-alpha.1`.
 
 ## Siguiente paso
 
-Validar 1.1 en el juego: una antorcha dentro de una sala con paredes sólidas no debe marcarla como abierta; hojas, flores, saplings, arbustos de bayas, cultivos y plantas acuáticas deben contar para la producción de oxígeno; romper una pared debe dejar la sala abierta. Después continuar con 1.2 (visualización del llenado de la sala).
+Validar 1.2 en el juego: la burbuja debe crecer desde el oxigenador, ajustarse a la forma de la sala, mostrar el porcentaje correcto y desaparecer al perder el sellado. Después continuar con 1.3 (recalcular solo cuando cambie un bloque).

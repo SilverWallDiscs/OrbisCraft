@@ -10,5 +10,8 @@
   "item.orbiscraft.space_helmet": "Casco espacial",
   "item.orbiscraft.space_chestplate": "Pechera espacial",
   "item.orbiscraft.space_leggings": "Pantalones espaciales",
-  "item.orbiscraft.space_boots": "Botas espaciales"
+  "item.orbiscraft.space_boots": "Botas espaciales",
+  "gui.orbiscraft.oxygen_percentage": "Oxígeno: %1$s%%",
+  "gui.orbiscraft.oxygen_leaking": "Oxígeno: sin sellar",
+  "gui.orbiscraft.oxygen_no_vegetation": "Oxígeno: sin vegetación"
 }

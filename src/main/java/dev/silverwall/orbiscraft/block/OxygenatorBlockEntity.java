@@ -3,7 +3,13 @@ package dev.silverwall.orbiscraft.block;
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -11,10 +17,15 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * Stores the scanned room volume and oxygen reserve for an oxygenator.
+ *
+ * Server values are synchronized to tracking clients. The client independently
+ * caches the room's voxel positions for rendering, avoiding a large per-tick
+ * network payload.
  */
 public final class OxygenatorBlockEntity extends BlockEntity {
     private static final int SCAN_INTERVAL_TICKS = 100;
     private static final int PRODUCTION_INTERVAL_TICKS = 20;
+    private static final int CLIENT_RENDER_SCAN_INTERVAL_TICKS = 20;
 
     private int scanTicks;
     private int productionTicks;
@@ -25,6 +36,9 @@ public final class OxygenatorBlockEntity extends BlockEntity {
     private int oxygenUnits;
 
     private String lastScanSummary;
+
+    private RoomScanner.Result clientRenderScan;
+    private long lastClientRenderScanTick = Long.MIN_VALUE;
 
     public OxygenatorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.OXYGENATOR, pos, state);
@@ -90,7 +104,7 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         String summary = "sealed=" + roomSealed
                 + ", air=" + roomAirBlocks
                 + ", vegetation=" + vegetationBlocks
-                + ", required=" + requiredVegetationBlocks()
+                + ", required=" + getRequiredVegetationBlocks()
                 + ", production=" + canProduceOxygen()
                 + ", failure=" + result.failure();
 
@@ -103,6 +117,36 @@ public final class OxygenatorBlockEntity extends BlockEntity {
                 || oldAirBlocks != roomAirBlocks
                 || oldVegetationBlocks != vegetationBlocks
                 || oldOxygenUnits != oxygenUnits;
+    }
+
+    /**
+     * Returns a client-side room snapshot for the renderer, cached briefly so
+     * the flood-fill is not repeated for every rendered frame.
+     */
+    public RoomScanner.Result getClientRenderScan() {
+        if (level == null || !level.isClientSide()) {
+            return null;
+        }
+
+        long gameTime = level.getGameTime();
+        if (clientRenderScan == null
+                || gameTime < lastClientRenderScanTick
+                || gameTime - lastClientRenderScanTick >= CLIENT_RENDER_SCAN_INTERVAL_TICKS) {
+            clientRenderScan = RoomScanner.scan(level, worldPosition);
+            lastClientRenderScanTick = gameTime;
+        }
+
+        return clientRenderScan;
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+
+        if (level != null && !level.isClientSide()) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_ALL);
+        }
     }
 
     public boolean isRoomSealed() {
@@ -118,7 +162,10 @@ public final class OxygenatorBlockEntity extends BlockEntity {
     }
 
     public int getRequiredVegetationBlocks() {
-        return requiredVegetationBlocks();
+        return roomAirBlocks == 0
+                ? 0
+                : (roomAirBlocks + RoomScanner.AIR_BLOCKS_PER_REQUIRED_PLANT - 1)
+                    / RoomScanner.AIR_BLOCKS_PER_REQUIRED_PLANT;
     }
 
     public int getOxygenUnits() {
@@ -128,14 +175,14 @@ public final class OxygenatorBlockEntity extends BlockEntity {
     public boolean canProduceOxygen() {
         return roomSealed
                 && roomAirBlocks > 0
-                && vegetationBlocks >= requiredVegetationBlocks();
+                && vegetationBlocks >= getRequiredVegetationBlocks();
     }
 
-    private int requiredVegetationBlocks() {
-        return roomAirBlocks == 0
-                ? 0
-                : (roomAirBlocks + RoomScanner.AIR_BLOCKS_PER_REQUIRED_PLANT - 1)
-                    / RoomScanner.AIR_BLOCKS_PER_REQUIRED_PLANT;
+    public int getOxygenPercentage() {
+        if (!roomSealed || roomAirBlocks <= 0) {
+            return 0;
+        }
+        return Math.max(0, Math.min(100, Math.round(oxygenUnits * 100.0f / roomAirBlocks)));
     }
 
     @Override
@@ -155,10 +202,23 @@ public final class OxygenatorBlockEntity extends BlockEntity {
         vegetationBlocks = Math.max(0, input.getIntOr("vegetation_blocks", 0));
         oxygenUnits = Math.max(0, input.getIntOr("oxygen_units", 0));
 
+        clientRenderScan = null;
+        lastClientRenderScanTick = Long.MIN_VALUE;
+
         if (!roomSealed) {
             oxygenUnits = 0;
         } else if (oxygenUnits > roomAirBlocks) {
             oxygenUnits = roomAirBlocks;
         }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 }

@@ -1,7 +1,9 @@
 package dev.silverwall.orbiscraft.block;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraft.core.BlockPos;
@@ -9,15 +11,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+
 import dev.silverwall.orbiscraft.registry.ModBlockTags;
 
 /**
  * Bounded flood-fill that finds the passable volume touching an oxygenator.
  *
- * Only full-collision blocks seal the room (including glass). Every non-solid
- * block inside the room is traversable interior, including torches, flowers,
- * carpets, and other decorations. Vegetation is counted independently for
- * oxygen production. Unloaded chunks are never force-loaded by the scan.
+ * Only full-collision blocks seal the room. Tagged vegetation is always
+ * traversable interior, even when it has a full collision shape. Other
+ * non-solid blocks such as torches and decorations are also traversable.
+ * Unloaded chunks are never force-loaded by the scan.
  */
 public final class RoomScanner {
     public static final int MAX_ROOM_AIR_BLOCKS = 4_096;
@@ -29,6 +32,7 @@ public final class RoomScanner {
     public static Result scan(Level level, BlockPos oxygenatorPos) {
         ArrayDeque<BlockPos> pending = new ArrayDeque<>();
         Set<Long> discovered = new HashSet<>();
+        List<BlockPos> interiorPositions = new ArrayList<>();
 
         int airBlocks = 0;
         int vegetationBlocks = 0;
@@ -41,19 +45,19 @@ public final class RoomScanner {
                 continue;
             }
             if (cell == Cell.UNLOADED) {
-                return new Result(false, airBlocks, vegetationBlocks, Failure.UNLOADED_CHUNK);
+                return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.UNLOADED_CHUNK);
             }
             if (cell == Cell.OUT_OF_BOUNDS) {
-                return new Result(false, airBlocks, vegetationBlocks, Failure.OUT_OF_BOUNDS);
+                return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.OUT_OF_BOUNDS);
             }
 
             if (discovered.add(adjacent.asLong())) {
-                pending.addLast(adjacent);
+                pending.addLast(adjacent.immutable());
             }
         }
 
         if (pending.isEmpty()) {
-            return new Result(false, 0, 0, Failure.NO_INTERIOR);
+            return failure(0, 0, interiorPositions, Failure.NO_INTERIOR);
         }
 
         while (!pending.isEmpty()) {
@@ -61,6 +65,7 @@ public final class RoomScanner {
             BlockState state = level.getBlockState(current);
 
             airBlocks++;
+            interiorPositions.add(current);
             if (isVegetation(state)) {
                 vegetationBlocks++;
             }
@@ -77,21 +82,36 @@ public final class RoomScanner {
                     continue;
                 }
                 if (cell == Cell.UNLOADED) {
-                    return new Result(false, airBlocks, vegetationBlocks, Failure.UNLOADED_CHUNK);
+                    return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.UNLOADED_CHUNK);
                 }
                 if (cell == Cell.OUT_OF_BOUNDS) {
-                    return new Result(false, airBlocks, vegetationBlocks, Failure.OUT_OF_BOUNDS);
+                    return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.OUT_OF_BOUNDS);
                 }
 
                 discovered.add(neighbor.asLong());
                 if (discovered.size() > MAX_ROOM_AIR_BLOCKS) {
-                    return new Result(false, airBlocks, vegetationBlocks, Failure.TOO_LARGE);
+                    return failure(airBlocks, vegetationBlocks, interiorPositions, Failure.TOO_LARGE);
                 }
-                pending.addLast(neighbor);
+                pending.addLast(neighbor.immutable());
             }
         }
 
-        return new Result(true, airBlocks, vegetationBlocks, Failure.NONE);
+        return new Result(
+                true,
+                airBlocks,
+                vegetationBlocks,
+                List.copyOf(interiorPositions),
+                Failure.NONE
+        );
+    }
+
+    private static Result failure(
+            int airBlocks,
+            int vegetationBlocks,
+            List<BlockPos> interiorPositions,
+            Failure failure
+    ) {
+        return new Result(false, airBlocks, vegetationBlocks, List.copyOf(interiorPositions), failure);
     }
 
     private static Cell inspect(Level level, BlockPos pos) {
@@ -104,8 +124,7 @@ public final class RoomScanner {
 
         BlockState state = level.getBlockState(pos);
 
-        // Tagged plants are always part of the room volume, even when their
-        // collision shape fills a block (notably leaf blocks).
+        // Vegetation is interior even if its collision shape is full-block.
         if (isVegetation(state)) {
             return Cell.INTERIOR;
         }
@@ -114,8 +133,7 @@ public final class RoomScanner {
             return Cell.WALL;
         }
 
-        // A non-solid block does not make a hole in the room. The flood-fill
-        // traverses it and continues until it reaches a genuinely open boundary.
+        // Non-solid decorations (torches, flowers, carpets, etc.) are interior.
         return Cell.INTERIOR;
     }
 
@@ -142,6 +160,7 @@ public final class RoomScanner {
             boolean sealed,
             int airBlocks,
             int vegetationBlocks,
+            List<BlockPos> interiorPositions,
             Failure failure
     ) {
         public int requiredVegetationBlocks() {
