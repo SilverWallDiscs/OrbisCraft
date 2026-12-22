@@ -70,10 +70,10 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 - **4.1** ~~Plataforma de construcción formada por bloques contiguos en un mismo nivel; los bordes compartidos se ocultan y un borde luminoso cian muestra el perímetro exterior del área.~~
 - **4.2** Validar asiento, oxigenador, sala sellada y propulsores (1 por cada 32 bloques, redondeando hacia arriba).
-  - Al hacer clic derecho con la mano vacía en el asiento, validar en el servidor la plataforma conectada que tiene debajo.
-  - El asiento, el oxigenador y los propulsores se cuentan cuando están directamente encima de una loseta de esa plataforma.
-  - Exigir al menos un asiento, un oxigenador con una sala actualmente sellada y `ceil(losetas / 32)` propulsores.
-  - Limitar el recorrido a 4.096 losetas y no cargar chunks a la fuerza; informar si hay chunks sin cargar.
+  - ~~Al hacer clic derecho con la mano vacía en el asiento, validar en el servidor la plataforma conectada que tiene debajo.~~
+  - ~~El asiento, el oxigenador y los propulsores se cuentan cuando están directamente encima de una loseta de esa plataforma.~~
+  - ~~Exigir al menos un asiento, un oxigenador con una sala actualmente sellada y `ceil(losetas / 32)` propulsores.~~
+  - ~~Limitar el recorrido a 4.096 losetas y no cargar chunks a la fuerza; informar si hay chunks sin cargar.~~
 - **4.3** Copiar bloques con su orientación.
 - **4.4** Copiar cofres, hornos y entidades.
 - **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra. (referir a 4.6.1)
