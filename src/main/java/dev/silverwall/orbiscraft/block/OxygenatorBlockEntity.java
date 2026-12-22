@@ -5,12 +5,15 @@ import java.util.Set;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
+import dev.silverwall.orbiscraft.survival.PlayerAirSystem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -91,12 +94,26 @@ public final class OxygenatorBlockEntity extends BlockEntity {
 
     private boolean scanRoom(Level level, BlockPos pos) {
         RoomScanner.Result result = RoomScanner.scan(level, pos);
-        RoomScanTracker.update(level, pos, result);
 
         boolean oldSealed = roomSealed;
         int oldAirBlocks = roomAirBlocks;
         int oldVegetationBlocks = vegetationBlocks;
         int oldOxygenUnits = oxygenUnits;
+
+        // Notify only players who were in this pressurized room when its seal was lost.
+        // A doorway connecting two still-sealed rooms keeps the combined scan sealed.
+        if (oldSealed && oldOxygenUnits > 0 && !result.sealed()
+                && PlayerAirSystem.hasNoAtmosphere(level, pos)
+                && level instanceof ServerLevel serverLevel) {
+            for (ServerPlayer player : serverLevel.players()) {
+                if (RoomScanTracker.isPositionInTrackedRoom(level, pos, player.blockPosition())) {
+                    PlayerAirSystem.triggerAirlockAlarm(player);
+                }
+            }
+        }
+
+        // Replace the old interior index only after identifying affected players.
+        RoomScanTracker.update(level, pos, result);
 
         roomSealed = result.sealed();
         roomAirBlocks = result.airBlocks();

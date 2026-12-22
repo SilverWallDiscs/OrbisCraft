@@ -1,5 +1,8 @@
 package dev.silverwall.orbiscraft.survival;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import com.mojang.serialization.Codec;
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
@@ -29,6 +32,8 @@ public final class PlayerAirSystem {
     public static final int PHASE_TWO_START_TICK = PHASE_ONE_TICKS + 1;
     public static final int DEATH_TICK = PHASE_ONE_TICKS + PHASE_TWO_TICKS + 1;
     public static final int RECOVERY_DURATION_TICKS = 20;
+    public static final int AIRLOCK_ALARM_DURATION_TICKS = 100;
+    private static final Map<ServerPlayer, Integer> AIRLOCK_ALARM_TIMERS = new WeakHashMap<>();
     private static final Identifier SLOWDOWN_ID =
             Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "asphyxiation_slowdown");
 
@@ -55,6 +60,10 @@ public final class PlayerAirSystem {
     public static final AttachmentType<Boolean> RECOVERED_FROM_PHASE_TWO = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "recovered_from_phase_two"),
             b -> b.initializer(() -> false).persistent(Codec.BOOL)
+                    .syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
+    public static final AttachmentType<Boolean> AIRLOCK_ALARM_ACTIVE = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "airlock_alarm_active"),
+            b -> b.initializer(() -> false)
                     .syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.targetOnly()));
 
     private PlayerAirSystem() {}
@@ -90,8 +99,36 @@ public final class PlayerAirSystem {
         return stack.is(expected) && !stack.isBroken();
     }
 
+    /** Starts or refreshes a short pressure-loss warning for an affected player. */
+    public static void triggerAirlockAlarm(ServerPlayer player) {
+        if (player == null) {
+            return;
+        }
+        AIRLOCK_ALARM_TIMERS.put(player, AIRLOCK_ALARM_DURATION_TICKS);
+        setBooleanIfNeeded(player, AIRLOCK_ALARM_ACTIVE, true);
+    }
+
+    private static void tickAirlockAlarm(ServerPlayer player) {
+        Integer remaining = AIRLOCK_ALARM_TIMERS.get(player);
+        if (remaining == null) {
+            return;
+        }
+        if (remaining <= 1) {
+            AIRLOCK_ALARM_TIMERS.remove(player);
+            setBooleanIfNeeded(player, AIRLOCK_ALARM_ACTIVE, false);
+        } else {
+            AIRLOCK_ALARM_TIMERS.put(player, remaining - 1);
+        }
+    }
+
+    private static void clearAirlockAlarm(ServerPlayer player) {
+        AIRLOCK_ALARM_TIMERS.remove(player);
+        setBooleanIfNeeded(player, AIRLOCK_ALARM_ACTIVE, false);
+    }
+
     private static void tickLevel(ServerLevel level) {
         for (ServerPlayer player : level.players()) {
+            tickAirlockAlarm(player);
             if (!player.isAlive() || player.isCreative() || player.isSpectator()
                     || !hasNoAtmosphere(level, player.blockPosition())) {
                 resetPlayer(player);
@@ -211,6 +248,7 @@ public final class PlayerAirSystem {
     }
 
     private static void resetPlayer(ServerPlayer player) {
+        clearAirlockAlarm(player);
         setIntIfNeeded(player, SUIT_OXYGEN, MAX_OXYGEN);
         setIntIfNeeded(player, ASPHYXIATION_TICKS, 0);
         setBooleanIfNeeded(player, ASPHYXIATION_AUDIBLE, false);

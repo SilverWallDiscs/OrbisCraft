@@ -46,56 +46,24 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
-- **2.1** ~~Crear la dimensión de espacio, vacía y con cielo estrellado.~~
-  - ~~Registrar `orbiscraft:space` y su tipo de dimensión con vacío, sin luz del cielo y sin generación de terreno.~~
-  - ~~Añadir un generador plano sin capas usando el bioma vacío `minecraft:the_void`.~~
-  - ~~Corregir y validar el renderizado del cielo con las seis caras originales de `assets/textures/environment/skybox_space/`.~~
-  - ~~Corrección 0.5.1: ajustar la distancia del cubo al plano lejano y orientar las normales hacia el interior.~~
-  - ~~Corrección 0.5.2: usar `OverlayTexture.NO_OVERLAY` en los vértices del skybox para evitar el overlay de entidades.~~
-  - ~~Documentar el comando de acceso para pruebas: `/execute in orbiscraft:space run tp @s 0 100 0`.~~
-  - ~~Reescritura 0.5.4: integrar el skybox en el pase `SkyRenderer` de Minecraft 26.4 mediante mixin, con pipeline de textura sin profundidad, niebla ni iluminación direccional.~~
-  - ~~Corrección 0.5.5: crear el vertex buffer estático, preparar índices, texturas y transforms antes del pase; dibujar sin uploads dentro de `render()`.~~
-  - ~~Corrección 0.5.6: añadir diagnóstico de una sola ejecución para `SkyRenderer.prepare()`, inventariar recursos nulos y conservar el cielo vanilla cuando el skybox no esté listo.~~
-  - ~~Corrección 0.5.7: integrar el dibujo mediante `@WrapOperation` en las llamadas de `LevelRenderer` al cielo; capturar la matriz model-view del cielo en el punto de dibujo, quitar la traslación, dimensionar el índice secuencial antes del pase y usar pipeline/shaders `POSITION_TEX` dedicados inspirados en Nuit.~~
-  - ~~Corrección del skybox: declarar `ColorTargetState.DEFAULT` en el pipeline para que el cielo se pinte.~~
-- **2.2** ~~Comprobar si el jugador está en una sala con oxígeno.~~
-  - ~~Mantener un índice de las posiciones interiores de cada sala sellada.~~
-  - ~~Consultar si la posición del jugador pertenece a una sala sellada con reserva de oxígeno mayor que cero.~~
-  - ~~Exponer `/orbiscraft air` para verificar dentro del juego si hay aire respirable en la posición del jugador, en inglés y español.~~
-  - ~~Evitar volver a ejecutar el flood-fill cada vez que se consulta el aire del jugador.~~
-- **2.3** Oxígeno y asfixia.
-  - Sustituir la antigua reserva personal por oxígeno del traje (4.800 ticks / 4 minutos).
-  - Recargar el oxígeno en 100 ticks / 5 segundos dentro de una burbuja con oxígeno.
-  - Eliminar el daño gradual por falta de oxígeno y el sonido de burbujas/fuga.
-  - Fase 1: 200 ticks / 10 segundos de oscurecimiento y ralentización progresivos.
-  - Fase 2: 60 ticks / 3 segundos con pantalla negra y movimiento muy lento.
-  - Al terminar la fase 2, matar al jugador instantáneamente sin importar vida ni armadura.
-  - Recuperar la visión y la velocidad durante 20 ticks / 1 segundo al obtener oxígeno.
-  - No afectar creativo ni espectador; reiniciar efectos al morir, reaparecer o salir de un ambiente sin atmósfera.
-- **2.4** Casco espacial y respiración.
-  - Requerir las cuatro piezas equipadas (casco, pechera, pantalones y botas) para activar la protección y el sistema de oxígeno.
-  - Mostrar la barra de oxígeno únicamente con el traje completo.
-  - ~~Mostrar el overlay visual al llevar el casco, aunque falten otras piezas; el overlay no concede protección ni oxígeno.~~
-  - Reproducir calm_respiration cada 200 ticks / 10 segundos en el espacio, con casco y oxígeno.
-  - Reproducir dispair_respiration una vez al comenzar la asfixia, solo si llevaba casco; detenerla al recuperarse.
-  - Reproducir regain_air_after_almost_dying solo al recuperar oxígeno desde la fase 2 y con casco.
-  - Sin casco, iniciar inmediatamente la fase 1 y continuar por las fases 2 y 3 sin sonidos.
-  - Mantener sonido, overlay y oscurecimiento locales al jugador afectado mediante estado sincronizado individual.
-  - ~~Barra de durabilidad visible en cada pieza y desgaste al recibir daño.~~
+- **2.1** ~~Dimensión de espacio vacía, sin generación de terreno, con cielo estrellado y skybox corregido para Minecraft 26.4.~~
+- **2.2** ~~Detección eficiente de salas selladas con oxígeno respirable, índice de interiores y comando `/orbiscraft air`.~~
+- **2.3** ~~Oxígeno personal del traje (4.800 ticks / 4 minutos), recarga en 5 segundos dentro de una sala con oxígeno, asfixia progresiva, recuperación y muerte al terminar la fase crítica. Creativo y espectador quedan excluidos.~~
+- **2.4** ~~Casco visual independiente de la protección, overlay con casco, HUD solo con traje completo y sonidos de respiración, angustia y recuperación.~~
+- **2.5** ~~Recargar el tanque del traje dentro de una habitación con oxigenador operativo y oxígeno disponible.~~
+- **2.6** ~~Durabilidad visible y desgaste de las cuatro piezas; al llegar a cero permanecen equipadas, dejan de proteger y se reparan con Cristales de combustible en un yunque.~~
+- **2.7** ~~Sol, Tierra y luna visibles sobre el cielo estrellado mediante texturas transparentes.~~
 
-- **2.6** ~~Al llegar a cero de durabilidad, cada pieza permanece equipada y no desaparece.~~
-  - ~~Una pieza rota deja de contar como pieza funcional del traje y desactiva la protección de soporte vital.~~
-  - ~~Reparar las piezas dañadas con Cristales de combustible en un yunque, usando el tag extensible `orbiscraft:repairs_space_suit`.~~
-
-**Estado:** las fases 2.1, 2.2 y 2.7 están implementadas y validadas. El sistema de oxígeno/asfixia, los audios, el overlay, la barra de durabilidad y la fase 2.6 están implementados con CI aprobada; la validación manual de esta entrega queda pendiente. Las fases 2.5 y siguientes siguen pendientes.
-
+**Estado:** fase 2 completa. Implementada, CI aprobada y validada manualmente por el usuario el 22 de diciembre de 2026.
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
 ## Fase 3: Esclusa (0.6.0)
 
 - **3.1** Tratar cada lado de una puerta sellada como una habitación distinta. Con la puerta abierta, el oxígeno pasa a la otra sala. Al cerrarla, la sala que no tiene oxigenador se queda sin oxígeno.
 - **3.2** Despresurizar al conectar con el vacío.
-- **3.3** Indicador y sonido de alarma.
+- **3.3** Indicador HUD de pérdida de presión y sonido de alarma local para los jugadores que estaban dentro de una sala presurizada cuando se conecta con el vacío.
+
+**Estado:** 3.3 implementada y con CI aprobada; validación manual pendiente. Las fases 3.1 y 3.2 siguen pendientes.
 
 **Listo cuando:** sales y entras sin vaciar la cabina.
 
@@ -167,4 +135,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego el oxígeno, las tres fases de asfixia, la recuperación, los sonidos y el overlay. Después, validar la durabilidad cero, la pérdida de soporte vital y la reparación con Cristales de combustible; luego continuar con la fase 2.5.
+Validar el indicador y la alarma de pérdida de presión de la fase 3.3. Después, continuar con la lógica de habitaciones independientes de la fase 3.1 y la despresurización de la fase 3.2.

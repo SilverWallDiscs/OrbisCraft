@@ -75,6 +75,22 @@ public final class RoomScanTracker {
     }
 
     /**
+     * Checks whether a player position belonged to this oxygenator's last sealed room.
+     * Read before a failed scan replaces the previous interior index.
+     */
+    public static boolean isPositionInTrackedRoom(Level level, BlockPos oxygenatorPos, BlockPos position) {
+        if (level == null || oxygenatorPos == null || position == null || level.isClientSide()) {
+            return false;
+        }
+        Tracking tracking = LEVELS.get(level);
+        if (tracking == null) {
+            return false;
+        }
+        Set<Long> interiors = tracking.roomInteriorsByOxygenator.get(oxygenatorPos.asLong());
+        return interiors != null && interiors.contains(position.asLong());
+    }
+
+    /**
      * Checks whether a position is inside any sealed room with stored oxygen.
      * The position index makes this an inexpensive lookup rather than a flood-fill.
      */

@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class SpaceSurvivalClient {
@@ -24,6 +25,7 @@ public final class SpaceSurvivalClient {
     private static int previousAsphyxia;
     private static int calmCountdown = CALM_INTERVAL;
     private static boolean wasBreathingCalmly;
+    private static boolean wasAirlockAlarmActive;
     private SpaceSurvivalClient() {}
 
     public static void register() {
@@ -35,6 +37,9 @@ public final class SpaceSurvivalClient {
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "asphyxiation_blackout"),
                 SpaceSurvivalClient::renderBlackout);
+        HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "airlock_pressure_warning"),
+                SpaceSurvivalClient::renderAirlockWarning);
     }
 
     private static void tick(Minecraft mc) {
@@ -43,6 +48,7 @@ public final class SpaceSurvivalClient {
             previousAsphyxia = 0;
             calmCountdown = CALM_INTERVAL;
             wasBreathingCalmly = false;
+            wasAirlockAlarmActive = false;
             return;
         }
         var player = mc.player;
@@ -51,6 +57,9 @@ public final class SpaceSurvivalClient {
         int recovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERY_TICKS, 0);
         boolean audible = player.getAttachedOrElse(PlayerAirSystem.ASPHYXIATION_AUDIBLE, false);
         boolean phaseTwoRecovery = player.getAttachedOrElse(PlayerAirSystem.RECOVERED_FROM_PHASE_TWO, false);
+        boolean airlockAlarmActive = player.getAttachedOrElse(PlayerAirSystem.AIRLOCK_ALARM_ACTIVE, false);
+        if (airlockAlarmActive && !wasAirlockAlarmActive) playAirlockAlarm(mc);
+        wasAirlockAlarmActive = airlockAlarmActive;
         boolean completeSuit = PlayerAirSystem.isWearingCompleteSpaceSuit(player);
 
         if (asphyxia > 0) {
@@ -105,6 +114,10 @@ public final class SpaceSurvivalClient {
         regain = SimpleSoundInstance.forLocalAmbience(ModSounds.REGAIN_AIR_AFTER_ALMOST_DYING, 1.0F, 1.0F);
         mc.getSoundManager().play(regain);
     }
+    private static void playAirlockAlarm(Minecraft mc) {
+        mc.getSoundManager().play(
+                SimpleSoundInstance.forLocalAmbience(ModSounds.AIRLOCK_ALARM, 1.0F, 1.0F));
+    }
     private static void stopDistress(Minecraft mc) {
         if (distress != null) { mc.getSoundManager().stop(distress); distress = null; }
     }
@@ -124,6 +137,28 @@ public final class SpaceSurvivalClient {
         // intentionally stretching the helmet glass to the current screen aspect ratio.
         graphics.blit(GuiPipeline.TEXTURED, HELMET_OVERLAY, 0, 0, 0.0F, 0.0F,
                 graphics.guiWidth(), graphics.guiHeight(), 240, 135, 240, 135);
+    }
+
+    private static void renderAirlockWarning(GuiGraphicsExtractor graphics) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null
+                || !mc.player.getAttachedOrElse(PlayerAirSystem.AIRLOCK_ALARM_ACTIVE, false)) {
+            return;
+        }
+
+        Component warning = Component.translatable("hud.orbiscraft.airlock_warning");
+        int textWidth = mc.font.width(warning);
+        int panelWidth = textWidth + 28;
+        int left = (graphics.guiWidth() - panelWidth) / 2;
+        int top = 12;
+        boolean pulse = mc.level != null && (mc.level.getGameTime() / 5L) % 2L == 0L;
+        int accent = pulse ? 0xFFFF3B3B : 0xFFB52B2B;
+
+        graphics.fill(left, top, left + panelWidth, top + 22, 0xD0101018);
+        graphics.fill(left, top, left + panelWidth, top + 2, accent);
+        graphics.fill(left, top + 20, left + panelWidth, top + 22, accent);
+        graphics.text(mc.font, warning, left + 14, top + 7,
+                pulse ? 0xFFFF7777 : 0xFFFFB0B0, true);
     }
 
     private static void renderBlackout(GuiGraphicsExtractor graphics) {

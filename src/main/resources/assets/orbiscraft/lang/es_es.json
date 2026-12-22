@@ -16,5 +16,6 @@
   "gui.orbiscraft.oxygen_no_vegetation": "Oxígeno: sin vegetación",
   "commands.orbiscraft.air.breathable": "Estás dentro de una sala con oxígeno respirable.",
   "commands.orbiscraft.air.none": "No se detecta oxígeno respirable en tu posición.",
-  "hud.orbiscraft.oxygen": "OXÍGENO"
+  "hud.orbiscraft.oxygen": "OXÍGENO",
+  "hud.orbiscraft.airlock_warning": "ALERTA DE ESCLUSA — PÉRDIDA DE PRESIÓN"
 }

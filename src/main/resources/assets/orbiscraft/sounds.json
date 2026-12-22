@@ -1,11 +1,22 @@
 {
   "calm_respiration": {
-    "sounds": ["orbiscraft:calm_respiration"]
+    "sounds": [
+      "orbiscraft:calm_respiration"
+    ]
   },
   "dispair_respiration": {
-    "sounds": ["orbiscraft:dispair_respiration"]
+    "sounds": [
+      "orbiscraft:dispair_respiration"
+    ]
   },
   "regain_air_after_almost_dying": {
-    "sounds": ["orbiscraft:regain_air_after_almost_dying"]
+    "sounds": [
+      "orbiscraft:regain_air_after_almost_dying"
+    ]
+  },
+  "airlock_alarm": {
+    "sounds": [
+      "orbiscraft:airlock_alarm"
+    ]
   }
 }
