@@ -83,17 +83,23 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Conservar estados, orientaciones y partes múltiples de los bloques.~~
   - ~~No sobrescribir bloques existentes ni forzar la carga de chunks.~~
   - ~~Validación manual completada por el usuario.~~
-- **4.4** Copiar cofres, hornos y entidades.
+- **4.4** ~~Copiar cofres, hornos y entidades.~~
   - ~~Copiar los datos de bloques de entidad: inventarios, nombres, contenido y estado interno.~~
   - ~~Restaurar esos datos después de colocar todos los bloques, sin modificar la nave original.~~
   - ~~Copiar entidades no jugador y sus pasajeros manteniendo posición y orientación relativas.~~
   - ~~Generar UUID nuevos y excluir jugadores para evitar duplicados de usuarios.~~
   - ~~Prevalidar los chunks de destino y revertir la copia si falla la restauración de bloques de entidad o entidades.~~
-  - La fase queda pendiente de validación manual dentro del juego.
+  - ~~Validación manual completada por el usuario.~~
 - **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra. (referir a 4.6.1)
+  - ~~Persistir fase, dimensiones, anclajes, duración y progreso en datos compartidos del mundo.~~
+  - ~~Usar el tiempo de juego del mundo para que el progreso se pause cuando el servidor está apagado.~~
+  - ~~Actualizar y marcar como modificados los datos del viaje durante el progreso, para que el guardado normal los escriba.~~
+  - ~~Restaurar el viaje activo al reiniciar el servidor y notificar a los jugadores que vuelvan a entrar.~~
+  - ~~Añadir comandos de operador para iniciar una simulación, consultar el estado y limpiar el registro.~~
+  - La fase queda pendiente de validación manual tras reiniciar el mundo.
 - **4.6** Aterrizar, revisando que el destino esté libre.
 
-**Estado de la fase 4:** 4.1, 4.2 y 4.3 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.4 implementada y con CI aprobada en la versión 0.9.0; queda pendiente la validación manual del usuario.
+**Estado de la fase 4:** 4.1, 4.2, 4.3 y 4.4 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.5 implementada en la versión 0.10.0 con CI aprobada; queda pendiente la prueba manual de persistencia tras reiniciar el mundo.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -141,7 +147,13 @@ ci.cancel();
 **Paso E: llegar.** Cuando `client.currentScreen == null`, empieza la cinemática de llegada y pon `activo = false`.
 
 - **4.7** Viajar a otro planeta en 4 pasos:
-  1. **Despegar:** los propulsores se encienden, la nave sube y una cámara estática la muestra alejándose hacia el espacio. El último fotograma cubre la carga.
+  1. **Despegar:** los propulsores se encienden, la nave asciende de forma continua y una cámara estática la muestra alejándose hacia el espacio. El último fotograma cubre la carga.
+     - La nave se presenta como una sola réplica visual temporal, renderizada como una estructura agrupada; no se teletransporta cada bloque ni se modifica la nave real en cada tick.
+     - La réplica sube con aceleración suave (ease-in/ease-out), inclinación o vibración ligera opcional y llamas/partículas de los propulsores.
+     - El servidor sincroniza el instante de inicio, la duración y la fase; todos los jugadores ven la misma trayectoria y los mismos efectos.
+     - La cámara queda en un punto de observación estable mientras la nave se aleja y reduce su escala visual.
+     - Al terminar el ascenso, se captura el último fotograma y se usa como cobertura de carga; durante esa cobertura se transfiere la nave real con sus bloques, inventarios y entidades. Al llegar, la réplica desaparece y se muestra la nave reconstruida en destino.
+     - Si el proceso se interrumpe, el diario de viaje de 4.5 permite recuperar la fase y el progreso sin crear una segunda nave.
   2. **Viajar** hasta el otro planeta (4.8).
   3. **Quedarse en órbita**, sin obligación de aterrizar.
   4. **Aterrizar** desde el menú, con cinemática de descenso y revisando el destino.
@@ -202,4 +214,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la fase 4.4: copiar cofres y hornos con contenido, bloques de entidad con datos personalizados y entidades no jugador; comprobar que la nave original permanece intacta.
+Validar en juego la fase 4.5: iniciar una simulación de viaje, cerrar el servidor normalmente, volver a abrir el mismo mundo y comprobar que se recuperan el destino, los anclajes, la fase y el progreso.
