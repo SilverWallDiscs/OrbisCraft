@@ -25,7 +25,7 @@ public final class OrbisCraft implements ModInitializer {
         ModItems.initialize();
         ModCreativeTabs.initialize();
 
-        ServerChunkEvents.CHUNK_LOAD.register(RoomScanTracker::onChunkLoaded);
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> RoomScanTracker.onChunkLoaded(world, chunk));
 
         LOGGER.info("OrbisCraft {} initialized for Minecraft 26.4.", VERSION);
     }

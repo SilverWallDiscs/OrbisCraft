@@ -93,7 +93,7 @@ public final class RoomScanTracker {
             return;
         }
 
-        Set<Long> affected = tracking.oxygenatorsByChunk.get(chunk.getPos().toLong());
+        Set<Long> affected = tracking.oxygenatorsByChunk.get(chunk.getPos().pack());
         markAffected(level, affected);
     }
 
