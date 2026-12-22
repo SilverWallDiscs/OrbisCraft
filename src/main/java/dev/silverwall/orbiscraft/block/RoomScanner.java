@@ -171,6 +171,7 @@ public final class RoomScanner {
 
             int solidNeighbors = 0;
             int passableNeighbors = 0;
+            boolean hasOppositePassablePair = false;
             for (Direction direction : Direction.values()) {
                 BlockPos neighbor = pos.relative(direction);
                 if (!level.isInWorldBounds(neighbor) || !level.hasChunkAt(neighbor)) {
@@ -183,9 +184,20 @@ public final class RoomScanner {
                 } else {
                     passableNeighbors++;
                 }
+
+                BlockPos opposite = pos.relative(direction.getOpposite());
+                if (level.isInWorldBounds(opposite)
+                        && level.hasChunkAt(opposite)
+                        && !isSealingWall(level, opposite, level.getBlockState(opposite))) {
+                    hasOppositePassablePair = true;
+                }
             }
 
-            if (solidNeighbors >= MIN_WALL_NEIGHBORS_FOR_LEAK && passableNeighbors >= 2) {
+            // Requiring a clear pass-through axis avoids mistaking sealed
+            // interior corners (floor/ceiling plus two walls) for leaks.
+            if (solidNeighbors >= MIN_WALL_NEIGHBORS_FOR_LEAK
+                    && passableNeighbors >= 2
+                    && hasOppositePassablePair) {
                 candidates.add(new LeakCandidate(pos.immutable(), solidNeighbors));
             }
         }
