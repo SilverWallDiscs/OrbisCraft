@@ -1,6 +1,6 @@
 package dev.silverwall.orbiscraft.command;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
@@ -128,7 +128,7 @@ public final class OrbisCraftCommands {
                                                                                         .then(Commands.argument("destinationAnchor",
                                                                                                         BlockPosArgument.blockPos())
                                                                                                 .then(Commands.argument("durationTicks",
-                                                                                                                IntegerArgumentType.integer(20, 72000))
+                                                                                                                IntegerArgument.integer(20, 72000))
                                                                                                         .executes(context -> {
                                                                                                             ServerPlayer player = context.getSource()
                                                                                                                     .getPlayerOrException();
@@ -162,7 +162,7 @@ public final class OrbisCraftCommands {
                                                                                                                     BlockPosArgument.getBlockPos(
                                                                                                                             context, "destinationAnchor");
                                                                                                             int durationTicks =
-                                                                                                                    IntegerArgumentType.getInteger(
+                                                                                                                    IntegerArgument.getInteger(
                                                                                                                             context, "durationTicks");
 
                                                                                                             ShipTravelSavedData data =
