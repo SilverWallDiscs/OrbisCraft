@@ -2,16 +2,22 @@ package dev.silverwall.orbiscraft.client.render;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.silverwall.orbiscraft.OrbisCraft;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.StagedVertexBuffer;
+import net.minecraft.client.renderer.RenderSystem;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -21,6 +27,10 @@ import java.util.Optional;
 
 public final class SpaceSkyboxRenderer {
     private static final float RADIUS = 96.0F;
+    private static final int FACE_COUNT = 6;
+    private static final int VERTICES_PER_FACE = 4;
+    private static final int INDICES_PER_FACE = 6;
+    private static final int TOTAL_INDEX_COUNT = FACE_COUNT * INDICES_PER_FACE;
     private static final Vector4f WHITE = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
     private static final Vector3f ZERO = new Vector3f();
     private static final Matrix4f IDENTITY_TEXTURE = new Matrix4f();
@@ -47,81 +57,145 @@ public final class SpaceSkyboxRenderer {
             texture("north"), texture("south"), texture("east"),
             texture("west"), texture("up"), texture("down")
     };
+    private static final TextureHandle[] TEXTURES = new TextureHandle[FACE_COUNT];
 
-    private static final StagedVertexBuffer STAGED_BUFFER =
-            new StagedVertexBuffer(() -> OrbisCraft.MOD_ID + " space skybox", RenderType.SMALL_BUFFER_SIZE);
+    // Created once during SkyRenderer.prepare(), never while a RenderPass is open.
+    private static GpuBuffer vertexBuffer;
+    private static GpuBuffer indexBuffer;
+    private static IndexType indexType;
+    private static GpuBufferSlice dynamicTransforms;
 
     private SpaceSkyboxRenderer() {
     }
 
-    public static void render(RenderPass renderPass) {
-        StagedVertexBuffer.Draw[] draws = new StagedVertexBuffer.Draw[FACES.length];
-
-        for (int face = 0; face < FACES.length; face++) {
-            StagedVertexBuffer.Draw draw = STAGED_BUFFER.appendDraw(
-                    DefaultVertexFormat.POSITION_TEX_COLOR,
-                    PrimitiveTopology.QUADS
-            );
-            draws[face] = draw;
-            writeFace(STAGED_BUFFER.getVertexBuilder(draw), face);
+    /**
+     * Runs from SkyRenderer.prepare(), before Minecraft opens the sky RenderPass.
+     * All GPU allocations/uploads and lazy texture lookups belong here.
+     */
+    public static void prepare() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) {
+            return;
         }
 
-        STAGED_BUFFER.upload();
+        if (vertexBuffer == null) {
+            vertexBuffer = buildVertexBuffer();
+        }
+
+        if (indexBuffer == null) {
+            RenderSystem.AutoStorageIndexBuffer indices =
+                    RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+            indexBuffer = indices.getBuffer(TOTAL_INDEX_COUNT);
+            indexType = indices.type();
+        }
+
+        // TextureManager.getTexture can create/upload a texture on first lookup.
+        // Resolve every handle before SkyRenderer.render() starts its RenderPass.
+        for (int face = 0; face < FACE_COUNT; face++) {
+            TEXTURES[face] = minecraft.getTextureManager().getTexture(FACES[face]);
+        }
+
+        // Dynamic uniform allocation may also grow GPU storage; do it pre-pass.
+        dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(
+                RenderSystem.getModelViewMatrixCopy(),
+                WHITE,
+                ZERO,
+                IDENTITY_TEXTURE
+        );
+    }
+
+    /**
+     * Draw-only stage. It must not build meshes, upload buffers, or resolve textures.
+     */
+    public static void render(RenderPass renderPass) {
+        if (vertexBuffer == null || indexBuffer == null || indexType == null || dynamicTransforms == null) {
+            return;
+        }
 
         renderPass.setPipeline(RenderSystem.getCompiledPipeline(SKYBOX_PIPELINE, renderPass.activeSubpass()));
         RenderSystem.bindDefaultUniforms(renderPass);
-        renderPass.setUniform(
-                "DynamicTransforms",
-                RenderSystem.getDynamicUniforms().writeTransform(
-                        RenderSystem.getModelViewMatrixCopy(),
-                        WHITE,
-                        ZERO,
-                        IDENTITY_TEXTURE
-                )
-        );
+        renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+        renderPass.setVertexBuffer(0, vertexBuffer.slice());
+        renderPass.setIndexBuffer(indexBuffer, indexType);
 
-        Minecraft minecraft = Minecraft.getInstance();
-        for (int face = 0; face < draws.length; face++) {
-            StagedVertexBuffer.ExecuteInfo info = STAGED_BUFFER.getExecuteInfo(draws[face]);
-            if (info == null) {
+        for (int face = 0; face < FACE_COUNT; face++) {
+            TextureHandle texture = TEXTURES[face];
+            if (texture == null) {
                 continue;
             }
 
-            var texture = minecraft.getTextureManager().getTexture(FACES[face]);
             renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
-            renderPass.setVertexBuffer(0, info.vertexBuffer().slice());
-            renderPass.setIndexBuffer(info.indexBuffer(), info.indexType());
-            renderPass.drawIndexed(info.indexCount(), 1, info.firstIndex(), info.baseVertex(), 0);
+            renderPass.drawIndexed(
+                    INDICES_PER_FACE,
+                    1,
+                    face * INDICES_PER_FACE,
+                    0,
+                    0
+            );
         }
-
-        STAGED_BUFFER.endFrame();
     }
 
-    private static void writeFace(VertexConsumer buffer, int face) {
-        switch (face) {
-            case 0 -> face(buffer,
+    /**
+     * Releases the owned static vertex buffer when Minecraft disposes SkyRenderer.
+     * The index buffer is RenderSystem's shared sequential-quad buffer and is not owned here.
+     */
+    public static void close() {
+        if (vertexBuffer != null) {
+            vertexBuffer.close();
+            vertexBuffer = null;
+        }
+
+        indexBuffer = null;
+        indexType = null;
+        dynamicTransforms = null;
+
+        for (int face = 0; face < TEXTURES.length; face++) {
+            TEXTURES[face] = null;
+        }
+    }
+
+    private static GpuBuffer buildVertexBuffer() {
+        int vertexSize = DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize();
+        try (ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(
+                FACE_COUNT * VERTICES_PER_FACE * vertexSize
+        )) {
+            BufferBuilder builder = new BufferBuilder(
+                    bytes,
+                    PrimitiveTopology.QUADS,
+                    DefaultVertexFormat.POSITION_TEX_COLOR
+            );
+
+            // Preserve the exact face order and UV mapping from the previous renderer.
+            writeFace(builder,
                     -RADIUS, -RADIUS, -RADIUS, RADIUS, -RADIUS, -RADIUS,
                     RADIUS, RADIUS, -RADIUS, -RADIUS, RADIUS, -RADIUS);
-            case 1 -> face(buffer,
+            writeFace(builder,
                     RADIUS, -RADIUS, RADIUS, -RADIUS, -RADIUS, RADIUS,
                     -RADIUS, RADIUS, RADIUS, RADIUS, RADIUS, RADIUS);
-            case 2 -> face(buffer,
+            writeFace(builder,
                     RADIUS, -RADIUS, -RADIUS, RADIUS, -RADIUS, RADIUS,
                     RADIUS, RADIUS, RADIUS, RADIUS, RADIUS, -RADIUS);
-            case 3 -> face(buffer,
+            writeFace(builder,
                     -RADIUS, -RADIUS, RADIUS, -RADIUS, -RADIUS, -RADIUS,
                     -RADIUS, RADIUS, -RADIUS, -RADIUS, RADIUS, RADIUS);
-            case 4 -> face(buffer,
+            writeFace(builder,
                     -RADIUS, RADIUS, -RADIUS, RADIUS, RADIUS, -RADIUS,
                     RADIUS, RADIUS, RADIUS, -RADIUS, RADIUS, RADIUS);
-            case 5 -> face(buffer,
+            writeFace(builder,
                     -RADIUS, -RADIUS, RADIUS, RADIUS, -RADIUS, RADIUS,
                     RADIUS, -RADIUS, -RADIUS, -RADIUS, -RADIUS, -RADIUS);
-            default -> throw new IllegalArgumentException("Unknown skybox face: " + face);
+
+            try (MeshData mesh = builder.buildOrThrow()) {
+                return RenderSystem.getDevice().createBuffer(
+                        () -> OrbisCraft.MOD_ID + " static space skybox vertices",
+                        GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
+                        mesh.vertexBuffer()
+                );
+            }
         }
     }
 
-    private static void face(
+    private static void writeFace(
             VertexConsumer buffer,
             float x1, float y1, float z1,
             float x2, float y2, float z2,
