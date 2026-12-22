@@ -36,7 +36,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Localizar aperturas estrechas existentes al colocar el oxigenador en una habitación ya abierta.~~
   - ~~Emitir partículas blancas de forma local en el cliente, sin paquetes adicionales por partícula.~~
 
-**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. La lógica de superficies herméticas y la visualización de 1.2 están implementadas y tienen CI aprobada; la validación manual de las partículas y de la fase 1.4 sigue pendiente.
+**Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”. Las fases 1.2 y 1.3 ya fueron validadas manualmente. La detección y visualización de fugas de 1.4 están implementadas y tienen CI aprobada; queda pendiente la validación visual de esta última actualización.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
@@ -120,4 +120,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego que la sala se actualice al colocar o romper un bloque de la habitación, al plantar vegetación y al abrir/cerrar la puerta sellada. También comprobar que no haya escaneos repetidos sin cambios. Después de validar las partículas, continuar con Fase 2 (vacío y traje).
+Validar en el juego que las partículas aparezcan exactamente en la abertura al romper una pared o abrir la puerta sellada, que desaparezcan al reparar/cerrar, que señalen fugas preexistentes y que no aparezcan en habitaciones selladas. Después continuar con Fase 2 (vacío y traje).
