@@ -11,6 +11,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -57,7 +58,7 @@ public final class OrbisCraftCommands {
                                                                     BlockPos targetAnchor = BlockPosArgument.getBlockPos(
                                                                             context, "target");
 
-                                                                    if (!isOperator(player)) {
+                                                                    if (!isOperator(player, context.getSource().getServer())) {
                                                                         context.getSource().sendFailure(
                                                                                 Component.translatable(
                                                                                         "message.orbiscraft.ship.copy.permission"));
@@ -85,7 +86,7 @@ public final class OrbisCraftCommands {
                                                 .then(Commands.literal("status")
                                                         .executes(context -> {
                                                             ServerPlayer player = context.getSource().getPlayerOrException();
-                                                            if (!isOperator(player)) {
+                                                            if (!isOperator(player, context.getSource().getServer())) {
                                                                 context.getSource().sendFailure(Component.translatable(
                                                                         "message.orbiscraft.ship.travel.permission"));
                                                                 return 0;
@@ -132,7 +133,7 @@ public final class OrbisCraftCommands {
                                                                                                             ServerPlayer player = context.getSource()
                                                                                                                     .getPlayerOrException();
                                                                                                             ServerLevel level = context.getSource().getLevel();
-                                                                                                            if (!isOperator(player)) {
+                                                                                                            if (!isOperator(player, context.getSource().getServer())) {
                                                                                                                 context.getSource().sendFailure(
                                                                                                                         Component.translatable(
                                                                                                                                 "message.orbiscraft.ship.travel.permission"));
@@ -200,7 +201,7 @@ public final class OrbisCraftCommands {
                                                                 .executes(context -> {
                                                                     ServerPlayer player = context.getSource()
                                                                             .getPlayerOrException();
-                                                                    if (!isOperator(player)) {
+                                                                    if (!isOperator(player, context.getSource().getServer())) {
                                                                         context.getSource().sendFailure(Component.translatable(
                                                                                 "message.orbiscraft.ship.travel.permission"));
                                                                         return 0;
@@ -223,8 +224,8 @@ public final class OrbisCraftCommands {
         );
     }
 
-    private static boolean isOperator(ServerPlayer player) {
-        return player.serverLevel().getServer().getPlayerList().isOp(player.nameAndId());
+    private static boolean isOperator(ServerPlayer player, MinecraftServer server) {
+        return server.getPlayerList().isOp(player.nameAndId());
     }
 
     private static String formatPos(BlockPos pos) {
