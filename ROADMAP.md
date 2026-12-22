@@ -139,4 +139,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Probar la versión 0.5.3 en el juego: construir una sala sellada con oxigenador y vegetación suficiente, esperar a que suba la reserva y ejecutar `/orbiscraft air` (debe indicar aire respirable). Salir de la sala o abrir una pared/puerta y repetir el comando (debe indicar que no hay aire). Volver a sellarla, esperar a que se reponga la reserva y comprobar que vuelve a detectar aire. Después continuar con Fase 2.3 (barra de aire y daño gradual).
+Validar visualmente la versión 0.5.4 dentro de `orbiscraft:space`: comprobar las seis caras, que el skybox permanezca centrado al desplazarse y que no se vea afectado por niebla, iluminación ni profundidad del mundo. Después continuar con Fase 2.3 (barra de aire y daño gradual).
