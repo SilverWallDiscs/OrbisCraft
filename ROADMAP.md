@@ -1,208 +1,82 @@
-# No Crafts Sky — Roadmap
+Aquí va cada fase dividida en pasos pequeños, para que puedas probar cada uno antes de seguir.
 
-**Stack fijo para todo el proyecto**
-- Minecraft Java Edition 1.21.1
-- Loader: Fabric + Fabric API
-- Java 21
-- Mappings: Mojang Mappings
-- Build: Gradle (loom)
+### Fase 0: Proyecto
+- **0.1** Crear la plantilla Fabric 26.4 y abrir el juego.
+- **0.2** Registrar oxigenador, asiento y traje, con texturas provisionales y pestaña creativa.
+- **Listo cuando:** puedes colocar los bloques y ponerte el traje.
 
----
+### Fase 1: Oxígeno
+- **1.1** Escanear el aire conectado al oxigenador, con un límite máximo de bloques. y nesecitara tener cerca cosas que produzcan oxigeno como plantas arboles ojas o coasa asi
+- **1.2** Definir qué sella: caras completas, vidrio y puertas cerradas. pero que se vea como el oxigeno va llenando la sala de alguna manera
+- **1.3** Recalcular solo cuando cambie un bloque de la sala.
+- **1.4** Mostrar partículas donde se detecte la fuga.
+- **Listo cuando:** romper una pared cambia el estado a "no sellada".
 
-## Reglas de desarrollo
+### Fase 2: Vacío y traje
+- **2.1** Crear la dimensión de espacio: vacía y con cielo estrellado.
+- **2.2** Comprobar si el jugador está en una sala con oxígeno.
+- **2.3** Barra de aire y daño gradual.
+- **2.4** Traje con reserva de oxígeno recargable.
+- **Listo cuando:** sobrevives dentro de la sala o con traje, y sin ambos mueres.
 
-1. Una fase a la vez. No empieces la siguiente hasta que la anterior compile y sea verificable en juego.
-2. Nunca reescribas una clase entera para corregir un error; corrige solo la línea exacta.
-3. Separa siempre lógica de servidor (física, coordenadas, chunks) de lógica de cliente (render, skybox, HUD).
-4. Cada fase termina con un criterio de prueba concreto dentro del juego.
+### Fase 3: Esclusa
+- **3.1** Tratar cada lado de una puerta como una habitación distinta.
+- **3.2** Despresurizar al conectar con el vacío.
+- **3.3** Indicador o sonido de alarma.
+- **Listo cuando:** sales y entras sin vaciar la cabina.
 
----
+### Fase 4: Nave
+- **4.1** Plataforma que delimita y muestra el área.
+- **4.2** Validar: asiento, oxigenador y sala sellada.
+- **4.3** Copiar bloques con su orientación.
+- **4.4** Copiar cofres, hornos y entidades.
+- **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra.
+- **4.6** Aterrizar, revisando que el destino esté libre.
+- **4.7** Asegurarse que sean 4 pasos para ir a un planeta (1 salir del planeta hacia el espacio 2 viajar a la orbita del otro planeta y poder orbitar sin tener que aterrizar obligatoriamente 3 apretar un boton de el menu para para aterrizar)
+- **Listo cuando:** diez viajes seguidos dejan la nave idéntica.
 
-## Fase 0 — Scaffold del mod
+### Fase 5: Mapa
+- **5.1** Generar sistemas y planetas a partir de la semilla.
+- **5.2** Pantalla del mapa al usar el asiento.
+- **5.3** Primer destino: una luna.
+- **5.4** Añadir tipos de planeta.
 
-**Objetivo:** El mod carga, imprime un mensaje en consola y no rompe nada.
+### Fase 6: Estaciones
+- **6.1** Bloque núcleo para fundar y nombrar la estación.
+- **6.2** Guardarla en el mapa.
+- **6.3** Acoplar la nave cerca de ella.
 
-Entregables:
-- `fabric.mod.json` con `id`, `version`, `entrypoints`
-- Clase principal `NoCraftsSkyMod` que implementa `ModInitializer`
-- Sistema de configuración con `Gson` o `Cloth Config`: lee `nocrафtssky.json` al arrancar
-  - `planetSize` (default 4096) — lado del cuadrado en bloques
-  - `spaceStartY` (default 320) — a partir de qué Y empieza el espacio
-  - `galaxyRadius` (default 3) — número de planetas visibles por galaxia
+### Fase 7: Teletransporte
+- **7.1** Plataforma que te teletransporta al planeta que estes orbitando.
+- **7.2** Tecla de regreso en cualquier lado del planeta.
+- **7.3** Validar en el servidor que no haya ningún bloque encima para volver a la nave con la tecla.
 
-Criterio de prueba: el juego arranca, en la consola aparece `[NoCraftsSky] Config loaded: planetSize=4096`.
+### Fase 8: Progresión
+- **8.1** Combustible en lunas.
+- **8.2** Motor FTL para cambiar de sistema.
+- **8.3** Radiación, frío y calor, con mejoras del traje.
+- **8.4** Minerales y criaturas por nivel.
 
----
+Empieza por **0.1, 0.2 y 1.1**. Prueba el escaneo en el mundo normal, así no dependes todavía de la dimensión de espacio.
 
-## Fase 1 — Generación de mundo cuadrado
+Sí. En SemVer (**Mayor.Menor.Parche**), lo habitual es empezar en `0.x` mientras el mod está en desarrollo y reservar `1.0.0` para la primera versión completa y estable.
 
-**Objetivo:** Reemplazar el `ChunkGenerator` por uno propio que produzca un planeta cuadrado y finito.
+| Versión | Fase | Subfases | Qué trae |
+|---|---|---|---|
+| `0.1.0` | 0. Proyecto | 0.1–0.2 | Bloques y traje de prueba |
+| `0.2.0` | 1. Oxígeno | 1.1–1.4 | Detección de salas selladas |
+| `0.3.0` | 2. Vacío y traje | 2.1–2.4 | Espacio y asfixia |
+| `0.4.0` | 3. Esclusa | 3.1–3.3 | Dos puertas y presión |
+| **`1.0.0`** | 4. Nave | 4.1–4.6 | **Primera versión completa:** construyes, despegas y regresas |
+| `1.1.0` | 5. Mapa | 5.1–5.4 | Planetas y lunas |
+| `1.2.0` | 6. Estaciones | 6.1–6.3 | Estaciones espaciales |
+| `1.3.0` | 7. Teletransporte | 7.1–7.3 | Bajar y volver con una tecla |
+| `1.4.0` | 8. Progresión | 8.1–8.4 | Combustible, FTL, peligros y criaturas |
 
-Entregables:
-- `PlanetChunkGenerator` que extiende `NoiseBasedChunkGenerator` (o implementa `ChunkGenerator` directamente)
-  - Genera terreno solo dentro del cuadrado `[0, 0]` a `[planetSize, planetSize]`
-  - Fuera de ese rango: columnas vacías (solo aire) con un "borde de atmósfera" de neblina
-- `PlanetDimension` registrada como dimensión tipo `overworld` con el nuevo generator
-- El generador respeta el eje Y estándar de 1.21.1 (`-64` a `320`)
-- Biomas básicos: pradera, desierto, bosque (reusar los de vanilla por ahora)
+Cómo subir cada número:
 
-Criterio de prueba: al crear un mundo nuevo con el mod se ve un continente cuadrado rodeado de vacío.
+- **Parche** (`1.0.1`): corriges errores, como un cofre que se duplica al despegar.
+- **Menor** (`1.1.0`): añades funciones sin romper los mundos existentes.
+- **Mayor** (`2.0.0`): haces cambios incompatibles, por ejemplo una nueva forma de guardar naves que no carga las anteriores.
 
----
-
-## Fase 2 — Wrap-around de bordes (dar la vuelta al planeta)
-
-**Objetivo:** Caminar recto hacia el norte y aparecer por el sur; igual en los otros ejes.
-
-Entregables:
-- `PlayerTickMixin` (mixin en `ServerPlayerEntity`) que en cada tick comprueba si `x < 0`, `x > planetSize`, `z < 0` o `z > planetSize`
-  - Si cruza un borde, teleporta al jugador al borde opuesto conservando velocidad y orientación
-- `ChunkLoadingHelper` que pre-carga los chunks del borde destino antes del teleporte para evitar el flash negro
-- Tests manuales: colocar un bloque en `x=0, z=0` y caminar hacia `x=-1`; ese bloque debe estar visible en `x=planetSize`
-
-Criterio de prueba: vuelta completa al planeta caminando en línea recta sin pantalla de carga.
-
----
-
-## Fase 3 — Múltiples planetas en el mismo Level
-
-**Objetivo:** Dos planetas físicos coexisten en el Overworld, separados por distancia.
-
-Entregables:
-- `PlanetRegistry` — lista de planetas con posición de origen en coordenadas absolutas
-  - Planeta A: origen `(0, 0)`
-  - Planeta B: origen `(200000, 200000)` (ajustable por config)
-- `SectorTracker` — calcula a qué planeta pertenece el jugador según sus coordenadas; guarda el resultado en datos de jugador (NBT)
-- El `PlanetChunkGenerator` consulta `SectorTracker` para saber qué planeta generar en qué rango de coordenadas
-- Cada planeta puede tener semilla y biomas distintos (configurables por JSON)
-
-Criterio de prueba: `/tp 200000 100 200000` lleva a un terreno diferente con otro bioma; wrap-around de Fase 2 funciona en ambos planetas.
-
----
-
-## Fase 4 — Espacio (zona sobre Y=320)
-
-**Objetivo:** Subir por encima de `spaceStartY` cambia la física.
-
-Entregables:
-- `SpacePhysicsMixin` — cuando el jugador supera `spaceStartY`:
-  - Gravedad reducida al 10% (aplica `addVelocity` negativo menor)
-  - Sin daño por caída
-  - Oxígeno: barra de aire que baja al ritmo configurable; al llegar a 0 aplica daño de sofocación
-  - Objetos en el suelo (entidades `ItemEntity`) flotan en lugar de caer
-- `SpaceSuit` — ítem que cancela el consumo de oxígeno (ítem simple, sin modelo 3D en esta fase)
-
-Criterio de prueba: saltar desde Y=320 con elítra, ver que la caída es lenta y que la barra de aire baja.
-
----
-
-## Fase 5 — Skybox y render espacial (cliente)
-
-**Objetivo:** El cielo cambia según la altitud y el sector.
-
-Entregables:
-- `SkyboxRenderer` (cliente) — reemplaza el skybox vanilla:
-  - `Y < spaceStartY`: cielo normal de Minecraft
-  - `Y >= spaceStartY`: fondo negro con estrellas procedurales (shader GLSL o textura cúbica)
-  - En el rango `spaceStartY` a `spaceStartY + 200`: transición de opacidad entre los dos estados
-- `PlanetSprite` — render de los otros planetas como esferas/cubos en el horizonte del espacio (billboards 2D por ahora)
-  - Cada planeta registrado en `PlanetRegistry` aparece en la dirección y distancia correctas
-- HUD: indicador de sector actual ("Planeta A", "Planeta B") en la esquina superior izquierda
-
-Criterio de prueba: subir a Y=400, ver cielo negro con estrellas y un punto brillante en la dirección del planeta vecino.
-
----
-
-## Fase 6 — Viaje entre planetas (nave / supercruise)
-
-**Objetivo:** Volar hacia un planeta y aterrizar en él de forma continua, sin pantalla de carga.
-
-Entregables:
-- `Rocket` — entidad vehicular simple (sin modelo 3D por ahora, caja con hitbox)
-  - Controles: `espacio` = empuje, `shift` = freno, mirar hacia donde se va
-  - En espacio activa "supercruise": multiplica la velocidad por un factor configurable
-- `InterplanetaryTravelSystem`:
-  - Cuando la nave entra dentro del radio de un planeta (`< spaceStartY` relativo al origen del planeta), desactiva supercruise y aplica gravedad normal del planeta
-  - El jugador sigue en el mismo Level y dimensión durante todo el trayecto
-- Pre-carga de chunks del planeta destino cuando la nave está a menos de 2000 bloques
-
-Criterio de prueba: salir de Planeta A en cohete, ver el espacio, llegar a Planeta B y aterrizar sin pantalla negra.
-
----
-
-## Fase 7 — Generación procedural de planetas
-
-**Objetivo:** Cada planeta tiene terreno único generado a partir de su semilla.
-
-Entregables:
-- `ProceduralPlanetConfig` — para cada planeta: semilla, tipo de bioma dominante, densidad de océanos, altura máxima
-- `PlanetChunkGenerator` recibe la config y genera terreno distinto en cada planeta
-- Tipos de planeta (al menos 3):
-  - `TERRAN` — terreno con colinas, ríos y árboles
-  - `DESERT` — dunas, sin agua
-  - `ICE` — hielo, picos nevados
-- Generación de estructuras básicas (ruinas simples de bloques de piedra)
-
-Criterio de prueba: generar 3 planetas con tipos distintos y verificar que el terreno es diferente en cada uno.
-
----
-
-## Fase 8 — Galaxias y viaje galáctico
-
-**Objetivo:** Múltiples sistemas solares; viajar entre galaxias cuesta más tiempo.
-
-Entregables:
-- `GalaxyRegistry` — cada galaxia tiene un offset de coordenadas base y hasta `galaxyRadius` planetas
-- `HyperspaceJump` — ítem o bloque que teletransporta la nave al offset de otra galaxia con una animación de "salto" (pantallazo blanco + distorsión de velocidad en el HUD)
-- El espacio entre galaxias es vacío salvo por nubes de partículas (render cliente)
-- Mapa galáctico: pantalla GUI simple (`Screen`) que muestra los planetas y galaxias conocidos como puntos en un grid
-
-Criterio de prueba: saltar de Galaxia 1 a Galaxia 2 y aterrizar en un planeta nuevo.
-
----
-
-## Fase 9 — Pulido y sistemas de juego
-
-**Objetivo:** El ciclo jugable es completo.
-
-Entregables:
-- Recursos en planetas: minerales exclusivos por tipo de planeta (registrados con `Registry`)
-- Crafting de cohete y traje espacial (recetas JSON)
-- Señales de radio: escuchar una señal al aterrizar en un planeta nuevo (sonido + mensaje en chat)
-- Guardado de planetas visitados por jugador (NBT en datos de jugador)
-- Sistema de daño por reentrada (entrar a atmósfera muy rápido aplica daño de fuego)
-- Localización: `en_us.json` para todos los textos
-
-Criterio de prueba: partida nueva, construir cohete, viajar a otro planeta, encontrar un mineral nuevo, volver.
-
----
-
-## Fase 10 — Optimización y compatibilidad
-
-**Objetivo:** El mod no rompe el rendimiento ni mods populares.
-
-Entregables:
-- Profiling con Spark: identificar y corregir los 3 cuellos de botella principales
-- Compatibilidad verificada con: Sodium, Iris, REI
-- Level of Detail para planetas lejanos (reducir chunks cargados fuera del sector activo)
-- Configuración de servidor dedicado documentada
-
-Criterio de prueba: 20 TPS estables con 2 planetas cargados en servidor local.
-
----
-
-## Estado actual
-
-| Fase | Estado |
-|------|--------|
-| 0 — Scaffold | Pendiente |
-| 1 — Mundo cuadrado | Pendiente |
-| 2 — Wrap-around | Pendiente |
-| 3 — Múltiples planetas | Pendiente |
-| 4 — Física espacial | Pendiente |
-| 5 — Skybox / render | Pendiente |
-| 6 — Viaje entre planetas | Pendiente |
-| 7 — Generación procedural | Pendiente |
-| 8 — Galaxias | Pendiente |
-| 9 — Sistemas de juego | Pendiente |
-| 10 — Optimización | Pendiente |
+Las subfases no necesitan número propio. Si quieres publicar una para que la prueben, usa algo como `0.2.0-alpha.1`. También conviene añadir la versión de Minecraft al final: `1.0.0+26.4`.
