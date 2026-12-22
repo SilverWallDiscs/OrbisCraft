@@ -8,8 +8,8 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **0.2** Registrar oxigenador, asiento, propulsor, puerta sellada, plataforma y traje, con pestaña creativa.
   - ~~Texturas de oxigenador, asiento y plataforma.~~
   - ~~Iconos del traje, tanque de oxígeno y cristal de combustible.~~
-  - Texturas del propulsor y de la puerta sellada.
-  - Texturas del traje puesto en el personaje.
+  - ~~Texturas del propulsor y de la puerta sellada.~~
+  - ~~Texturas del traje puesto en el personaje.~~
   - Modelos `.json`.
 
 **Listo cuando:** puedes colocar los bloques y ponerte el traje.
@@ -96,7 +96,7 @@ Para probar esta fase basta con dos destinos fijos: el planeta inicial y una lun
 
 ## Versiones
 
-Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minecraft, por ejemplo `1.0.0+26.4`.
+Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minecraft, por ejemplo `1.0.0+26.4.1`.
 
 - **Parche** (`1.0.1`): corrige errores.
 - **Menor** (`1.1.0`): añade funciones sin romper mundos existentes.
@@ -105,4 +105,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Empezar por 0.1, 0.2 y 1.1, probando el escaneo en el mundo normal.
+Completar 0.1 abriendo el juego con Minecraft 26.4.1 + Fabric y verificar que el mod inicia sin errores. Después continuar con 0.2 (registros y recursos) y 1.1 (escaneo de salas).

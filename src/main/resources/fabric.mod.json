@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "no-crafts-sky",
+  "version": "${version}",
+  "name": "No Crafts Sky",
+  "description": "Build and pilot a spacecraft, explore planets, and survive beyond the atmosphere.",
+  "authors": [
+    "SilverWallDiscs"
+  ],
+  "contact": {
+    "sources": "https://github.com/SilverWallDiscs/No-Crafts-Sky"
+  },
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.silverwall.nocraftssky.NoCraftsSky"
+    ],
+    "client": [
+      "dev.silverwall.nocraftssky.client.NoCraftsSkyClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
