@@ -100,12 +100,13 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **4.6** Aterrizar, revisando que el destino esté libre.
   - ~~Capturar la nave conectada desde su plataforma de lanzamiento y confirmar que contiene un asiento de piloto.~~
   - ~~Revisar el espacio ocupado por todos los bloques de la nave en la dimensión de destino, incluidos bloques de entidad como cofres y máquinas.~~
-  - ~~Comprobar límites del mundo y chunks cargados para cada bloque y posición de entidad, sin forzar cargas.~~
+  - ~~Comprobar límites del mundo para cada bloque y posición de entidad; preparar solo los chunks necesarios del destino con tickets temporales y retirarlos al terminar (sin /forceload permanente).~~
+  - ~~Exigir que el operador ejecute la comprobación desde la dimensión de origen, cerca de la nave, para capturar sus chunks sin depender de otra dimensión.~~
   - ~~Rechazar el inicio del viaje si alguna posición está ocupada o no puede validarse; el origen y el destino deben permanecer intactos.~~
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
-  - Validación manual pendiente: probar una zona libre, otra ocupada y una ubicación con chunks sin cargar; confirmar que los intentos rechazados no modifican la nave.
+  - Validación manual pendiente: ejecutar el comando desde el Overworld cerca de la nave y aterrizar en una zona despejada del End; repetir con una zona ocupada y comprobar que la operación se rechaza sin modificar la nave.
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4 y 4.5 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.6 está implementada en 0.11.0+26.4 con CI aprobada: el destino se valida completo antes de registrar el viaje. Queda pendiente validar manualmente las zonas libres, ocupadas y con chunks sin cargar.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4 y 4.5 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.6 está implementada en 0.11.1+26.4 con CI aprobada: el destino se prepara con tickets temporales y se valida completo antes de registrar el viaje. Queda pendiente validar manualmente las zonas libres, ocupadas y con chunks sin cargar.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -220,4 +221,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la fase 4.6: probar una zona de aterrizaje despejada, otra ocupada y una ubicación con chunks sin cargar; comprobar que solo la zona despejada permite iniciar el viaje y que ningún intento modifica la nave de origen.
+Validar en juego la fase 4.6: ejecutar el comando desde la dimensión de origen cerca de la nave; comprobar que el destino del End se carga mediante tickets temporales, que una zona despejada se acepta, otra ocupada se rechaza y que los tickets se liberan.
