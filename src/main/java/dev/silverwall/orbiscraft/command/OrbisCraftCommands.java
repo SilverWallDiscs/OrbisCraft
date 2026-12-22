@@ -337,6 +337,8 @@ public final class OrbisCraftCommands {
             case NO_PILOT_SEAT -> "message.orbiscraft.ship.travel.no_seat";
             case NO_ANCHOR -> "message.orbiscraft.ship.travel.no_anchor";
             case UNLOADED_CHUNK -> "message.orbiscraft.ship.travel.destination_unloaded";
+            case SOURCE_UNLOADED_CHUNK -> "message.orbiscraft.ship.travel.source_unloaded";
+            case DESTINATION_TOO_MANY_CHUNKS -> "message.orbiscraft.ship.travel.destination_too_many_chunks";
             case TOO_LARGE -> "message.orbiscraft.ship.travel.ship_too_large";
             case TOO_MANY_ENTITIES -> "message.orbiscraft.ship.travel.ship_too_many_entities";
             case TARGET_OUT_OF_BOUNDS -> "message.orbiscraft.ship.travel.destination_out_of_bounds";
@@ -354,6 +356,8 @@ public final class OrbisCraftCommands {
             case NO_PILOT_SEAT -> "message.orbiscraft.ship.copy.no_seat";
             case NO_ANCHOR -> "message.orbiscraft.ship.copy.no_anchor";
             case UNLOADED_CHUNK -> "message.orbiscraft.ship.copy.unloaded";
+            case SOURCE_UNLOADED_CHUNK -> "message.orbiscraft.ship.copy.unloaded";
+            case DESTINATION_TOO_MANY_CHUNKS -> "message.orbiscraft.ship.copy.too_large";
             case TOO_LARGE -> "message.orbiscraft.ship.copy.too_large";
             case TOO_MANY_ENTITIES -> "message.orbiscraft.ship.copy.too_many_entities";
             case TARGET_OUT_OF_BOUNDS -> "message.orbiscraft.ship.copy.out_of_bounds";
