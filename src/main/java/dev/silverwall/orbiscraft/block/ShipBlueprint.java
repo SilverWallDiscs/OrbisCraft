@@ -157,10 +157,12 @@ public final class ShipBlueprint {
             return CaptureResult.failure(Failure.NO_ANCHOR);
         }
 
+        BlockPos finalAnchorPos = anchorPos;
+        BlockPos finalIgnoredGroundPos = ignoredGroundPos;
         List<BlueprintBlock> blocks = capturedBlocks.stream()
-                .filter(block -> !block.pos().equals(ignoredGroundPos))
+                .filter(block -> !block.pos().equals(finalIgnoredGroundPos))
                 .map(block -> new BlueprintBlock(
-                        block.pos().subtract(anchorPos).immutable(),
+                        block.pos().subtract(finalAnchorPos).immutable(),
                         block.state()
                 ))
                 .toList();
