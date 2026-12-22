@@ -10,7 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.PlantBlock;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -123,7 +123,7 @@ public final class RoomScanner {
 
     private static boolean isVegetation(BlockState state) {
         Block block = state.getBlock();
-        return block instanceof PlantBlock
+        return block instanceof VegetationBlock
                 || block instanceof LeavesBlock
                 || block == Blocks.MOSS_BLOCK
                 || block == Blocks.MOSS_CARPET

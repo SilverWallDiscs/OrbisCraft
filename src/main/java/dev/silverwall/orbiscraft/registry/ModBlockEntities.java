@@ -2,6 +2,7 @@ package dev.silverwall.orbiscraft.registry;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.block.OxygenatorBlockEntity;
+import java.util.Set;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -19,7 +20,7 @@ public final class ModBlockEntities {
                     Registries.BLOCK_ENTITY_TYPE,
                     Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "oxygenator")
             ),
-            BlockEntityType.Builder.of(OxygenatorBlockEntity::new, ModBlocks.OXYGENATOR).build(null)
+            new BlockEntityType<>(OxygenatorBlockEntity::new, Set.of(ModBlocks.OXYGENATOR))
     );
 
     private ModBlockEntities() {
