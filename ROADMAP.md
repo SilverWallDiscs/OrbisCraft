@@ -72,7 +72,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **4.2** Validar asiento, oxigenador, sala sellada y propulsores (1 por cada 32 bloques, redondeando hacia arriba).
 - **4.3** Copiar bloques con su orientación.
 - **4.4** Copiar cofres, hornos y entidades.
-- **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra.
+- **4.5** Guardar el estado del viaje para recuperarlo si el juego se cierra. (referir a 4.6.1)
 - **4.6** Aterrizar, revisando que el destino esté libre.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
