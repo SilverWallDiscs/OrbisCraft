@@ -27,11 +27,10 @@ The six cube faces are stored with their directional names:
 
 - `Compressed_air_in_void.ogg` — compressed air escaping into a vacuum. The runtime copy is `src/main/resources/assets/orbiscraft/sounds/compressed_air_in_void.ogg`.
 
-## Intended future use
+## Runtime copies
 
-The planet and skybox textures are source/master assets, not active Minecraft resources yet. When the planet renderer and space dimension are implemented, copy or adapt the required textures into the mod namespace under:
+The six space skybox faces are copied without re-encoding into the active mod resources at `src/main/resources/assets/orbiscraft/textures/environment/sky/space/` and are rendered by the `orbiscraft:space` dimension.
 
-- `src/main/resources/assets/orbiscraft/textures/environment/planets/`
-- `src/main/resources/assets/orbiscraft/textures/environment/sky/space/`
+The planet textures remain source/master assets for later planet-rendering phases. Their planned runtime location is `src/main/resources/assets/orbiscraft/textures/environment/planets/`.
 
 Keep this source collection intact so future model, UV and skybox work can use the originals without depending on generated runtime assets.

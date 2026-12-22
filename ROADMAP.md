@@ -46,14 +46,18 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 ## Fase 2: Vacío y traje (0.5.0)
 
-- **2.1** Crear la dimensión de espacio, vacía y con cielo estrellado.
+- **2.1** ~~Crear la dimensión de espacio, vacía y con cielo estrellado.~~
+  - ~~Registrar `orbiscraft:space` y su tipo de dimensión con vacío, sin luz del cielo y sin generación de terreno.~~
+  - ~~Añadir un generador plano sin capas usando el bioma vacío `minecraft:the_void`.~~
+  - ~~Renderizar el cielo con las seis caras originales de `assets/textures/environment/skybox_space/`.~~
+  - ~~Documentar el comando de acceso para pruebas: `/execute in orbiscraft:space run tp @s 0 100 0`.~~
 - **2.2** Comprobar si el jugador está en una sala con oxígeno.
 - **2.3** Barra de aire y daño gradual.
 - **2.4** Traje con dos barras: **oxígeno** (se gasta al respirar fuera de una sala presurizada) y **durabilidad** (baja al recibir daño).
 - **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
 
-**Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
+**Estado:** Fase 2.1 implementada y compilada; la validación manual de la dimensión y del skybox dentro del juego queda pendiente. Las fases 2.2 a 2.6 siguen pendientes.\n\n**Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
 ## Fase 3: Esclusa (0.6.0)
 
@@ -126,4 +130,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en el juego la corrección 0.4.6: abrir una fuga exterior, colocar y romper bloques dentro de la sala y comprobar que no aparezcan nuevas fuentes internas; verificar también que la fuga exterior conserve sus partículas y que desaparezcan al sellarla. Después continuar con Fase 2 (vacío y traje).
+Validar en el juego la Fase 2.1: entrar en `orbiscraft:space`, comprobar que no se genera terreno, que se ven correctamente las seis caras del cielo estrellado y que el cielo permanece centrado al girar la cámara. Después continuar con Fase 2.2 (detección de salas con oxígeno).
