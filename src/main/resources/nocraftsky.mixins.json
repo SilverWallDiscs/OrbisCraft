@@ -2,7 +2,9 @@
   "required": true,
   "package": "dev.silverwall.nocraftsky.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "ServerPlayerEntityMixin"
+  ],
   "client": [],
   "injectors": {
     "defaultRequire": 1
