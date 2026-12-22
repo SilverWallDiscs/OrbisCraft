@@ -98,13 +98,14 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Añadir comandos de operador para iniciar una simulación, consultar el estado y limpiar el registro.~~
   - ~~Validación manual completada: tras reiniciar el mundo, el viaje, el destino, los anclajes, la fase y el progreso se recuperaron correctamente.~~
 - **4.6** Aterrizar, revisando que el destino esté libre.
-  - Capturar la nave conectada desde su plataforma de lanzamiento y confirmar que contiene un asiento de piloto.
-  - Revisar el espacio ocupado por todos los bloques de la nave en la dimensión de destino, incluidos bloques de entidad como cofres y máquinas.
-  - Comprobar límites del mundo y chunks cargados para cada bloque y posición de entidad, sin forzar cargas.
-  - Rechazar el inicio del viaje si alguna posición está ocupada o no puede validarse; el origen y el destino deben permanecer intactos.
-  - Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.
+  - ~~Capturar la nave conectada desde su plataforma de lanzamiento y confirmar que contiene un asiento de piloto.~~
+  - ~~Revisar el espacio ocupado por todos los bloques de la nave en la dimensión de destino, incluidos bloques de entidad como cofres y máquinas.~~
+  - ~~Comprobar límites del mundo y chunks cargados para cada bloque y posición de entidad, sin forzar cargas.~~
+  - ~~Rechazar el inicio del viaje si alguna posición está ocupada o no puede validarse; el origen y el destino deben permanecer intactos.~~
+  - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
+  - Validación manual pendiente: probar una zona libre, otra ocupada y una ubicación con chunks sin cargar; confirmar que los intentos rechazados no modifican la nave.
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4 y 4.5 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.6 incorpora la prevalidación completa del área de aterrizaje antes de registrar el viaje; su validación manual queda pendiente.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4 y 4.5 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. 4.6 está implementada en 0.11.0+26.4 con CI aprobada: el destino se valida completo antes de registrar el viaje. Queda pendiente validar manualmente las zonas libres, ocupadas y con chunks sin cargar.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
