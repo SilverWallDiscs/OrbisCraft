@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "nocraftsky",
+  "version": "${version}",
+  "name": "No Crafts Sky",
+  "description": "Seamless space travel between square planets without dimension loading screens.",
+  "authors": [
+    "SilverWallDiscs"
+  ],
+  "contact": {
+    "sources": "https://github.com/SilverWallDiscs/No-Crafts-Sky"
+  },
+  "license": "MIT",
+  "icon": "assets/nocraftsky/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.silverwall.nocraftsky.NoCraftsSkyMod"
+    ],
+    "client": [
+      "dev.silverwall.nocraftsky.NoCraftsSkyClient"
+    ]
+  },
+  "mixins": [
+    "nocraftsky.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  }
+}
