@@ -1,6 +1,7 @@
 package dev.silverwall.orbiscraft.client;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.block.OxygenatorBlockEntity;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.client.render.OxygenatorBlockEntityRenderer;
 import dev.silverwall.orbiscraft.client.render.OxygenatorRenderState;
@@ -17,7 +18,7 @@ import net.minecraft.resources.Identifier;
 public final class OrbisCraftClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        BlockEntityRendererProvider<OxygenatorBlockEntityRenderer, OxygenatorRenderState> oxygenatorRenderer =
+        BlockEntityRendererProvider<OxygenatorBlockEntity, OxygenatorRenderState> oxygenatorRenderer =
                 OxygenatorBlockEntityRenderer::new;
 
         Registry.register(
