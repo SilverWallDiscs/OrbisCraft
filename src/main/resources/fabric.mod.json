@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "no-crafts-sky",
+  "id": "orbiscraft",
   "version": "${version}",
-  "name": "No Crafts Sky",
+  "name": "OrbisCraft",
   "description": "Build and pilot a spacecraft, explore planets, and survive beyond the atmosphere.",
   "authors": [
     "SilverWallDiscs"
@@ -13,15 +13,15 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "dev.silverwall.nocraftssky.NoCraftsSky"
+      "dev.silverwall.orbiscraft.OrbisCraft"
     ],
     "client": [
-      "dev.silverwall.nocraftssky.client.NoCraftsSkyClient"
+      "dev.silverwall.orbiscraft.client.OrbisCraftClient"
     ]
   },
   "depends": {
     "fabricloader": ">=0.20.1",
-    "minecraft": "~26.4.1",
+    "minecraft": "~26.4",
     "java": ">=25",
     "fabric-api": "*"
   }

@@ -4,7 +4,7 @@ plugins {
 }
 
 base {
-    archivesName = 'no-crafts-sky'
+    archivesName = 'orbiscraft'
 }
 
 def modVersion = project.version.toString()
@@ -17,7 +17,7 @@ loom {
     splitEnvironmentSourceSets()
 
     mods {
-        "no-crafts-sky" {
+        "orbiscraft" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }

@@ -1,4 +1,4 @@
-# Roadmap del mod espacial (Fabric 26.4)
+# Roadmap de OrbisCraft (Fabric 26.4)
 
 Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
@@ -96,7 +96,7 @@ Para probar esta fase basta con dos destinos fijos: el planeta inicial y una lun
 
 ## Versiones
 
-Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minecraft, por ejemplo `1.0.0+26.4.1`.
+Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minecraft, por ejemplo `1.0.0+26.4`.
 
 - **Parche** (`1.0.1`): corrige errores.
 - **Menor** (`1.1.0`): añade funciones sin romper mundos existentes.
@@ -105,4 +105,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Completar 0.1 abriendo el juego con Minecraft 26.4.1 + Fabric y verificar que el mod inicia sin errores. Después continuar con 0.2 (registros y recursos) y 1.1 (escaneo de salas).
+Completar 0.1 abriendo el juego con Minecraft 26.4 + Fabric y verificar que el mod inicia sin errores. Después continuar con 0.2 (registros y recursos) y 1.1 (escaneo de salas).
