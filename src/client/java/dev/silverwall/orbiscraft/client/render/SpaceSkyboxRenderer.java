@@ -15,7 +15,6 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.silverwall.orbiscraft.OrbisCraft;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderSystem;
 import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;

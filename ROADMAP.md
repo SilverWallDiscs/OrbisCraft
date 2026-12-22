@@ -54,6 +54,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Corrección 0.5.2: usar `OverlayTexture.NO_OVERLAY` en los vértices del skybox para evitar el overlay de entidades.~~
   - ~~Documentar el comando de acceso para pruebas: `/execute in orbiscraft:space run tp @s 0 100 0`.~~
   - ~~Reescritura 0.5.4: integrar el skybox en el pase `SkyRenderer` de Minecraft 26.4 mediante mixin, con pipeline de textura sin profundidad, niebla ni iluminación direccional.~~
+  - ~~Corrección 0.5.5: construir y subir un único vertex buffer estático desde `SkyRenderer.prepare()`, preparar el índice de quads y resolver las seis texturas y los transforms antes de abrir el pase; `render()` solo ejecuta los draws.
 - **2.2** ~~Comprobar si el jugador está en una sala con oxígeno.~~
   - ~~Mantener un índice de las posiciones interiores de cada sala sellada.~~
   - ~~Consultar si la posición del jugador pertenece a una sala sellada con reserva de oxígeno mayor que cero.~~
@@ -64,7 +65,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 - **2.5** Recargar el oxígeno del traje en el oxigenador, solo si está funcionando.
 - **2.6** Un traje con durabilidad en cero deja de proteger, pero no desaparece: se repara con materiales.
 
-**Estado:** las fases 2.1 y 2.2 están implementadas y tienen CI aprobada. La fase 2.1 fue validada manualmente por el usuario. La fase 2.2 está implementada, tiene CI aprobada y fue validada manualmente por el usuario. Las fases 2.3 a 2.6 siguen pendientes.
+**Estado:** las fases 2.1 y 2.2 están implementadas y tienen CI aprobada. La dimensión y sus seis texturas ya habían sido validadas manualmente; la nueva integración del pase `SkyRenderer` (0.5.4/0.5.5) queda pendiente de una nueva validación manual tras corregir el crash. La fase 2.2 está implementada, tiene CI aprobada y fue validada manualmente por el usuario. Las fases 2.3 a 2.6 siguen pendientes.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
@@ -139,4 +140,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar visualmente la versión 0.5.4 dentro de `orbiscraft:space`: comprobar las seis caras, que el skybox permanezca centrado al desplazarse y que no se vea afectado por niebla, iluminación ni profundidad del mundo. Después continuar con Fase 2.3 (barra de aire y daño gradual).
+Validar la versión 0.5.5 dentro de `orbiscraft:space`: confirmar que entra sin crash, que las seis caras se dibujan, que el skybox permanece centrado al desplazarse y que no se ve afectado por niebla, iluminación ni profundidad del mundo. Después continuar con Fase 2.3 (barra de aire y daño gradual).
