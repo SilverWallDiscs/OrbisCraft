@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "orbiscraft:block/thruster_side",
+    "top": "orbiscraft:block/thruster_top",
+    "bottom": "orbiscraft:block/thruster_bottom",
+    "particle": "orbiscraft:block/thruster_side"
+  }
+}

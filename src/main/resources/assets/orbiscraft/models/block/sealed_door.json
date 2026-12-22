@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "orbiscraft:item/sealed_door",
+    "top": "orbiscraft:block/sealed_door_top",
+    "bottom": "orbiscraft:block/sealed_door_bottom",
+    "particle": "orbiscraft:item/sealed_door"
+  }
+}

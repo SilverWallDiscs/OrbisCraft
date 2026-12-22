@@ -1,0 +1,14 @@
+{
+  "itemGroup.orbiscraft.space": "OrbisCraft",
+  "block.orbiscraft.oxygenator": "Oxygenator",
+  "block.orbiscraft.pilot_seat": "Pilot Seat",
+  "block.orbiscraft.thruster": "Thruster",
+  "block.orbiscraft.sealed_door": "Sealed Door",
+  "block.orbiscraft.launch_platform": "Launch Platform",
+  "item.orbiscraft.fuel_crystal": "Fuel Crystal",
+  "item.orbiscraft.oxygen_tank": "Oxygen Tank",
+  "item.orbiscraft.space_helmet": "Space Suit Helmet",
+  "item.orbiscraft.space_chestplate": "Space Suit Chestplate",
+  "item.orbiscraft.space_leggings": "Space Suit Leggings",
+  "item.orbiscraft.space_boots": "Space Suit Boots"
+}

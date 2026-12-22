@@ -2,19 +2,21 @@
 
 Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
-## Fase 0: Proyecto (0.1.0)
+## Fase 0: Proyecto (0.2.0)
 
-- **0.1** Crear la plantilla Fabric 26.4 y abrir el juego.
-- **0.2** Registrar oxigenador, asiento, propulsor, puerta sellada, plataforma y traje, con pestaña creativa.
+- **0.1** ~~Crear la plantilla Fabric 26.4 y abrir el juego.~~
+- **0.2** ~~Registrar oxigenador, asiento, propulsor, puerta sellada, plataforma y traje, con pestaña creativa.~~
   - ~~Texturas de oxigenador, asiento y plataforma.~~
   - ~~Iconos del traje, tanque de oxígeno y cristal de combustible.~~
   - ~~Texturas del propulsor y de la puerta sellada.~~
   - ~~Texturas del traje puesto en el personaje.~~
-  - Modelos `.json`.
+  - ~~Modelos de bloques, estados, modelos de ítems y definiciones de ítems en JSON.~~
+  - ~~Material equipable del traje y textura de equipo para el personaje.~~
+  - ~~Nombres en inglés y español y objetos disponibles en la pestaña creativa de OrbisCraft.~~
 
-**Listo cuando:** puedes colocar los bloques y ponerte el traje.
+**Listo cuando:** puedes colocar los cinco bloques y ponerte las cuatro piezas del traje. La implementación y CI están listas; falta validar esta condición dentro del juego.
 
-## Fase 1: Oxígeno (0.2.0)
+## Fase 1: Oxígeno (0.3.0)
 
 - **1.1** Escanear el aire conectado al oxigenador, con un límite máximo. Solo produce oxígeno si hay plantas, hojas, árboles jóvenes o musgo **dentro de la sala sellada**. Valor inicial sugerido: 1 planta por cada 16 bloques de aire.
 - **1.2** Definir qué sella (caras completas, vidrio y la puerta sellada cerrada; las puertas normales dejan escapar el aire) y mostrar cómo se llena la sala: una burbuja translúcida que crece desde el oxigenador, se amolda a los bloques, y un porcentaje en pantalla.
@@ -23,7 +25,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 **Listo cuando:** la sala se llena a la vista y romper una pared cambia el estado a “no sellada”.
 
-## Fase 2: Vacío y traje (0.3.0)
+## Fase 2: Vacío y traje (0.4.0)
 
 - **2.1** Crear la dimensión de espacio, vacía y con cielo estrellado.
 - **2.2** Comprobar si el jugador está en una sala con oxígeno.
@@ -34,7 +36,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 **Listo cuando:** sobrevives en la sala o con traje, sin ambos mueres, y puedes recargar y reparar el traje.
 
-## Fase 3: Esclusa (0.4.0)
+## Fase 3: Esclusa (0.5.0)
 
 - **3.1** Tratar cada lado de una puerta sellada como una habitación distinta. Con la puerta abierta, el oxígeno pasa a la otra sala. Al cerrarla, la sala que no tiene oxigenador se queda sin oxígeno.
 - **3.2** Despresurizar al conectar con el vacío.
@@ -105,4 +107,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Completar 0.1 abriendo el juego con Minecraft 26.4 + Fabric y verificar que el mod inicia sin errores. Después continuar con 0.2 (registros y recursos) y 1.1 (escaneo de salas).
+Validar en el juego que los cinco bloques se colocan con sus texturas y que las cuatro piezas del traje se pueden equipar. Cuando la fase 0 esté validada, continuar con 1.1 (escaneo de salas y producción de oxígeno).

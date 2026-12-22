@@ -4,20 +4,14 @@
   "version": "${version}",
   "name": "OrbisCraft",
   "description": "Build and pilot a spacecraft, explore planets, and survive beyond the atmosphere.",
-  "authors": [
-    "SilverWallDiscs"
-  ],
+  "authors": ["SilverWallDiscs"],
   "contact": {
-    "sources": "https://github.com/SilverWallDiscs/No-Crafts-Sky"
+    "sources": "https://github.com/SilverWallDiscs/OrbisCraft"
   },
   "environment": "*",
   "entrypoints": {
-    "main": [
-      "dev.silverwall.orbiscraft.OrbisCraft"
-    ],
-    "client": [
-      "dev.silverwall.orbiscraft.client.OrbisCraftClient"
-    ]
+    "main": ["dev.silverwall.orbiscraft.OrbisCraft"],
+    "client": ["dev.silverwall.orbiscraft.client.OrbisCraftClient"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

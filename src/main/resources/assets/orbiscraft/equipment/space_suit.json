@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "orbiscraft:space_suit"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "orbiscraft:space_suit"
+      }
+    ]
+  }
+}

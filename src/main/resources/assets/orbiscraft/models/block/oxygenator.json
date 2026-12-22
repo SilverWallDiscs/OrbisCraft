@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "orbiscraft:block/oxygenator_side",
+    "down": "orbiscraft:block/oxygenator_side",
+    "up": "orbiscraft:block/oxygenator_top",
+    "north": "orbiscraft:block/oxygenator_front",
+    "south": "orbiscraft:block/oxygenator_side",
+    "west": "orbiscraft:block/oxygenator_side",
+    "east": "orbiscraft:block/oxygenator_side"
+  }
+}
