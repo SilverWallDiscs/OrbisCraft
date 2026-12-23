@@ -368,15 +368,16 @@ public final class ShipTravelSavedData extends SavedData {
                                     } else if (active) {
                                         ShipMaterializationSavedData journal =
                                                 ShipMaterializationSavedData.get(server);
-                                        int transferredPlayers = ShipPlayerTransfer.transfer(
-                                                server,
-                                                sourceLevel,
-                                                destinationLevel,
-                                                destinationAnchor,
-                                                aboardPlayers,
-                                                journal.sourceEntityIds(),
-                                                journal.destinationEntityIds()
-                                        );
+                                        ShipPlayerTransfer.TransferResult playerTransfer =
+                                                ShipPlayerTransfer.transfer(
+                                                        server,
+                                                        sourceLevel,
+                                                        destinationLevel,
+                                                        destinationAnchor,
+                                                        aboardPlayers,
+                                                        journal.sourceEntityIds(),
+                                                        journal.destinationEntityIds()
+                                                );
                                         markTransferCommitted(
                                                 server,
                                                 sourceDimension,
@@ -386,7 +387,7 @@ public final class ShipTravelSavedData extends SavedData {
                                                 result.copiedBlocks(),
                                                 result.copiedBlockEntities(),
                                                 result.copiedEntities(),
-                                                transferredPlayers
+                                                playerTransfer.playerIds()
                                         );
                                         journal.clear();
                                         server.getDataStorage().saveAndJoin();
