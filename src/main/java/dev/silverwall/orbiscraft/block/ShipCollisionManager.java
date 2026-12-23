@@ -23,9 +23,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * of the moving ship replica. The real blocks remain at their launch position
  * until the transactional landing completes.
  *
- * Players standing on the moving collision surface are carried by the same
- * vertical delta as the rendered replica. The player is not part of the ship
- * snapshot, so carrying them cannot affect the materialization fingerprint.
+ * The local client resolves contact with the moving deck after vanilla player
+ * physics and synchronizes the resulting motion to the server. The player is
+ * not part of the ship snapshot or materialization fingerprint.
  */
 public final class ShipCollisionManager {
     private static final Map<MinecraftServer, ServerShip> SERVER_SHIPS = new WeakHashMap<>();
