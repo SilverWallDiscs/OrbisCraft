@@ -114,11 +114,7 @@ public final class ShipCollisionManager {
 
         double correction = active.lift() - previousLift;
         if (correction > 0.01) {
-            player.setPos(player.getX(), player.getY() + correction, player.getZ());
-            var velocity = player.getDeltaMovement();
-            if (velocity.y < 0.0) {
-                player.setDeltaMovement(velocity.x, 0.0, velocity.z);
-            }
+            movePlayerWithShip(player, correction);
         }
     }
 
@@ -386,15 +382,29 @@ public final class ShipCollisionManager {
             }
 
             if (ridingShip) {
-                player.setPos(player.getX(), player.getY() + liftDelta, player.getZ());
-                var velocity = player.getDeltaMovement();
-                // Preserve an intentional jump; only cancel downward drift that
-                // could leave the player one tick behind the moving collision deck.
-                if (velocity.y < 0.0) {
-                    player.setDeltaMovement(velocity.x, 0.0, velocity.z);
-                }
+                movePlayerWithShip(player, liftDelta);
             }
         }
+    }
+
+    private static void movePlayerWithShip(ServerPlayer player, double verticalDelta) {
+        if (Math.abs(verticalDelta) <= 1.0E-6) {
+            return;
+        }
+
+        // A raw setPos only changes the server-side entity coordinates. The
+        // owning client continues sending movement from its old position, so
+        // the server can immediately pull the player back down. ServerPlayer's
+        // relative teleport updates the connection's teleport baseline and
+        // synchronizes the exact same vertical offset with the controlling client.
+        var velocity = player.getDeltaMovement();
+        player.teleportRelative(0.0, verticalDelta, 0.0);
+
+        // Keep the player's horizontal input and intentional upward jump intact.
+        if (velocity.y < 0.0) {
+            velocity = new net.minecraft.world.phys.Vec3(velocity.x, 0.0, velocity.z);
+        }
+        player.setDeltaMovement(velocity);
     }
 
     private static double liftAt(ShipReplicaPayload payload, double elapsedTicks) {
