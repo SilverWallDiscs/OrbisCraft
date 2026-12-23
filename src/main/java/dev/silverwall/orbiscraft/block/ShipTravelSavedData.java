@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -74,7 +76,6 @@ public final class ShipTravelSavedData extends SavedData {
             ));
 
     private static final Codec<ShipTravelSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.BOOL.optionalFieldOf("has_record", false).forGetter(data -> data.hasRecord),
             Codec.BOOL.optionalFieldOf("active", false).forGetter(data -> data.active),
             Codec.STRING.optionalFieldOf("phase", "IDLE").forGetter(data -> data.phase),
             Codec.STRING.optionalFieldOf("source_dimension", "").forGetter(data -> data.sourceDimension),
@@ -88,6 +89,8 @@ public final class ShipTravelSavedData extends SavedData {
                     .forGetter(data -> data.playerSnapshots),
             PLAYER_SNAPSHOT_CODEC.listOf().optionalFieldOf("pending_player_snapshots", List.of())
                     .forGetter(data -> data.pendingPlayerSnapshots),
+            Codec.BOOL.optionalFieldOf("player_snapshots_captured", false)
+                    .forGetter(data -> data.playerSnapshotsCaptured),
             UUID_CODEC.listOf().optionalFieldOf("source_entity_ids", List.of())
                     .forGetter(data -> data.sourceEntityIds),
             UUID_CODEC.listOf().optionalFieldOf("destination_entity_ids", List.of())
@@ -115,6 +118,7 @@ public final class ShipTravelSavedData extends SavedData {
     private long durationTicks;
     private List<ShipPlayerTransfer.Snapshot> playerSnapshots = List.of();
     private List<ShipPlayerTransfer.Snapshot> pendingPlayerSnapshots = List.of();
+    private boolean playerSnapshotsCaptured;
     private List<UUID> sourceEntityIds = List.of();
     private List<UUID> destinationEntityIds = List.of();
     private long completedTrips;
@@ -129,12 +133,11 @@ public final class ShipTravelSavedData extends SavedData {
     private List<ChunkPos> pendingTicketedChunks = List.of();
 
     public ShipTravelSavedData() {
-        this(false, false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO,
-                0L, 0L, 0L, List.of(), List.of(), List.of(), List.of(), 0L, 0L);
+        this(false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO,
+                0L, 0L, 0L, List.of(), List.of(), false, List.of(), List.of(), 0L, 0L);
     }
 
     private ShipTravelSavedData(
-            boolean hasRecord,
             boolean active,
             String phase,
             String sourceDimension,
@@ -146,12 +149,13 @@ public final class ShipTravelSavedData extends SavedData {
             long durationTicks,
             List<ShipPlayerTransfer.Snapshot> playerSnapshots,
             List<ShipPlayerTransfer.Snapshot> pendingPlayerSnapshots,
+            boolean playerSnapshotsCaptured,
             List<UUID> sourceEntityIds,
             List<UUID> destinationEntityIds,
             long completedTrips,
             long consecutiveTrips
     ) {
-        this.hasRecord = hasRecord;
+        this.hasRecord = active || !"IDLE".equals(phase);
         this.active = active;
         this.phase = phase;
         this.sourceDimension = sourceDimension;
@@ -163,6 +167,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.durationTicks = Math.max(0L, durationTicks);
         this.playerSnapshots = List.copyOf(playerSnapshots);
         this.pendingPlayerSnapshots = List.copyOf(pendingPlayerSnapshots);
+        this.playerSnapshotsCaptured = playerSnapshotsCaptured;
         this.sourceEntityIds = List.copyOf(sourceEntityIds);
         this.destinationEntityIds = List.copyOf(destinationEntityIds);
         this.completedTrips = Math.max(0L, completedTrips);
@@ -177,6 +182,7 @@ public final class ShipTravelSavedData extends SavedData {
     /** Persists the aboard manifest before the first destination write can begin. */
     private void setPlayerSnapshots(MinecraftServer server, List<ShipPlayerTransfer.Snapshot> snapshots) {
         this.playerSnapshots = snapshots == null ? List.of() : List.copyOf(snapshots);
+        this.playerSnapshotsCaptured = true;
         this.sourceEntityIds = List.of();
         this.destinationEntityIds = List.of();
         setDirty();
@@ -210,6 +216,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.elapsedTicks = 0L;
         this.durationTicks = durationTicks;
         this.playerSnapshots = List.of();
+        this.playerSnapshotsCaptured = false;
         this.sourceEntityIds = List.of();
         this.destinationEntityIds = List.of();
         this.lastCheckpointSecond = -1L;
@@ -220,6 +227,52 @@ public final class ShipTravelSavedData extends SavedData {
         this.pendingTicketedChunks = List.of();
         setDirty();
         return true;
+    }
+
+    /**
+     * Starts the existing five-stage travel cinematic with an explicit
+     * passenger manifest. An empty manifest remains authoritative and must
+     * not trigger a fallback capture from the old source deck.
+     */
+    public boolean beginOrbitalSimulation(
+            String sourceDimension,
+            BlockPos sourceAnchor,
+            String destinationDimension,
+            BlockPos destinationAnchor,
+            long durationTicks,
+            long currentGameTime,
+            List<ShipPlayerTransfer.Snapshot> initialPlayers
+    ) {
+        if (!beginSimulation(sourceDimension, sourceAnchor, destinationDimension,
+                destinationAnchor, durationTicks, currentGameTime)) {
+            return false;
+        }
+        playerSnapshots = initialPlayers == null ? List.of() : List.copyOf(initialPlayers);
+        playerSnapshotsCaptured = true;
+        setDirty();
+        return true;
+    }
+
+    /**
+     * Replaces online passengers with their final virtual-deck positions while
+     * retaining snapshots for passengers who disconnected during the flight.
+     */
+    public void updateOrbitalPlayerSnapshots(
+            MinecraftServer server,
+            List<ShipPlayerTransfer.Snapshot> latestOnlineSnapshots
+    ) {
+        Map<UUID, ShipPlayerTransfer.Snapshot> merged = new LinkedHashMap<>();
+        for (ShipPlayerTransfer.Snapshot previous : playerSnapshots) {
+            if (server.getPlayerList().getPlayer(previous.playerId()) == null) {
+                merged.put(previous.playerId(), previous);
+            }
+        }
+        if (latestOnlineSnapshots != null) {
+            for (ShipPlayerTransfer.Snapshot latest : latestOnlineSnapshots) {
+                merged.put(latest.playerId(), latest);
+            }
+        }
+        setPlayerSnapshots(server, List.copyOf(merged.values()));
     }
 
     public boolean clear(MinecraftServer server) {
@@ -259,6 +312,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.consecutiveTrips = 0L;
         this.playerSnapshots = List.of();
         this.pendingPlayerSnapshots = List.of();
+        this.playerSnapshotsCaptured = false;
         this.sourceEntityIds = List.of();
         this.destinationEntityIds = List.of();
         this.pendingTransfersInFlight.clear();
@@ -359,10 +413,10 @@ public final class ShipTravelSavedData extends SavedData {
 
         transferPending = true;
         transferStartedNanos = System.nanoTime();
-        List<ShipPlayerTransfer.Snapshot> aboardPlayers = playerSnapshots.isEmpty()
-                ? ShipBlueprint.captureAboardPlayers(sourceLevel, sourceAnchor)
-                : playerSnapshots;
-        if (playerSnapshots.isEmpty()) {
+        List<ShipPlayerTransfer.Snapshot> aboardPlayers = playerSnapshotsCaptured
+                ? playerSnapshots
+                : ShipBlueprint.captureAboardPlayers(sourceLevel, sourceAnchor);
+        if (!playerSnapshotsCaptured) {
             setPlayerSnapshots(server, aboardPlayers);
         }
         LinkedHashSet<ChunkPos> requiredChunks = new LinkedHashSet<>(plan.requiredChunks());
@@ -521,6 +575,7 @@ public final class ShipTravelSavedData extends SavedData {
         phase = "FAILED";
         consecutiveTrips = 0L;
         playerSnapshots = List.of();
+        playerSnapshotsCaptured = false;
         sourceEntityIds = List.of();
         destinationEntityIds = List.of();
         transferPending = false;
@@ -599,6 +654,7 @@ public final class ShipTravelSavedData extends SavedData {
                 .filter(snapshot -> !arrived.contains(snapshot.playerId()))
                 .toList();
         playerSnapshots = List.of();
+        playerSnapshotsCaptured = false;
 
         active = false;
         phase = "COMPLETE";
@@ -912,6 +968,10 @@ public final class ShipTravelSavedData extends SavedData {
 
     public List<ShipPlayerTransfer.Snapshot> playerSnapshots() {
         return playerSnapshots;
+    }
+
+    public boolean hasCapturedPlayerSnapshots() {
+        return playerSnapshotsCaptured;
     }
 
     public long getCompletedTrips() {
