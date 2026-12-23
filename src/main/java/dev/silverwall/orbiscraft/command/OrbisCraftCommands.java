@@ -16,7 +16,6 @@ import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
 import dev.silverwall.orbiscraft.block.ShipReplicaController;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
-import dev.silverwall.orbiscraft.registry.ModDimensions;
 import dev.silverwall.orbiscraft.space.SpaceCelestialManager;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
@@ -638,12 +637,6 @@ public final class OrbisCraftCommands {
         }
 
         ServerLevel level = source.getLevel();
-        if (!level.dimension().equals(ModDimensions.SPACE)) {
-            source.sendFailure(Component.translatable(
-                    "message.orbiscraft.ship.ascent.space_dimension_required"));
-            return 0;
-        }
-
         int ascentHeight = ORBITAL_TARGET_Y - anchor.getY();
         if (ascentHeight <= 0) {
             source.sendFailure(Component.translatable(
