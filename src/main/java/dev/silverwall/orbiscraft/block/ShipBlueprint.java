@@ -584,6 +584,18 @@ public final class ShipBlueprint {
         if (destinationLevel != sourceLevel) {
             destinationLevel.getChunkSource().save(true);
         }
+        if (sourceLevel != destinationLevel) {
+            ShipTravelSavedData.get(sourceLevel.getServer()).markTransferCommitted(
+                    sourceLevel.getServer(),
+                    journal.sourceDimension(),
+                    journal.sourceAnchor(),
+                    journal.destinationDimension(),
+                    journal.destinationAnchor(),
+                    journal.blockCount(),
+                    journal.blockEntityCount(),
+                    journal.entityCount()
+            );
+        }
         ShipMaterializationSavedData.get(sourceLevel.getServer()).clear();
         sourceLevel.getServer().getDataStorage().saveAndJoin();
         return true;
