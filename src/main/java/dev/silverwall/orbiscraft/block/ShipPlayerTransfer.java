@@ -243,10 +243,11 @@ public final class ShipPlayerTransfer {
             if (destinationVehicle == null || !destinationVehicle.isAlive()
                     || destinationVehicle.level() != destinationLevel) {
                 OrbisCraft.LOGGER.warn(
-                        "Ship player transfer: vehicle {} for player {} was not found at destination.",
+                        "Ship player transfer: vehicle {} for player {} was not found at destination; keeping the passenger pending.",
                         vehicleId,
                         snapshot.playerId()
                 );
+                movedPlayers.remove(snapshot.playerId());
                 continue;
             }
 
@@ -258,10 +259,11 @@ public final class ShipPlayerTransfer {
                 restoredPassengers++;
             } else {
                 OrbisCraft.LOGGER.warn(
-                        "Ship player transfer: could not restore passenger {} on vehicle {}.",
+                        "Ship player transfer: could not restore passenger {} on vehicle {}; keeping the passenger pending.",
                         snapshot.playerId(),
                         vehicleId
                 );
+                movedPlayers.remove(snapshot.playerId());
             }
         }
 
