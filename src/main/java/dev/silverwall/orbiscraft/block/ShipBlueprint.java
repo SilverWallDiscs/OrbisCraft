@@ -49,6 +49,7 @@ public final class ShipBlueprint {
     private static final Map<MinecraftServer, RecoveryTicketState> RECOVERY_TICKETS =
             new WeakHashMap<>();
     private static final Map<MinecraftServer, Boolean> ASYNC_RECOVERY_PENDING = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Boolean> ASYNC_TRANSFER_PENDING = new WeakHashMap<>();
     private static final Map<MinecraftServer, MaterializationRecovery> COMPLETED_RECOVERIES = new WeakHashMap<>();
     private static final Map<MinecraftServer, Long> RECOVERY_RETRY_AT = new WeakHashMap<>();
     // Avoid spilling container contents or running intermediate shape updates
@@ -358,6 +359,7 @@ public final class ShipBlueprint {
         );
 
         CompletableFuture<CopyResult> transfer = new CompletableFuture<>();
+        ASYNC_TRANSFER_PENDING.put(server, true);
         OrbisCraft.LOGGER.info(
                 "Ship transfer transaction: scheduling non-blocking destination chunk and entity writes."
         );
@@ -421,6 +423,7 @@ public final class ShipBlueprint {
                                                 "Ship transfer transaction: asynchronous source save failed; commit journal retained for restart recovery.",
                                                 sourceError
                                         );
+                                        ASYNC_TRANSFER_PENDING.remove(server);
                                         transfer.complete(CopyResult.failure(Failure.PLACEMENT_FAILED));
                                         return;
                                     }
@@ -428,6 +431,7 @@ public final class ShipBlueprint {
                                             "Ship transfer transaction: source chunk and entity writes completed in {} ms.",
                                             (System.nanoTime() - sourceSaveStartedAt) / 1_000_000L
                                     );
+                                    ASYNC_TRANSFER_PENDING.remove(server);
                                     transfer.complete(CopyResult.success(
                                             relativePositions.size(),
                                             copiedBlockEntities,
@@ -439,6 +443,7 @@ public final class ShipBlueprint {
                                 "Ship transfer transaction: failed while advancing the asynchronous commit.",
                                 exception
                         );
+                        ASYNC_TRANSFER_PENDING.remove(server);
                         transfer.complete(CopyResult.failure(Failure.PLACEMENT_FAILED));
                     }
                 }));
@@ -479,9 +484,11 @@ public final class ShipBlueprint {
             CopyResult originalResult
     ) {
         if (!rollbackMaterialization(destinationLevel, journal)) {
+            ASYNC_TRANSFER_PENDING.remove(server);
             return CompletableFuture.completedFuture(CopyResult.failure(Failure.PLACEMENT_FAILED));
         }
 
+        ASYNC_TRANSFER_PENDING.put(server, true);
         CompletableFuture<CopyResult> rollback = new CompletableFuture<>();
         flushLevelAsync(destinationLevel).whenComplete((ignored, error) ->
                 server.execute(() -> {
@@ -490,11 +497,13 @@ public final class ShipBlueprint {
                                 "Ship transfer rollback could not be persisted; recovery journal retained.",
                                 error
                         );
+                        ASYNC_TRANSFER_PENDING.remove(server);
                         rollback.complete(CopyResult.failure(Failure.PLACEMENT_FAILED));
                         return;
                     }
                     journal.clear();
                     server.getDataStorage().saveAndJoin();
+                    ASYNC_TRANSFER_PENDING.remove(server);
                     rollback.complete(originalResult);
                 }));
         return rollback;
@@ -516,6 +525,9 @@ public final class ShipBlueprint {
             return MaterializationRecovery.NONE;
         }
         if (ASYNC_RECOVERY_PENDING.containsKey(server)) {
+            return MaterializationRecovery.WAITING;
+        }
+        if (ASYNC_TRANSFER_PENDING.containsKey(server)) {
             return MaterializationRecovery.WAITING;
         }
         Long retryAt = RECOVERY_RETRY_AT.get(server);
