@@ -471,7 +471,7 @@ public final class ShipBlueprint {
             // Queue only the chunks that the transaction changed. save(true) and
             // save(false) iterate the entire accessible chunk set of the dimension.
             for (ChunkPos pos : changedBlockChunks) {
-                var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+                var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
                 if (chunk == null) {
                     throw new IllegalStateException(
                             "A ship-transfer chunk became unavailable before it could be saved: " + pos
