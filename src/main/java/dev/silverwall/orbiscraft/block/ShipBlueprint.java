@@ -1754,7 +1754,7 @@ public final class ShipBlueprint {
         );
         List<Entity> roots = level.getEntities(
                 (Entity) null,
-                shipBounds.inflate(0.0, 1.5, 0.0),
+                shipBounds.inflate(0.0, 0.25, 0.0),
                 entity -> !(entity instanceof Player)
                         && entity.getVehicle() == null
                         && entity.shouldBeSaved()
