@@ -15,7 +15,7 @@ public abstract class SpaceSkyRendererMixin {
     @Inject(method = "prepare", at = @At("HEAD"))
     private void orbiscraft$trackVanillaPrepare(SkyRenderState skyState, CallbackInfo callback) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level != null && minecraft.level.dimension().equals(ModDimensions.SPACE)) {
+        if (SpaceSkyboxRenderer.shouldRenderInCurrentLevel(minecraft)) {
             SpaceSkyboxRenderer.markVanillaPrepareReached();
         }
     }
