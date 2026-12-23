@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.silverwall.orbiscraft.block.ShipAscentCurve;
+import dev.silverwall.orbiscraft.block.ShipCollisionManager;
 import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -199,7 +200,12 @@ public final class ShipPlayerCollider {
                 continue;
             }
 
-            VoxelShape shape = block.state().getCollisionShape(level, pos, context);
+            // The source footprint is intentionally collision-free during ascent.
+            // Read the captured state through the bypass, like Create reads collision
+            // geometry from its contraption-local snapshot, so the moving deck remains solid.
+            VoxelShape shape = ShipCollisionManager.getSourceCollisionShape(
+                    block.state(), level, pos, context
+            );
             if (shape.isEmpty()) {
                 continue;
             }
