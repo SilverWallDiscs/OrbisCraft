@@ -94,5 +94,6 @@
   "message.orbiscraft.ship.ascent.recovery_changed": "Se canceló el despegue guardado: la nave ya no coincide con la copia guardada. La nave de origen no se modificó.",
   "message.orbiscraft.ship.ascent.recovery_aborted": "No se pudo reanudar el despegue guardado con seguridad. La nave original no se modificó.",
   "message.orbiscraft.ship.ascent.recovery_aborted_reason": "Se canceló el despegue guardado porque no se pudo reanudar con seguridad: %1$s. La nave original no se modificó.",
-  "message.orbiscraft.ship.ascent.status": "Despegue guardado: %1$s/%2$s segundos (%3$s%%) | origen %4$s en %5$s."
+  "message.orbiscraft.ship.ascent.status": "Despegue guardado: %1$s/%2$s segundos (%3$s%%) | origen %4$s en %5$s.",
+  "message.orbiscraft.ship.ascent.materialization_recovered": "Se recuperó el traslado de la nave de forma segura y se liberó la ubicación de origen."
 }

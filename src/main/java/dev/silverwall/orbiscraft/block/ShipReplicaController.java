@@ -36,6 +36,16 @@ public final class ShipReplicaController {
 
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ShipBlueprint.MaterializationRecovery recovery = ShipBlueprint.recoverMaterialization(server);
+            if (recovery == ShipBlueprint.MaterializationRecovery.WAITING) {
+                return;
+            }
+            if (recovery == ShipBlueprint.MaterializationRecovery.COMMITTED) {
+                stop(server);
+                handler.getPlayer().sendSystemMessage(Component.translatable(
+                        "message.orbiscraft.ship.ascent.materialization_recovered"));
+                return;
+            }
             restorePersistedAscent(server);
             ShipReplicaPayload payload = ACTIVE.get(server);
             if (payload != null) {
@@ -76,7 +86,8 @@ public final class ShipReplicaController {
         );
 
         MinecraftServer server = sourceLevel.getServer();
-        if (ShipAscentSavedData.get(server).isActive()) {
+        if (ShipAscentSavedData.get(server).isActive()
+                || ShipMaterializationSavedData.get(server).isActive()) {
             return -1;
         }
         ACTIVE.put(server, payload);
@@ -101,6 +112,7 @@ public final class ShipReplicaController {
         MinecraftServer server = sourceLevel.getServer();
         ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
         if (ACTIVE.containsKey(server) || savedData.isActive()
+                || ShipMaterializationSavedData.get(server).isActive()
                 || capturedBlocks.isEmpty() || thrusters.isEmpty()
                 || durationTicks < 20 || ascentHeight <= 0
                 || shipFingerprint == null || shipFingerprint.isBlank()) {
@@ -169,6 +181,11 @@ public final class ShipReplicaController {
     }
 
     public static boolean stop(MinecraftServer server) {
+        // Do not discard an in-flight write-ahead journal. Its recovery must
+        // either finish the durable destination or roll back before stopping.
+        if (ShipMaterializationSavedData.get(server).isActive()) {
+            return false;
+        }
         ShipReplicaPayload previous = ACTIVE.remove(server);
         ASCENT_THRUSTERS.remove(server);
         NEXT_RECOVERY_ATTEMPT.remove(server);
@@ -212,6 +229,19 @@ public final class ShipReplicaController {
     }
 
     private static void tickAscent(MinecraftServer server) {
+        ShipBlueprint.MaterializationRecovery recovery = ShipBlueprint.recoverMaterialization(server);
+        if (recovery == ShipBlueprint.MaterializationRecovery.WAITING) {
+            return;
+        }
+        if (recovery == ShipBlueprint.MaterializationRecovery.COMMITTED) {
+            stop(server);
+            server.getPlayerList().broadcastSystemMessage(
+                    Component.translatable("message.orbiscraft.ship.ascent.materialization_recovered"),
+                    false
+            );
+            return;
+        }
+
         ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
         if (savedData.isActive()) {
             ServerLevel clockLevel = findLevel(server, savedData.sourceDimension());
@@ -250,9 +280,11 @@ public final class ShipReplicaController {
                     (int) Math.round(payload.ascentHeight())
             );
 
-            // Source chunks may have unloaded while no player was nearby. Keep
-            // the journal and retry instead of treating that as a failed move.
-            if (moved.failure() == ShipBlueprint.Failure.UNLOADED_CHUNK
+            // The transactional journal may remain active when a crash-recovery
+            // precondition cannot yet be satisfied. Never clear the ascent record
+            // while the materialization transaction is unresolved.
+            if (ShipMaterializationSavedData.get(server).isActive()
+                    || moved.failure() == ShipBlueprint.Failure.UNLOADED_CHUNK
                     || moved.failure() == ShipBlueprint.Failure.SOURCE_UNLOADED_CHUNK) {
                 return;
             }

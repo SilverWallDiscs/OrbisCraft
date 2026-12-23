@@ -4,6 +4,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -13,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
@@ -81,52 +84,408 @@ public final class ShipBlueprint {
 
         ShipBlueprintData blueprint = capture.blueprint();
         BlockPos destinationAnchor = sourceAnchor.above(height);
-        CopyExecution execution = copyCaptured(level, blueprint, destinationAnchor);
-        if (!execution.result().success()) {
-            return execution.result();
+        Failure destinationFailure = validatePlacementArea(level, blueprint, destinationAnchor);
+        if (destinationFailure != Failure.NONE) {
+            return CopyResult.failure(destinationFailure);
         }
 
-        // Confirm the source is still the exact captured structure before
-        // deleting anything. The server thread makes this check and move atomic.
+        MinecraftServer server = level.getServer();
+        ShipMaterializationSavedData journal = ShipMaterializationSavedData.get(server);
+        if (journal.isActive()) {
+            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+        }
+
+        List<BlockPos> relativePositions = blueprint.blocks().stream()
+                .map(BlueprintBlock::relativePos)
+                .toList();
+        List<String> stateKeys = blueprint.blocks().stream()
+                .map(block -> block.state().toString())
+                .toList();
+        List<UUID> sourceEntityIds = blueprint.entities().stream()
+                .flatMap(entity -> entity.entityIds().stream())
+                .toList();
+        int copiedBlockEntities = (int) blueprint.blocks().stream()
+                .filter(block -> block.blockEntityData() != null)
+                .count();
+        int copiedEntities = blueprint.entities().stream()
+                .mapToInt(BlueprintEntity::entityCount)
+                .sum();
+
+        if (!journal.begin(
+                level.dimension().identifier().toString(),
+                sourceAnchor,
+                destinationAnchor,
+                relativePositions,
+                stateKeys,
+                sourceEntityIds,
+                blockFingerprint(blueprint),
+                copiedBlockEntities,
+                copiedEntities
+        )) {
+            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+        }
+
+        // The write-ahead journal must reach disk before any destination block changes.
+        server.getDataStorage().saveAndJoin();
+
+        BlockCopyExecution blockCopy = copyBlocksCaptured(level, blueprint, destinationAnchor);
+        if (!blockCopy.result().success()) {
+            if (!rollbackMaterialization(level, journal)) {
+                return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            }
+            journal.clear();
+            server.getDataStorage().saveAndJoin();
+            return blockCopy.result();
+        }
+
+        // Persist the complete destination block layout before beginning entity cloning.
+        level.getChunkSource().save(true);
+        List<UUID> destinationEntityIds = blueprint.entities().stream()
+                .flatMap(entity -> entity.entityIds().stream())
+                .map(ignored -> UUID.randomUUID())
+                .toList();
+        journal.beginCloningEntities(destinationEntityIds);
+        server.getDataStorage().saveAndJoin();
+
+        EntityCopyExecution entityCopy = copyEntitiesCaptured(
+                level,
+                blueprint,
+                destinationAnchor,
+                destinationEntityIds
+        );
+        if (!entityCopy.result().success()) {
+            if (!rollbackMaterialization(level, journal)) {
+                return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            }
+            journal.clear();
+            level.getChunkSource().save(true);
+            server.getDataStorage().saveAndJoin();
+            return entityCopy.result();
+        }
+
+        // The destination, including every new entity UUID, is durable before the
+        // journal permits deletion of the original ship.
+        level.getChunkSource().save(true);
+        journal.markCommitting();
+        server.getDataStorage().saveAndJoin();
+
+        int movedBlockCount = journal.blockCount();
+        int movedBlockEntityCount = journal.blockEntityCount();
+        int movedEntityCount = journal.entityCount();
+        if (!completeMaterialization(level, journal)) {
+            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+        }
+
+        return CopyResult.success(
+                movedBlockCount,
+                movedBlockEntityCount,
+                movedEntityCount
+        );
+    }
+
+    /**
+     * Resolves a persisted materialization journal after a server restart.
+     * Pre-commit phases are rolled back because the source has not been touched.
+     * The commit phase is completed idempotently only after the destination is verified.
+     */
+    public static MaterializationRecovery recoverMaterialization(MinecraftServer server) {
+        ShipMaterializationSavedData journal = ShipMaterializationSavedData.get(server);
+        if (!journal.isActive()) {
+            return MaterializationRecovery.NONE;
+        }
+
+        ServerLevel level = null;
+        for (ServerLevel candidate : server.getAllLevels()) {
+            if (candidate.dimension().identifier().toString().equals(journal.sourceDimension())) {
+                level = candidate;
+                break;
+            }
+        }
+        if (level == null) {
+            return MaterializationRecovery.WAITING;
+        }
+
+        for (BlockPos relative : journal.relativePositions()) {
+            if (!level.hasChunkAt(journal.sourceAnchor().offset(relative))
+                    || !level.hasChunkAt(journal.destinationAnchor().offset(relative))) {
+                return MaterializationRecovery.WAITING;
+            }
+        }
+
+        if ("COMMITTING_SOURCE_REMOVAL".equals(journal.phase())) {
+            if (!completeMaterialization(level, journal)) {
+                return MaterializationRecovery.WAITING;
+            }
+            return MaterializationRecovery.COMMITTED;
+        }
+
+        // COPY and CLONING are safe to undo: source blocks and source entities remain intact.
+        if (!rollbackMaterialization(level, journal)) {
+            return MaterializationRecovery.WAITING;
+        }
+        level.getChunkSource().save(true);
+        journal.clear();
+        server.getDataStorage().saveAndJoin();
+        return MaterializationRecovery.ROLLED_BACK;
+    }
+
+    private static BlockCopyExecution copyBlocksCaptured(
+            ServerLevel level,
+            ShipBlueprintData blueprint,
+            BlockPos targetAnchorPos
+    ) {
+        Failure preflight = validatePlacementArea(level, blueprint, targetAnchorPos);
+        if (preflight != Failure.NONE) {
+            return BlockCopyExecution.failure(preflight);
+        }
+
+        List<Placement> placements = new ArrayList<>(blueprint.blocks().size());
         for (BlueprintBlock block : blueprint.blocks()) {
-            BlockPos sourcePos = sourceAnchor.offset(block.relativePos());
-            if (!level.hasChunkAt(sourcePos)
-                    || !level.getBlockState(sourcePos).equals(block.state())) {
-                rollbackEntities(execution.spawnedRoots());
-                rollbackBlocks(level, execution.placedBlocks());
-                return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            placements.add(new Placement(
+                    targetAnchorPos.offset(block.relativePos()),
+                    block.state(),
+                    block.blockEntityData()
+            ));
+        }
+        placements.sort(Comparator
+                .comparingInt((Placement placement) -> placement.pos().getY())
+                .thenComparingInt(placement -> placement.pos().getZ())
+                .thenComparingInt(placement -> placement.pos().getX()));
+
+        List<BlockPos> placedBlocks = new ArrayList<>(placements.size());
+        for (Placement placement : placements) {
+            if (!level.setBlock(placement.pos(), placement.state(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS)) {
+                rollbackBlocks(level, placedBlocks);
+                return BlockCopyExecution.failure(Failure.PLACEMENT_FAILED);
+            }
+            placedBlocks.add(placement.pos());
+        }
+
+        int copiedBlockEntities = 0;
+        try {
+            for (Placement placement : placements) {
+                if (placement.blockEntityData() == null) {
+                    continue;
+                }
+                BlockEntity destinationEntity = level.getBlockEntity(placement.pos());
+                if (destinationEntity == null) {
+                    rollbackBlocks(level, placedBlocks);
+                    return BlockCopyExecution.failure(Failure.BLOCK_ENTITY_RESTORE_FAILED);
+                }
+                destinationEntity.loadWithComponents(TagValueInput.create(
+                        ProblemReporter.DISCARDING,
+                        level.registryAccess(),
+                        placement.blockEntityData()
+                ));
+                destinationEntity.setChanged();
+                level.sendBlockUpdated(
+                        placement.pos(),
+                        placement.state(),
+                        placement.state(),
+                        Block.UPDATE_CLIENTS
+                );
+                copiedBlockEntities++;
+            }
+        } catch (RuntimeException exception) {
+            rollbackBlocks(level, placedBlocks);
+            return BlockCopyExecution.failure(Failure.BLOCK_ENTITY_RESTORE_FAILED);
+        }
+
+        return BlockCopyExecution.success(
+                CopyResult.success(placements.size(), copiedBlockEntities, 0),
+                placedBlocks
+        );
+    }
+
+    private static EntityCopyExecution copyEntitiesCaptured(
+            ServerLevel level,
+            ShipBlueprintData blueprint,
+            BlockPos targetAnchorPos,
+            List<UUID> destinationEntityIds
+    ) {
+        Map<UUID, UUID> replacementIds = new HashMap<>();
+        int idIndex = 0;
+        for (BlueprintEntity snapshot : blueprint.entities()) {
+            for (UUID sourceId : snapshot.entityIds()) {
+                if (idIndex >= destinationEntityIds.size()) {
+                    return EntityCopyExecution.failure(Failure.ENTITY_LOAD_FAILED);
+                }
+                replacementIds.put(sourceId, destinationEntityIds.get(idIndex++));
+            }
+        }
+        if (idIndex != destinationEntityIds.size()) {
+            return EntityCopyExecution.failure(Failure.ENTITY_LOAD_FAILED);
+        }
+
+        BlockPos offset = targetAnchorPos.subtract(blueprint.sourceAnchor());
+        List<Entity> spawnedRoots = new ArrayList<>(blueprint.entities().size());
+        int copiedEntities = 0;
+        for (BlueprintEntity snapshot : blueprint.entities()) {
+            Entity clone;
+            try {
+                clone = net.minecraft.world.entity.EntityType.loadEntityRecursive(
+                        TagValueInput.create(
+                                ProblemReporter.DISCARDING,
+                                level.registryAccess(),
+                                snapshot.data()
+                        ),
+                        level,
+                        EntitySpawnReason.COMMAND,
+                        entity -> {
+                            UUID replacement = replacementIds.get(entity.getUUID());
+                            if (replacement == null) {
+                                throw new IllegalStateException("A ship entity UUID is missing from the materialization journal");
+                            }
+                            entity.setUUID(replacement);
+                            entity.setPos(
+                                    entity.getX() + offset.getX(),
+                                    entity.getY() + offset.getY(),
+                                    entity.getZ() + offset.getZ()
+                            );
+                            return entity;
+                        }
+                );
+            } catch (RuntimeException exception) {
+                rollbackEntities(spawnedRoots);
+                return EntityCopyExecution.failure(Failure.ENTITY_LOAD_FAILED);
+            }
+
+            if (clone == null || !level.tryAddFreshEntityWithPassengers(clone)) {
+                if (clone != null) {
+                    discardEntityTree(clone);
+                }
+                rollbackEntities(spawnedRoots);
+                return EntityCopyExecution.failure(Failure.ENTITY_LOAD_FAILED);
+            }
+
+            spawnedRoots.add(clone);
+            copiedEntities += snapshot.entityCount();
+        }
+
+        return EntityCopyExecution.success(
+                CopyResult.success(0, 0, copiedEntities),
+                spawnedRoots
+        );
+    }
+
+    private static boolean rollbackMaterialization(
+            ServerLevel level,
+            ShipMaterializationSavedData journal
+    ) {
+        List<BlockPos> positions = journal.relativePositions();
+        List<String> stateKeys = journal.stateKeys();
+        // Validate the whole rollback footprint first. Never delete a block
+        // that is not part of the interrupted copy.
+        for (int i = 0; i < positions.size(); i++) {
+            BlockPos target = journal.destinationAnchor().offset(positions.get(i));
+            if (!level.hasChunkAt(target)) {
+                return false;
+            }
+            var state = level.getBlockState(target);
+            if (!state.isAir() && !state.toString().equals(stateKeys.get(i))) {
+                return false;
             }
         }
 
-        List<BlueprintBlock> sourceBlocks = new ArrayList<>(blueprint.blocks());
-        sourceBlocks.sort(Comparator
-                .comparingInt((BlueprintBlock block) -> sourceAnchor.getY() + block.relativePos().getY())
-                .reversed());
+        for (int i = positions.size() - 1; i >= 0; i--) {
+            BlockPos target = journal.destinationAnchor().offset(positions.get(i));
+            if (!level.getBlockState(target).isAir()) {
+                level.setBlock(target, Blocks.AIR.defaultBlockState(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS);
+                if (!level.getBlockState(target).isAir()) {
+                    return false;
+                }
+            }
+        }
+        for (UUID cloneId : journal.destinationEntityIds()) {
+            Entity clone = level.getEntity(cloneId);
+            if (clone != null) {
+                clone.discard();
+            }
+        }
+        return true;
+    }
 
-        for (BlueprintBlock block : sourceBlocks) {
-            BlockPos sourcePos = sourceAnchor.offset(block.relativePos());
-            boolean removed = level.setBlock(sourcePos, Blocks.AIR.defaultBlockState(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS);
-            if (!removed && !level.getBlockState(sourcePos).isAir()) {
-                restoreBlueprint(level, blueprint);
-                rollbackEntities(execution.spawnedRoots());
-                rollbackBlocks(level, execution.placedBlocks());
-                return CopyResult.failure(Failure.PLACEMENT_FAILED);
+    private static boolean completeMaterialization(
+            ServerLevel level,
+            ShipMaterializationSavedData journal
+    ) {
+        CaptureResult destinationCapture = captureFromAnchor(level, journal.destinationAnchor());
+        if (!destinationCapture.success()
+                || !journal.blockFingerprint().equals(blockFingerprint(destinationCapture.blueprint()))) {
+            return false;
+        }
+
+        // A missing cloned entity must never cause deletion of the only remaining original.
+        for (UUID cloneId : journal.destinationEntityIds()) {
+            if (level.getEntity(cloneId) == null) {
+                return false;
             }
         }
 
-        // The new entity trees already exist with fresh UUIDs. Remove their
-        // source trees only after every destination block and inventory loaded.
-        for (BlueprintEntity entity : blueprint.entities()) {
-            if (entity.entityIds().isEmpty()) {
-                continue;
+        List<BlockPos> positions = journal.relativePositions();
+        List<String> stateKeys = journal.stateKeys();
+        for (int i = 0; i < positions.size(); i++) {
+            BlockPos source = journal.sourceAnchor().offset(positions.get(i));
+            if (!level.hasChunkAt(source)) {
+                return false;
             }
-            Entity originalRoot = level.getEntity(entity.entityIds().get(0));
-            if (originalRoot != null) {
-                discardEntityTree(originalRoot);
+            String state = level.getBlockState(source).toString();
+            if (!level.getBlockState(source).isAir() && !state.equals(stateKeys.get(i))) {
+                // Never erase an unrelated block that appeared at the old location.
+                return false;
             }
         }
 
-        return execution.result();
+        for (int i = positions.size() - 1; i >= 0; i--) {
+            BlockPos source = journal.sourceAnchor().offset(positions.get(i));
+            if (!level.getBlockState(source).isAir()) {
+                level.setBlock(source, Blocks.AIR.defaultBlockState(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS);
+                if (!level.getBlockState(source).isAir()) {
+                    return false;
+                }
+            }
+        }
+
+        for (UUID sourceId : journal.sourceEntityIds()) {
+            Entity original = level.getEntity(sourceId);
+            if (original != null) {
+                original.discard();
+            }
+        }
+
+        level.getChunkSource().save(true);
+        ShipMaterializationSavedData.get(level.getServer()).clear();
+        level.getServer().getDataStorage().saveAndJoin();
+        return true;
+    }
+
+    private static String blockFingerprint(ShipBlueprintData blueprint) {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            List<BlueprintBlock> sortedBlocks = blueprint.blocks().stream()
+                    .sorted(Comparator
+                            .comparingInt((BlueprintBlock block) -> block.relativePos().getX())
+                            .thenComparingInt(block -> block.relativePos().getY())
+                            .thenComparingInt(block -> block.relativePos().getZ()))
+                    .toList();
+            for (BlueprintBlock block : sortedBlocks) {
+                updateFingerprint(digest, block.relativePos().toString());
+                updateFingerprint(digest, block.state().toString());
+                updateFingerprint(digest, block.blockEntityData() == null
+                        ? ""
+                        : block.blockEntityData().toString());
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
+    }
+
+    public enum MaterializationRecovery {
+        NONE,
+        WAITING,
+        ROLLED_BACK,
+        COMMITTED
     }
 
     private static CopyExecution copyCaptured(
@@ -758,6 +1117,26 @@ public final class ShipBlueprint {
         List<Entity> tree = root.getSelfAndPassengers().toList();
         for (Entity entity : tree) {
             entity.discard();
+        }
+    }
+
+    private record BlockCopyExecution(CopyResult result, List<BlockPos> placedBlocks) {
+        private static BlockCopyExecution success(CopyResult result, List<BlockPos> placedBlocks) {
+            return new BlockCopyExecution(result, List.copyOf(placedBlocks));
+        }
+
+        private static BlockCopyExecution failure(Failure failure) {
+            return new BlockCopyExecution(CopyResult.failure(failure), List.of());
+        }
+    }
+
+    private record EntityCopyExecution(CopyResult result, List<Entity> spawnedRoots) {
+        private static EntityCopyExecution success(CopyResult result, List<Entity> spawnedRoots) {
+            return new EntityCopyExecution(result, List.copyOf(spawnedRoots));
+        }
+
+        private static EntityCopyExecution failure(Failure failure) {
+            return new EntityCopyExecution(CopyResult.failure(failure), List.of());
         }
     }
 
