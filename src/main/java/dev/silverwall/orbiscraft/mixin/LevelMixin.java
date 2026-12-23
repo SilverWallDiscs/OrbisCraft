@@ -15,6 +15,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Level.class)
 public abstract class LevelMixin {
+    /**
+     * The Overworld remains tall enough for the temporary orbital collision
+     * body and passengers, but its build surface ends at Y=1500. The ship is
+     * materialized in orbiscraft:space instead of placing blocks above here.
+     */
+    @Inject(method = "setBlock", at = @At("HEAD"), cancellable = true)
+    private void orbiscraft$preventOverworldBlocksAboveOrbit(
+            BlockPos pos,
+            BlockState state,
+            int updateFlags,
+            int updateLimit,
+            CallbackInfoReturnable<Boolean> callback
+    ) {
+        Level level = (Level) (Object) this;
+        if (level.dimension().equals(Level.OVERWORLD)
+                && pos.getY() >= 1500
+                && !state.isAir()) {
+            callback.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "setBlock", at = @At("RETURN"))
     private void orbiscraft$afterSetBlock(
             BlockPos pos,
