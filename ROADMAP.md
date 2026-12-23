@@ -299,7 +299,7 @@ ci.cancel();
     - ~~Trasladar jugadores y pasajeros a bordo con su posición relativa final, orientación, velocidad y vehículo; preservar pasajeros desconectados para reconexión y no duplicar vehículos ni bloques.~~ Implementado con un manifiesto inicial y una captura del deck virtual antes de preparar el commit.
     - ~~Mantener visible la réplica completa aunque el anclaje de la plataforma quede muy lejos o fuera del frustum de cámara.~~ Implementado con renderizado off-screen del anclaje mientras la réplica orbital está activa y una distancia de 4096 bloques.
     - ~~Persistir el indicador de transferencia orbital y el estado de preparación del aterrizaje; reanudar la subida/transferencia después de reiniciar y devolver a los ocupantes al origen si el traslado falla.~~ Implementado en `ShipAscentSavedData` y el journal de viaje.
-    - Build y CI de `0.22.0+26.4`: pendientes de validación automatizada en esta rama.
+    - ~~`./gradlew build` y CI aprobadas en push #524, PR #525 y `main` CI #526 (Java 25); artefacto `orbiscraft-0.22.0-26.4` generado desde el commit de merge `789cf939`.~~
     - Validación manual pendiente: probar el bloqueo de construcción en el Overworld, las cinco etapas cinematográficas, la transición dimensional y llegada en `orbiscraft:space` a Y=1500, renderizado durante todo el ascenso, y preservación de pasajeros/inventarios tras un reinicio.
 
 El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al terminar, la estructura y sus ocupantes se trasladan a `orbiscraft:space` y el anclaje queda en Y=1500; en el Overworld no se pueden colocar bloques desde Y=1500. El mapa de destinos llega en la fase 5.
