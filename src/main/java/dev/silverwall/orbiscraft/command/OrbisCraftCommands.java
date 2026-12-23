@@ -5,10 +5,9 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.Locale;
 
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipAscentSavedData;
@@ -380,170 +379,132 @@ public final class OrbisCraftCommands {
                         })
                 )
                 .then(Commands.literal("move")
-                        .then(Commands.argument("body", StringArgumentType.word())
-                                .then(Commands.literal("size")
-                                        .then(Commands.argument("size", DoubleArgumentType.doubleArg(0.1D, 200.0D))
-                                                .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
-                                                        .executes(context -> {
-                                                            CommandSourceStack source = context.getSource();
-                                                            if (!canManageSpace(source)) {
-                                                                source.sendFailure(Component.literal("Solo los operadores pueden ajustar el cielo."));
-                                                                return 0;
-                                                            }
-                                                            SpaceCelestialManager.Body body = parseSpaceBody(
-                                                                    source, StringArgumentType.getString(context, "body"));
-                                                            if (body == null) {
-                                                                return 0;
-                                                            }
-                                                            SpaceCelestialManager.Pose current = SpaceCelestialManager.current(
-                                                                    body, source.getServer().overworld().getGameTime());
-                                                            SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
-                                                                    current.yaw(),
-                                                                    current.pitch(),
-                                                                    (float) DoubleArgumentType.getDouble(context, "size"),
-                                                                    current.spin()
-                                                            );
-                                                            return applySpaceMove(source, body, target,
-                                                                    IntegerArgument.getInteger(context, "durationTicks"));
-                                                        })
-                                                )
-                                        )
+                        .then(spaceBodyCommand(SpaceCelestialManager.Body.EARTH))
+                        .then(spaceBodyCommand(SpaceCelestialManager.Body.MOON))
+                        .then(spaceBodyCommand(SpaceCelestialManager.Body.SUN))
+                );
+    }
+
+    /**
+     * Minecraft 26.4 requires serializable native command arguments. The body
+     * is therefore a literal node (earth/moon/sun), not a Brigadier string argument.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> spaceBodyCommand(
+            SpaceCelestialManager.Body body
+    ) {
+        return Commands.literal(body.id())
+                .then(Commands.literal("size")
+                        .then(Commands.argument("size", DoubleArgument.doubleArg(0.1D, 200.0D))
+                                .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
+                                        .executes(context -> {
+                                            CommandSourceStack source = context.getSource();
+                                            SpaceCelestialManager.Pose current = currentSpacePose(source, body);
+                                            SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
+                                                    current.yaw(),
+                                                    current.pitch(),
+                                                    (float) DoubleArgument.getDouble(context, "size"),
+                                                    current.spin()
+                                            );
+                                            return applySpaceMove(source, body, target,
+                                                    IntegerArgument.getInteger(context, "durationTicks"));
+                                        })
                                 )
-                                .then(Commands.literal("pos")
-                                        .then(Commands.argument("yaw", DoubleArgumentType.doubleArg(-3600.0D, 3600.0D))
-                                                .then(Commands.argument("pitch", DoubleArgumentType.doubleArg(-90.0D, 90.0D))
-                                                        .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
-                                                                .executes(context -> {
-                                                                    CommandSourceStack source = context.getSource();
-                                                                    if (!canManageSpace(source)) {
-                                                                        source.sendFailure(Component.literal("Solo los operadores pueden ajustar el cielo."));
-                                                                        return 0;
-                                                                    }
-                                                                    SpaceCelestialManager.Body body = parseSpaceBody(
-                                                                            source, StringArgumentType.getString(context, "body"));
-                                                                    if (body == null) {
-                                                                        return 0;
-                                                                    }
-                                                                    SpaceCelestialManager.Pose current = SpaceCelestialManager.current(
-                                                                            body, source.getServer().overworld().getGameTime());
-                                                                    SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
-                                                                            (float) DoubleArgumentType.getDouble(context, "yaw"),
-                                                                            (float) DoubleArgumentType.getDouble(context, "pitch"),
-                                                                            current.size(),
-                                                                            current.spin()
-                                                                    );
-                                                                    return applySpaceMove(source, body, target,
-                                                                            IntegerArgument.getInteger(context, "durationTicks"));
-                                                                })
-                                                        )
-                                                )
-                                        )
-                                )
-                                .then(Commands.literal("by")
-                                        .then(Commands.argument("yawOffset", DoubleArgumentType.doubleArg(-3600.0D, 3600.0D))
-                                                .then(Commands.argument("pitchOffset", DoubleArgumentType.doubleArg(-180.0D, 180.0D))
-                                                        .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
-                                                                .executes(context -> {
-                                                                    CommandSourceStack source = context.getSource();
-                                                                    if (!canManageSpace(source)) {
-                                                                        source.sendFailure(Component.literal("Solo los operadores pueden ajustar el cielo."));
-                                                                        return 0;
-                                                                    }
-                                                                    SpaceCelestialManager.Body body = parseSpaceBody(
-                                                                            source, StringArgumentType.getString(context, "body"));
-                                                                    if (body == null) {
-                                                                        return 0;
-                                                                    }
-                                                                    SpaceCelestialManager.Pose current = SpaceCelestialManager.current(
-                                                                            body, source.getServer().overworld().getGameTime());
-                                                                    SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
-                                                                            current.yaw() + (float) DoubleArgumentType.getDouble(context, "yawOffset"),
-                                                                            current.pitch() + (float) DoubleArgumentType.getDouble(context, "pitchOffset"),
-                                                                            current.size(),
-                                                                            current.spin()
-                                                                    );
-                                                                    return applySpaceMove(source, body, target,
-                                                                            IntegerArgument.getInteger(context, "durationTicks"));
-                                                                })
-                                                        )
-                                                )
-                                        )
-                                )
-                                .then(Commands.literal("here")
+                        )
+                )
+                .then(Commands.literal("pos")
+                        .then(Commands.argument("yaw", DoubleArgument.doubleArg(-3600.0D, 3600.0D))
+                                .then(Commands.argument("pitch", DoubleArgument.doubleArg(-90.0D, 90.0D))
                                         .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
                                                 .executes(context -> {
                                                     CommandSourceStack source = context.getSource();
-                                                    if (!canManageSpace(source)) {
-                                                        source.sendFailure(Component.literal("Solo los operadores pueden ajustar el cielo."));
-                                                        return 0;
-                                                    }
-                                                    if (!(source.getEntity() instanceof ServerPlayer player)) {
-                                                        source.sendFailure(Component.literal("Este comando necesita que lo ejecute un jugador."));
-                                                        return 0;
-                                                    }
-                                                    SpaceCelestialManager.Body body = parseSpaceBody(
-                                                            source, StringArgumentType.getString(context, "body"));
-                                                    if (body == null) {
-                                                        return 0;
-                                                    }
-                                                    var look = player.getLookAngle();
-                                                    float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
-                                                    float pitch = (float) Math.toDegrees(Math.asin(
-                                                            -Math.max(-1.0D, Math.min(1.0D, look.y))));
-                                                    SpaceCelestialManager.Pose current = SpaceCelestialManager.current(
-                                                            body, source.getServer().overworld().getGameTime());
+                                                    SpaceCelestialManager.Pose current = currentSpacePose(source, body);
                                                     SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
-                                                            yaw, pitch, current.size(), current.spin());
+                                                            (float) DoubleArgument.getDouble(context, "yaw"),
+                                                            (float) DoubleArgument.getDouble(context, "pitch"),
+                                                            current.size(),
+                                                            current.spin()
+                                                    );
                                                     return applySpaceMove(source, body, target,
                                                             IntegerArgument.getInteger(context, "durationTicks"));
                                                 })
                                         )
                                 )
-                                .then(Commands.literal("spin")
-                                        .then(Commands.argument("degrees", DoubleArgumentType.doubleArg(-36000.0D, 36000.0D))
-                                                .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
-                                                        .executes(context -> {
-                                                            CommandSourceStack source = context.getSource();
-                                                            if (!canManageSpace(source)) {
-                                                                source.sendFailure(Component.literal("Solo los operadores pueden ajustar el cielo."));
-                                                                return 0;
-                                                            }
-                                                            SpaceCelestialManager.Body body = parseSpaceBody(
-                                                                    source, StringArgumentType.getString(context, "body"));
-                                                            if (body == null) {
-                                                                return 0;
-                                                            }
-                                                            SpaceCelestialManager.Pose current = SpaceCelestialManager.current(
-                                                                    body, source.getServer().overworld().getGameTime());
-                                                            SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
-                                                                    current.yaw(),
-                                                                    current.pitch(),
-                                                                    current.size(),
-                                                                    (float) DoubleArgumentType.getDouble(context, "degrees")
-                                                            );
-                                                            return applySpaceMove(source, body, target,
-                                                                    IntegerArgument.getInteger(context, "durationTicks"));
-                                                        })
-                                                )
+                        )
+                )
+                .then(Commands.literal("by")
+                        .then(Commands.argument("yawOffset", DoubleArgument.doubleArg(-3600.0D, 3600.0D))
+                                .then(Commands.argument("pitchOffset", DoubleArgument.doubleArg(-180.0D, 180.0D))
+                                        .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
+                                                .executes(context -> {
+                                                    CommandSourceStack source = context.getSource();
+                                                    SpaceCelestialManager.Pose current = currentSpacePose(source, body);
+                                                    SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
+                                                            current.yaw() + (float) DoubleArgument.getDouble(context, "yawOffset"),
+                                                            current.pitch() + (float) DoubleArgument.getDouble(context, "pitchOffset"),
+                                                            current.size(),
+                                                            current.spin()
+                                                    );
+                                                    return applySpaceMove(source, body, target,
+                                                            IntegerArgument.getInteger(context, "durationTicks"));
+                                                })
                                         )
                                 )
-                                .then(Commands.literal("reset")
+                        )
+                )
+                .then(Commands.literal("here")
+                        .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
+                                .executes(context -> {
+                                    CommandSourceStack source = context.getSource();
+                                    if (!(source.getEntity() instanceof ServerPlayer player)) {
+                                        source.sendFailure(Component.literal(
+                                                "Este comando necesita que lo ejecute un jugador."));
+                                        return 0;
+                                    }
+                                    var look = player.getLookAngle();
+                                    float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
+                                    float pitch = (float) Math.toDegrees(Math.asin(
+                                            -Math.max(-1.0D, Math.min(1.0D, look.y))));
+                                    SpaceCelestialManager.Pose current = currentSpacePose(source, body);
+                                    SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
+                                            yaw, pitch, current.size(), current.spin());
+                                    return applySpaceMove(source, body, target,
+                                            IntegerArgument.getInteger(context, "durationTicks"));
+                                })
+                        )
+                )
+                .then(Commands.literal("spin")
+                        .then(Commands.argument("degrees", DoubleArgument.doubleArg(-36000.0D, 36000.0D))
+                                .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
                                         .executes(context -> {
                                             CommandSourceStack source = context.getSource();
-                                            if (!canManageSpace(source)) {
-                                                source.sendFailure(Component.literal("Solo los operadores pueden ajustar el cielo."));
-                                                return 0;
-                                            }
-                                            SpaceCelestialManager.Body body = parseSpaceBody(
-                                                    source, StringArgumentType.getString(context, "body"));
-                                            if (body == null) {
-                                                return 0;
-                                            }
-                                            return applySpaceMove(source, body, body.defaultPose(), 100);
+                                            SpaceCelestialManager.Pose current = currentSpacePose(source, body);
+                                            SpaceCelestialManager.Pose target = new SpaceCelestialManager.Pose(
+                                                    current.yaw(),
+                                                    current.pitch(),
+                                                    current.size(),
+                                                    (float) DoubleArgument.getDouble(context, "degrees")
+                                            );
+                                            return applySpaceMove(source, body, target,
+                                                    IntegerArgument.getInteger(context, "durationTicks"));
                                         })
                                 )
                         )
+                )
+                .then(Commands.literal("reset")
+                        .executes(context -> applySpaceMove(
+                                context.getSource(),
+                                body,
+                                body.defaultPose(),
+                                100
+                        ))
                 );
+    }
+
+    private static SpaceCelestialManager.Pose currentSpacePose(
+            CommandSourceStack source,
+            SpaceCelestialManager.Body body
+    ) {
+        return SpaceCelestialManager.current(body, source.getServer().overworld().getGameTime());
     }
 
     private static boolean canManageSpace(CommandSourceStack source) {
@@ -553,20 +514,16 @@ public final class OrbisCraftCommands {
         return source.getEntity() == null;
     }
 
-    private static SpaceCelestialManager.Body parseSpaceBody(CommandSourceStack source, String name) {
-        SpaceCelestialManager.Body body = SpaceCelestialManager.body(name);
-        if (body == null) {
-            source.sendFailure(Component.literal("Astro desconocido. Usa earth, moon o sun."));
-        }
-        return body;
-    }
-
     private static int applySpaceMove(
             CommandSourceStack source,
             SpaceCelestialManager.Body body,
             SpaceCelestialManager.Pose target,
             int durationTicks
     ) {
+        if (!canManageSpace(source)) {
+            source.sendFailure(Component.literal("Solo los operadores pueden ajustar el cielo."));
+            return 0;
+        }
         SpaceCelestialManager.move(source.getServer(), body, target, durationTicks);
         source.sendSuccess(() -> Component.literal(String.format(
                 Locale.ROOT,
