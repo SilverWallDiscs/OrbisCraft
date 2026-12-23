@@ -136,20 +136,10 @@ public final class SpaceCelestialManager {
         return from + (to - from) * progress;
     }
 
-    private static Pose poseFromDirection(float x, float y, float z, float size) {
-        double length = Math.sqrt(x * x + y * y + z * z);
-        double nx = x / length;
-        double ny = y / length;
-        double nz = z / length;
-        float yaw = (float) Math.toDegrees(Math.atan2(-nx, nz));
-        float pitch = (float) Math.toDegrees(Math.asin(-Math.max(-1.0, Math.min(1.0, ny))));
-        return new Pose(normalizeYaw(yaw), pitch, size, 0.0F);
-    }
-
     public enum Body {
-        SUN("sun", poseFromDirection(-0.36F, 0.32F, 0.87F, 4.8F)),
-        EARTH("earth", poseFromDirection(0.05F, -0.40F, 0.91F, 11.2F)),
-        MOON("moon", poseFromDirection(0.82F, 0.18F, 0.50F, 2.8F));
+        SUN("sun", new Pose(22.48F, -18.77F, 4.80F, 0.00F)),
+        EARTH("earth", new Pose(0.00F, 90.00F, 140.00F, -87.00F)),
+        MOON("moon", new Pose(-38.40F, -11.55F, 12.00F, 0.00F));
 
         private final String id;
         private final Pose defaultPose;
