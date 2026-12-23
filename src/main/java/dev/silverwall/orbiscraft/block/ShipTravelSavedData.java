@@ -547,14 +547,18 @@ public final class ShipTravelSavedData extends SavedData {
         if (!hasRecord) {
             return;
         }
-        ShipTravelPayload payload = new ShipTravelPayload(
-                active,
-                sourceDimension,
-                destinationDimension,
-                elapsedTicks,
-                durationTicks,
-                phase
-        );
+        // Players left behind in the source world must only clear the travel HUD.
+        // The arrival cinematic is sent separately to the exact UUIDs transferred.
+        ShipTravelPayload payload = "COMPLETE".equals(phase)
+                ? new ShipTravelPayload(false, "", "", 0L, 0L, "IDLE")
+                : new ShipTravelPayload(
+                        active,
+                        sourceDimension,
+                        destinationDimension,
+                        elapsedTicks,
+                        durationTicks,
+                        phase
+                );
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (isInDimension(player, sourceDimension)) {
                 ServerPlayNetworking.send(player, payload);
