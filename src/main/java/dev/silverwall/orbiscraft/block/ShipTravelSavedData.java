@@ -87,9 +87,8 @@ public final class ShipTravelSavedData extends SavedData {
     }
 
     /**
-     * Starts an operator-only simulated trip used to verify save/recovery.
-     * Actual ship movement and the launch cinematic will call this same
-     * persistent record from the ship controller in a later roadmap phase.
+     * Starts a destination-preflighted cinematic trip. The durable timer drives
+     * both the visual journey now and the later dimension-transfer phase.
      */
     public boolean beginSimulation(
             String sourceDimension,
@@ -114,6 +113,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.elapsedTicks = 0L;
         this.durationTicks = durationTicks;
         this.lastCheckpointSecond = -1L;
+        this.lastBroadcastSecond = Long.MIN_VALUE;
         setDirty();
         return true;
     }
@@ -148,6 +148,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.elapsedTicks = 0L;
         this.durationTicks = 0L;
         this.lastCheckpointSecond = 0L;
+        this.lastBroadcastSecond = Long.MIN_VALUE;
         setDirty();
     }
 
@@ -278,6 +279,7 @@ public final class ShipTravelSavedData extends SavedData {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ShipTravelSavedData data = get(server);
+            data.tick(server);
             data.sendToPlayer(handler.getPlayer());
             if (data.hasRecord && data.active && isInDimension(handler.getPlayer(), data.sourceDimension)) {
                 handler.getPlayer().sendSystemMessage(
