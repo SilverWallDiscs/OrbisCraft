@@ -271,7 +271,7 @@ ci.cancel();
     - ~~Añadir tickets temporales para los chunks donde aparecerán los ocupantes, sin cargar chunks permanentemente.~~ Implementado.
     - ~~Trasladar a los jugadores solo después de confirmar la copia durable de la nave, usando el teletransporte servidor-servidor para mantener la conexión y sincronizar a los clientes.~~ Implementado.
     - ~~Clonar vehículos con pasajeros jugadores sin serializar ni duplicar al jugador; restablecer los pasajeros en los vehículos clonados del destino.~~ Implementado.
-    - Build y CI de `0.18.0+26.4` pendientes de aprobación; validación manual del usuario pendiente.
+    - ~~`./gradlew build` y CI aprobadas en push #412 y pull request #413 (Java 25); artefacto `orbiscraft-0.18.0-26.4` generado.~~ Validación manual del usuario pendiente.
   - **4.9.3 Cinemática de cambio de dimensión:** captura A-E, pantalla de transición y llegada; restaurar la cámara/HUD incluso si la transferencia falla o el usuario se desconecta.
   - **4.9.4 Recuperación y estabilidad:** reanudar viajes al reiniciar sin duplicar bloques, inventarios, entidades ni jugadores; validar diez viajes consecutivos entre los dos destinos fijos.
 
