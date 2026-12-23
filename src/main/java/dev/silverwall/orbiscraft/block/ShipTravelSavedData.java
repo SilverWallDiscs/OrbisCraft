@@ -186,6 +186,7 @@ public final class ShipTravelSavedData extends SavedData {
         }
 
         boolean wasActive = active;
+        String previousPhase = phase;
         long currentElapsed = Math.max(0L, server.overworld().getGameTime() - startGameTime);
         currentElapsed = Math.min(currentElapsed, durationTicks);
         boolean elapsedChanged = currentElapsed != elapsedTicks;
@@ -209,7 +210,8 @@ public final class ShipTravelSavedData extends SavedData {
         }
 
         // Keep progress network traffic to one packet per second, plus phase changes.
-        if (wasActive != active || currentSecond != lastBroadcastSecond) {
+        if (wasActive != active || !phase.equals(previousPhase)
+                || currentSecond != lastBroadcastSecond) {
             syncNow(server);
         }
 
