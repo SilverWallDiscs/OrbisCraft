@@ -106,7 +106,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.1+26.4 con validación manual pendiente; la transferencia segura y la recuperación siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.2+26.4 con validación manual pendiente; la transferencia segura y la recuperación siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -176,6 +176,7 @@ ci.cancel();
     - ~~Emitir llamas y humo desde cada propulsor siguiendo la misma curva de ascenso.~~
     - ~~Añadir comandos de operador para iniciar y detener la vista previa; al detenerla, restaurar el render original sin cambiar bloques ni inventarios.~~
     - Validación manual pendiente: despegue desde cero, movimiento fluido hasta la altura final, humo/llamas en todos los propulsores, prueba multijugador y restauración exacta al detener.
+    - **Corrección 0.14.2:** corregir el descriptor de `BlockStateModel` en el `@WrapOperation` de `SectionCompiler`; el paquete correcto es `net.minecraft.client.renderer.block.dispatch`.
     - Cámara de observación: la cámara del jugador no sigue automáticamente a la nave; confirmar el encuadre desde tierra y revisar si hace falta un bloqueo de cámara dedicado.
   - **4.7.4 Transición segura**: cubrir el último fotograma, transferir la nave real con inventarios y entidades, y retirar la réplica.
   - **4.7.5 Recuperación**: reanudar o revertir el proceso tras reinicios sin duplicar la nave.
@@ -237,4 +238,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la subfase 4.7.3: comprobar el despegue continuo, la ocultación de la nave de origen, partículas en todos los propulsores, sincronización multijugador y restauración con el comando de parada. Después implementar la transferencia segura de 4.7.4. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
+Validar manualmente la subfase 4.7.3 en 0.14.2+26.4: comprobar que el mundo abre sin el error de `SectionCompiler`, el despegue continuo, la ocultación de la nave de origen, partículas en todos los propulsores, sincronización multijugador y restauración con el comando de parada. Después implementar la transferencia segura de 4.7.4. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
