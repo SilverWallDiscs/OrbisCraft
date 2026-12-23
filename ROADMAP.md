@@ -169,7 +169,7 @@ ci.cancel();
     - ~~Evitar recursión del renderizador de la plataforma de lanzamiento: su modelo ya se dibuja como bloque y su `BlockEntityRenderer` no se vuelve a invocar desde la réplica.~~
     - ~~Enviar UUID de entidades de la nave y dibujar sus estados visuales en la réplica sin insertarlas ni duplicarlas en el mundo.~~
     - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: comparación de forma/orientaciones, cofres e inventarios, bloques con entidad, entidades, ausencia de recursión/crash, multijugador y confirmación de que la nave original no se modifica.~~
-  - **4.7.3 Ascenso cinematográfico (0.14.0+26.4)**:
+  - **4.7.3 Ascenso cinematográfico (0.14.2+26.4)**:
     - ~~Sincronizar inicio, duración y altura desde el servidor mediante un payload versionado; los jugadores que se conectan durante el ascenso reciben el progreso correcto.~~
     - ~~Aplicar una transformación vertical de grupo interpolada por fotograma con curva smoothstep; la nave completa sube continuamente sin teletransportar bloques reales.~~
     - ~~Ocultar la geometría original, los bloques con entidad y las entidades originales mientras se muestra la réplica elevada.~~
