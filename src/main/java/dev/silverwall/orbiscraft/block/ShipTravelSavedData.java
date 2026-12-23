@@ -272,7 +272,8 @@ public final class ShipTravelSavedData extends SavedData {
 
         boolean wasActive = active;
         String previousPhase = phase;
-        long currentElapsed = Math.max(0L, server.overworld().getGameTime() - startGameTime);
+        long currentElapsed = Math.max(elapsedTicks,
+                Math.max(0L, server.overworld().getGameTime() - startGameTime));
         currentElapsed = Math.min(currentElapsed, durationTicks);
         boolean elapsedChanged = currentElapsed != elapsedTicks;
         if (elapsedChanged) {
