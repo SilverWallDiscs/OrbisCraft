@@ -48,6 +48,9 @@ public final class ShipBlueprint {
             new TicketType(12000L, TicketType.FLAG_LOADING);
     private static final Map<MinecraftServer, RecoveryTicketState> RECOVERY_TICKETS =
             new WeakHashMap<>();
+    private static final Map<MinecraftServer, Boolean> ASYNC_RECOVERY_PENDING = new WeakHashMap<>();
+    private static final Map<MinecraftServer, MaterializationRecovery> COMPLETED_RECOVERIES = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Long> RECOVERY_RETRY_AT = new WeakHashMap<>();
     // Avoid spilling container contents or running intermediate shape updates
     // that detach signs and other attached blocks during an atomic structure move.
     private static final int SHIP_TRANSFER_BLOCK_UPDATE_FLAGS =
@@ -503,9 +506,21 @@ public final class ShipBlueprint {
      * The commit phase is completed idempotently only after the destination is verified.
      */
     public static MaterializationRecovery recoverMaterialization(MinecraftServer server) {
+        MaterializationRecovery completed = COMPLETED_RECOVERIES.remove(server);
+        if (completed != null) {
+            return completed;
+        }
+
         ShipMaterializationSavedData journal = ShipMaterializationSavedData.get(server);
         if (!journal.isActive()) {
             return MaterializationRecovery.NONE;
+        }
+        if (ASYNC_RECOVERY_PENDING.containsKey(server)) {
+            return MaterializationRecovery.WAITING;
+        }
+        Long retryAt = RECOVERY_RETRY_AT.get(server);
+        if (retryAt != null && server.overworld().getGameTime() < retryAt) {
+            return MaterializationRecovery.WAITING;
         }
 
         ServerLevel sourceLevel = findLevel(server, journal.sourceDimension());
@@ -527,14 +542,108 @@ public final class ShipBlueprint {
             return MaterializationRecovery.WAITING;
         }
 
+        if (sourceLevel != destinationLevel) {
+            boolean committing = "COMMITTING_SOURCE_REMOVAL".equals(journal.phase());
+            if (committing) {
+                if (!verifyAndRemoveSource(sourceLevel, destinationLevel, journal)) {
+                    releaseRecoveryTickets(server, tickets);
+                    return MaterializationRecovery.WAITING;
+                }
+                OrbisCraft.LOGGER.info(
+                        "Ship transfer recovery: source removal is verified; scheduling asynchronous source persistence."
+                );
+                ASYNC_RECOVERY_PENDING.put(server, true);
+                flushLevelAsync(sourceLevel).whenComplete((ignored, error) ->
+                        server.execute(() -> {
+                            try {
+                                if (error != null) {
+                                    OrbisCraft.LOGGER.error(
+                                            "Ship transfer recovery: source persistence failed; commit journal retained.",
+                                            error
+                                    );
+                                    RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
+                                    return;
+                                }
+                                ShipTravelSavedData.get(server).markTransferCommitted(
+                                        server,
+                                        journal.sourceDimension(),
+                                        journal.sourceAnchor(),
+                                        journal.destinationDimension(),
+                                        journal.destinationAnchor(),
+                                        journal.blockCount(),
+                                        journal.blockEntityCount(),
+                                        journal.entityCount()
+                                );
+                                journal.clear();
+                                server.getDataStorage().saveAndJoin();
+                                COMPLETED_RECOVERIES.put(
+                                        server,
+                                        MaterializationRecovery.CROSS_DIMENSION_COMMITTED
+                                );
+                                RECOVERY_RETRY_AT.remove(server);
+                                OrbisCraft.LOGGER.info(
+                                        "Ship transfer recovery: cross-dimension commit persisted successfully."
+                                );
+                            } catch (RuntimeException exception) {
+                                OrbisCraft.LOGGER.error(
+                                        "Ship transfer recovery: could not finalize the committed transfer.",
+                                        exception
+                                );
+                                RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
+                            } finally {
+                                ASYNC_RECOVERY_PENDING.remove(server);
+                                releaseRecoveryTickets(server, tickets);
+                            }
+                        }));
+            } else {
+                // COPY/CLONING are safe to undo because the original ship still exists.
+                if (!rollbackMaterialization(destinationLevel, journal)) {
+                    releaseRecoveryTickets(server, tickets);
+                    return MaterializationRecovery.WAITING;
+                }
+                OrbisCraft.LOGGER.info(
+                        "Ship transfer recovery: rolled back the incomplete destination copy; scheduling asynchronous persistence."
+                );
+                ASYNC_RECOVERY_PENDING.put(server, true);
+                flushLevelAsync(destinationLevel).whenComplete((ignored, error) ->
+                        server.execute(() -> {
+                            try {
+                                if (error != null) {
+                                    OrbisCraft.LOGGER.error(
+                                            "Ship transfer recovery: rollback persistence failed; recovery journal retained.",
+                                            error
+                                    );
+                                    RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
+                                    return;
+                                }
+                                journal.clear();
+                                server.getDataStorage().saveAndJoin();
+                                COMPLETED_RECOVERIES.put(server, MaterializationRecovery.ROLLED_BACK);
+                                RECOVERY_RETRY_AT.remove(server);
+                                OrbisCraft.LOGGER.info(
+                                        "Ship transfer recovery: incomplete copy safely rolled back and persisted."
+                                );
+                            } catch (RuntimeException exception) {
+                                OrbisCraft.LOGGER.error(
+                                        "Ship transfer recovery: could not clear the rolled-back journal.",
+                                        exception
+                                );
+                                RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
+                            } finally {
+                                ASYNC_RECOVERY_PENDING.remove(server);
+                                releaseRecoveryTickets(server, tickets);
+                            }
+                        }));
+            }
+            return MaterializationRecovery.WAITING;
+        }
+
         try {
             if ("COMMITTING_SOURCE_REMOVAL".equals(journal.phase())) {
                 if (!completeMaterialization(sourceLevel, destinationLevel, journal)) {
                     return MaterializationRecovery.WAITING;
                 }
-                return sourceLevel == destinationLevel
-                        ? MaterializationRecovery.COMMITTED
-                        : MaterializationRecovery.CROSS_DIMENSION_COMMITTED;
+                return MaterializationRecovery.COMMITTED;
             }
 
             // COPY and CLONING are safe to undo: source blocks and source entities remain intact.
