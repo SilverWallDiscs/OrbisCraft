@@ -68,6 +68,8 @@ public final class ShipTravelSavedData extends SavedData {
     private long lastBroadcastSecond = Long.MIN_VALUE;
     private boolean transferPending;
     private long transferStartedNanos;
+    private ServerLevel pendingDestinationLevel;
+    private List<ChunkPos> pendingTicketedChunks = List.of();
 
     public ShipTravelSavedData() {
         this(false, false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO, 0L, 0L, 0L);
@@ -131,6 +133,9 @@ public final class ShipTravelSavedData extends SavedData {
         this.lastCheckpointSecond = -1L;
         this.lastBroadcastSecond = Long.MIN_VALUE;
         this.transferPending = false;
+        this.transferStartedNanos = 0L;
+        this.pendingDestinationLevel = null;
+        this.pendingTicketedChunks = List.of();
         setDirty();
         return true;
     }
@@ -261,6 +266,9 @@ public final class ShipTravelSavedData extends SavedData {
         transferPending = true;
         transferStartedNanos = System.nanoTime();
         List<ChunkPos> ticketedChunks = plan.requiredChunks();
+        pendingDestinationLevel = destinationLevel;
+        pendingTicketedChunks = List.copyOf(ticketedChunks);
+        long chunkLoadStartedNanos = transferStartedNanos;
         List<CompletableFuture<?>> loading = new ArrayList<>(ticketedChunks.size());
         OrbisCraft.LOGGER.info(
                 "Ship transfer: requesting {} destination chunks using temporary tickets.",
@@ -283,7 +291,7 @@ public final class ShipTravelSavedData extends SavedData {
 
         CompletableFuture.allOf(loading.toArray(CompletableFuture[]::new))
                 .whenComplete((ignored, error) -> {
-                    long chunkLoadMillis = (System.nanoTime() - transferStartedNanos) / 1_000_000L;
+                    long chunkLoadMillis = (System.nanoTime() - chunkLoadStartedNanos) / 1_000_000L;
                     server.execute(() -> {
                         try {
                             OrbisCraft.LOGGER.info(
@@ -350,13 +358,7 @@ public final class ShipTravelSavedData extends SavedData {
                                         "message.orbiscraft.ship.travel.transfer_generic_failure"));
                             }
                         } finally {
-                            for (ChunkPos chunkPos : ticketedChunks) {
-                                destinationLevel.getChunkSource().removeTicketWithRadius(
-                                        LANDING_TRANSFER_TICKET,
-                                        chunkPos,
-                                        0
-                                );
-                            }
+                            releasePendingTickets();
                             transferPending = false;
                             transferStartedNanos = 0L;
                         }
@@ -368,6 +370,7 @@ public final class ShipTravelSavedData extends SavedData {
         if (!active) {
             return;
         }
+        releasePendingTickets();
         active = false;
         phase = "FAILED";
         transferPending = false;
@@ -379,6 +382,21 @@ public final class ShipTravelSavedData extends SavedData {
                 Component.translatable("message.orbiscraft.ship.travel.transfer_failed", reason),
                 false
         );
+    }
+
+    private void releasePendingTickets() {
+        ServerLevel destinationLevel = pendingDestinationLevel;
+        if (destinationLevel != null) {
+            for (ChunkPos chunkPos : pendingTicketedChunks) {
+                destinationLevel.getChunkSource().removeTicketWithRadius(
+                        LANDING_TRANSFER_TICKET,
+                        chunkPos,
+                        0
+                );
+            }
+        }
+        pendingTicketedChunks = List.of();
+        pendingDestinationLevel = null;
     }
 
     /**
