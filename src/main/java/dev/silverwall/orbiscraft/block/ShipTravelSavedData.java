@@ -263,7 +263,15 @@ public final class ShipTravelSavedData extends SavedData {
     ) {
         Map<UUID, ShipPlayerTransfer.Snapshot> merged = new LinkedHashMap<>();
         for (ShipPlayerTransfer.Snapshot previous : playerSnapshots) {
-            if (server.getPlayerList().getPlayer(previous.playerId()) == null) {
+            ServerPlayer current = server.getPlayerList().getPlayer(previous.playerId());
+            boolean stillRidingCapturedVehicle = current != null
+                    && previous.vehicleId() != null
+                    && current.getVehicle() != null
+                    && previous.vehicleId().equals(current.getVehicle().getUUID());
+            if (current == null || stillRidingCapturedVehicle) {
+                // Vehicle passenger trees remain at their source pose while the
+                // replica moves; keep their launch snapshot and reattach them to
+                // the cloned vehicle after the dimension transfer.
                 merged.put(previous.playerId(), previous);
             }
         }
