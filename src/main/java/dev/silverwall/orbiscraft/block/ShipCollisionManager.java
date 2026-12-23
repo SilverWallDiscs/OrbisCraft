@@ -98,7 +98,7 @@ public final class ShipCollisionManager {
         ServerShip active = SERVER_SHIPS.get(level.getServer());
         if (active == null
                 || !active.payload().dimension().equals(level.dimension().identifier().toString())
-                || !isNearMovingSurface(level, player, active.payload(), active.lift())) {
+                || !isNearMovingCollision(level, player, active.payload(), active.lift())) {
             return;
         }
 
@@ -109,22 +109,23 @@ public final class ShipCollisionManager {
         }
     }
 
-    private static boolean isNearMovingSurface(
+    private static boolean isNearMovingCollision(
             ServerLevel level,
             ServerPlayer player,
             ShipReplicaPayload payload,
             double lift
     ) {
         AABB playerBox = player.getBoundingBox();
+        AABB proximityBox = playerBox.inflate(0.22);
         boolean[] touching = {false};
         for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
             var pos = payload.anchor().offset(block.relativePos());
             double blockX = pos.getX();
             double blockY = pos.getY();
             double blockZ = pos.getZ();
-            if (playerBox.maxX <= blockX || playerBox.minX >= blockX + 1.0
-                    || playerBox.maxY <= blockY + lift || playerBox.minY >= blockY + lift + 1.0
-                    || playerBox.maxZ <= blockZ || playerBox.minZ >= blockZ + 1.0
+            if (proximityBox.maxX <= blockX || proximityBox.minX >= blockX + 1.0
+                    || proximityBox.maxY <= blockY + lift || proximityBox.minY >= blockY + lift + 1.0
+                    || proximityBox.maxZ <= blockZ || proximityBox.minZ >= blockZ + 1.0
                     || !level.hasChunkAt(pos)) {
                 continue;
             }
@@ -137,20 +138,15 @@ public final class ShipCollisionManager {
                 if (touching[0]) {
                     return;
                 }
-                double surfaceMinX = blockX + minX;
-                double surfaceMaxX = blockX + maxX;
-                double surfaceMinZ = blockZ + minZ;
-                double surfaceMaxZ = blockZ + maxZ;
-                if (surfaceMaxX <= playerBox.minX || surfaceMinX >= playerBox.maxX
-                        || surfaceMaxZ <= playerBox.minZ || surfaceMinZ >= playerBox.maxZ) {
-                    return;
-                }
-
-                double surfaceTop = blockY + maxY + lift;
-                double gap = playerBox.minY - surfaceTop;
-                if (gap >= -0.85 && gap <= 0.35 && playerBox.maxY > surfaceTop) {
-                    touching[0] = true;
-                }
+                AABB movingBox = new AABB(
+                        blockX + minX,
+                        blockY + minY + lift,
+                        blockZ + minZ,
+                        blockX + maxX,
+                        blockY + maxY + lift,
+                        blockZ + maxZ
+                );
+                touching[0] = movingBox.intersects(proximityBox);
             });
             if (touching[0]) {
                 return true;
@@ -265,6 +261,7 @@ public final class ShipCollisionManager {
 
         ShipReplicaPayload payload = active.payload();
         double lift = active.lift();
+        AABB searchBox = movementQueryBox(source, queryBox);
         CollisionContext context = CollisionContext.of(source);
         List<VoxelShape> collisions = new ArrayList<>();
         for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
@@ -272,9 +269,9 @@ public final class ShipCollisionManager {
             double blockX = sourcePos.getX();
             double blockY = sourcePos.getY() + lift;
             double blockZ = sourcePos.getZ();
-            if (queryBox.maxX <= blockX || queryBox.minX >= blockX + 1.0
-                    || queryBox.maxY <= blockY || queryBox.minY >= blockY + 1.0
-                    || queryBox.maxZ <= blockZ || queryBox.minZ >= blockZ + 1.0) {
+            if (searchBox.maxX <= blockX || searchBox.minX >= blockX + 1.0
+                    || searchBox.maxY <= blockY || searchBox.minY >= blockY + 1.0
+                    || searchBox.maxZ <= blockZ || searchBox.minZ >= blockZ + 1.0) {
                 continue;
             }
             if (!level.hasChunkAt(sourcePos)) {
@@ -287,7 +284,7 @@ public final class ShipCollisionManager {
             }
 
             VoxelShape movingShape = localShape.move(blockX, blockY, blockZ);
-            if (movingShape.bounds().intersects(queryBox)) {
+            if (movingShape.bounds().intersects(searchBox)) {
                 collisions.add(movingShape);
             }
         }
@@ -309,6 +306,7 @@ public final class ShipCollisionManager {
             return;
         }
 
+        AABB searchBox = movementQueryBox(source, queryBox);
         Set<CollisionBoundsKey> sourceBounds = new HashSet<>();
         CollisionContext context = CollisionContext.of(source);
         for (ShipReplicaPayload.BlockEntry block : active.payload().blocks()) {
@@ -316,9 +314,9 @@ public final class ShipCollisionManager {
             double x = pos.getX();
             double y = pos.getY();
             double z = pos.getZ();
-            if (queryBox.maxX <= x || queryBox.minX >= x + 1.0
-                    || queryBox.maxY <= y || queryBox.minY >= y + 1.0
-                    || queryBox.maxZ <= z || queryBox.minZ >= z + 1.0
+            if (searchBox.maxX <= x || searchBox.minX >= x + 1.0
+                    || searchBox.maxY <= y || searchBox.minY >= y + 1.0
+                    || searchBox.maxZ <= z || searchBox.minZ >= z + 1.0
                     || !level.hasChunkAt(pos)) {
                 continue;
             }
@@ -328,7 +326,7 @@ public final class ShipCollisionManager {
                 continue;
             }
             AABB bounds = shape.bounds().move(x, y, z);
-            if (bounds.intersects(queryBox)) {
+            if (bounds.intersects(searchBox)) {
                 sourceBounds.add(CollisionBoundsKey.from(bounds));
             }
         }
@@ -336,6 +334,18 @@ public final class ShipCollisionManager {
         if (!sourceBounds.isEmpty()) {
             collisions.removeIf(shape -> sourceBounds.contains(CollisionBoundsKey.from(shape.bounds())));
         }
+    }
+
+    /**
+     * Vanilla may ask for colliders using only the current entity box. Include
+     * the entity's attempted movement and a small contact margin so moving
+     * walls are already present in the list when the player reaches them.
+     */
+    private static AABB movementQueryBox(Entity source, AABB queryBox) {
+        if (source == null) {
+            return queryBox.inflate(0.25);
+        }
+        return queryBox.expandTowards(source.getDeltaMovement()).inflate(0.25);
     }
 
     private static ActiveGeometry activeGeometry(Entity source, Level level) {

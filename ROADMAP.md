@@ -210,6 +210,13 @@ ci.cancel();
       - ~~Sincronizar al servidor la velocidad y el estado de suelo del jugador mediante un paquete cliente-servidor validado contra la superficie activa.~~
       - ~~Mantener las colisiones geométricas de la nave en ambos lados y reservar los teletransportes relativos para la corrección única de jugadores que se conectan tarde o cancelan el ascenso.~~
       - Validación manual pendiente: estabilidad visual sin jittering, saltos y caminata fuera de la cubierta, superficies irregulares, multijugador, cancelación y aterrizaje.
+    - **Corrección 0.15.4+26.4 (colisión continua con paredes, techo y suelo):**
+      - Capturar posición y caja del jugador antes de la física vanilla y resolver su recorrido completo al final del tick.
+      - Convertir el desplazamiento del jugador al marco local de la nave restando el ascenso vertical del mismo tick.
+      - Barrer la caja del jugador contra cada subcaja de las formas de colisión de los bloques; detener el movimiento en el primer contacto y conservar el deslizamiento por los otros ejes.
+      - Permitir el paso por escalones hasta la altura máxima vanilla sin permitir atravesar paredes completas.
+      - Incluir el movimiento intentado en la búsqueda amplia de colisionadores vanilla y validar en servidor contactos laterales además del apoyo superior.
+      - Validación manual pendiente: paredes de cabina, esquinas, techos, puertas, escalones/losas, saltos y multijugador.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
   - La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.

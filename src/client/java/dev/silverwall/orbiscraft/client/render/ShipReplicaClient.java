@@ -42,7 +42,13 @@ public final class ShipReplicaClient {
     }
 
     public static void register() {
-        // Resolve moving-deck contact after vanilla player physics, as Create does.
+        // Capture the local player's start-of-tick position, then resolve
+        // swept collisions after vanilla physics (Create's post-tick pattern).
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (client.player != null && client.level != null && !client.isPaused()) {
+                ShipPlayerCollider.beginTick(client.player, client.level, ACTIVE.payload());
+            }
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != null && client.level != null && !client.isPaused()) {
                 ShipPlayerCollider.tick(client.player, client.level, ACTIVE.payload());
