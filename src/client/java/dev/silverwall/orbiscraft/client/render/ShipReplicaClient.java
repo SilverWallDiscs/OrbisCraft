@@ -111,11 +111,20 @@ public final class ShipReplicaClient {
                 continue;
             }
 
+            var blockEntityRenderer = blockEntityDispatcher.getRenderer(sourceBlockEntity);
+            if (blockEntityRenderer == null) {
+                continue;
+            }
+
+            // The dispatcher requires this flag to exactly match the renderer's
+            // own off-screen policy. Chests are not globally rendered; passing
+            // true unconditionally causes tryExtractRenderState to discard them.
+            boolean globallyRendered = blockEntityRenderer.shouldRenderOffScreen();
             BlockEntityRenderState renderState = blockEntityDispatcher.tryExtractRenderState(
                     sourceBlockEntity,
                     0.0F,
                     null,
-                    true
+                    globallyRendered
             );
             if (renderState == null) {
                 continue;
