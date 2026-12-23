@@ -202,7 +202,14 @@ ci.cancel();
     - ~~Conservar los bloques e inventarios reales en el origen durante el vuelo; retirar la geometría de colisión dinámica al cancelar, aterrizar o desconectar.~~ Implementado y CI aprobada.
     - Validación manual pendiente: jugadores sobre plataformas y superficies irregulares, movimiento lateral/salto, sincronización multijugador, puertas y ausencia de colisiones fantasma al cancelar/aterrizar.
     - **Corrección 0.15.1+26.4:** ~~reemplazar la búsqueda genérica de entidades por la lista autoritativa de jugadores del nivel; ampliar la detección de apoyo a jugadores sobre la huella de la nave, incluidos saltos y cabina; preservar la velocidad vertical ascendente; ampliar la tolerancia al sincronizar incorporaciones tardías.~~ Implementación y CI aprobadas, pero la validación del usuario confirmó que el jugador seguía sin ascender.
-    - **Corrección 0.15.2+26.4:** ~~usar `ServerPlayer.teleportRelative(0, deltaY, 0)` en lugar de modificar solo `setPos`, tanto durante el ascenso como al sincronizar a quienes se conectan tarde; conservar el movimiento horizontal y el salto del jugador. La estructura invisible permanece intacta.~~ Implementación y CI aprobadas; validación manual pendiente.
+    - **Corrección 0.15.2+26.4:** se probaron el teletransporte relativo del servidor y el transporte local del cliente. Ninguna variante eliminó el jittering; quedan sustituidas por la resolución posterior al movimiento de 0.15.3.
+    - **Corrección 0.15.3+26.4 (inspirada en Create):**
+      - Resolver el contacto con la cubierta al final del tick del cliente, después de la física normal del jugador, no antes.
+      - Calcular el cruce real de la superficie durante el desplazamiento vertical usando cada caja de colisión de los `VoxelShape`, respetando escalones, losas y formas parciales.
+      - Conservar el movimiento horizontal y los saltos que ya se separaron de la cubierta; cancelar solo la velocidad descendente cuando la plataforma alcanza los pies.
+      - Sincronizar al servidor la velocidad y el estado de suelo del jugador mediante un paquete cliente-servidor validado contra la superficie activa.
+      - Mantener las colisiones geométricas de la nave en ambos lados y reservar los teletransportes relativos para la corrección única de jugadores que se conectan tarde o cancelan el ascenso.
+      - Validación manual pendiente: estabilidad visual sin jittering, saltos y caminata fuera de la cubierta, superficies irregulares, multijugador, cancelación y aterrizaje.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
   - La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.
@@ -261,4 +268,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la corrección de recuperación 0.14.7+26.4: ejecutar `/orbiscraft ship launch ascent status`, reiniciar el servidor durante el ascenso, volver a consultar el estado y confirmar que los ticks guardados y la réplica continúan desde el mismo progreso; comprobar además que el traslado final ocurre una sola vez y que una nave modificada/destino bloqueado cancela sin tocar el origen. Validar en juego el transporte sincronizado de jugadores en 0.15.2+26.4; mantener la estructura invisible fuera de este arreglo.
+Validar en juego la corrección de recuperación 0.14.7+26.4: ejecutar `/orbiscraft ship launch ascent status`, reiniciar el servidor durante el ascenso, volver a consultar el estado y confirmar que los ticks guardados y la réplica continúan desde el mismo progreso; comprobar además que el traslado final ocurre una sola vez y que una nave modificada/destino bloqueado cancela sin tocar el origen. Validar en juego el resolvedor de contacto 0.15.3+26.4: estabilidad de la cámara y del jugador durante el ascenso, saltos, caminar fuera y regresar a la cubierta, plataformas irregulares, multijugador, cancelación y aterrizaje.

@@ -5,6 +5,7 @@ import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
 import dev.silverwall.orbiscraft.block.ShipReplicaController;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
+import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
 import dev.silverwall.orbiscraft.command.OrbisCraftCommands;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
@@ -19,7 +20,7 @@ import org.slf4j.LoggerFactory;
 
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.15.2+26.4";
+    public static final String VERSION = "0.15.3+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -33,6 +34,7 @@ public final class OrbisCraft implements ModInitializer {
         ShipTravelSavedData.register();
         ShipLaunchSavedData.register();
         ShipReplicaPayload.register();
+        ShipPlayerMotionPayload.register();
         ShipReplicaController.register();
         PlayerAirSystem.register();
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) ->

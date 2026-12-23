@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
 import dev.silverwall.orbiscraft.block.ShipAscentCurve;
 import dev.silverwall.orbiscraft.block.ShipCollisionManager;
+import dev.silverwall.orbiscraft.client.physics.ShipPlayerCollider;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -41,9 +42,10 @@ public final class ShipReplicaClient {
     }
 
     public static void register() {
-        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+        // Resolve moving-deck contact after vanilla player physics, as Create does.
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != null && client.level != null && !client.isPaused()) {
-                ShipCollisionManager.carryClientPlayer(client.player, client.level);
+                ShipPlayerCollider.tick(client.player, client.level, ACTIVE.payload());
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(ShipReplicaPayload.TYPE, (payload, context) ->
@@ -59,6 +61,7 @@ public final class ShipReplicaClient {
         ReplicaIndex next = payload == null || !payload.active() ? EMPTY : createIndex(payload);
         ACTIVE = next;
         ShipCollisionManager.setClientPayload(next.payload());
+        ShipPlayerCollider.reset();
         refreshSourceSections(minecraft, previous, next);
     }
 
