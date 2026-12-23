@@ -106,7 +106,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada de estados de bloque) está implementada en 0.13.0+26.4 con validación manual pendiente. El ascenso y la transferencia cinematográfica siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo renderizadores de bloques con entidad y entidades rastreadas por UUID) está implementada en 0.13.2+26.4 con validación manual pendiente. El ascenso y la transferencia cinematográfica siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -164,6 +164,8 @@ ci.cancel();
     - ~~Capturar todos los estados de bloque y sus posiciones relativas al anclaje, respetando orientaciones y propiedades.~~
     - ~~Enviar una instantánea de réplica a los clientes compatibles y dibujarla con los modelos de bloque del juego bajo una transformación de grupo.~~
     - ~~Mostrar la réplica elevada sobre la nave original; mantener intactos los bloques, inventarios y entidades reales.~~
+    - ~~Renderizar cofres, hornos, carteles y otros `BlockEntity` mediante sus renderizadores en la posición elevada, reutilizando la instancia original sin duplicar inventarios.~~
+    - ~~Enviar UUID de entidades de la nave y dibujar sus estados visuales en la réplica sin insertarlas ni duplicarlas en el mundo.~~
     - Validación manual pendiente: iniciar la réplica, comparar forma/orientaciones con la nave original, probar con un segundo jugador y detenerla; confirmar que el mundo y los inventarios no cambian.
   - **4.7.3 Ascenso cinematográfico**: animar el desplazamiento vertical del grupo con aceleración suave, cámara de observación fija y efectos de propulsión sincronizados; ocultar visualmente la nave original durante la subida.
   - **4.7.4 Transición segura**: cubrir el último fotograma, transferir la nave real con inventarios y entidades, y retirar la réplica.
@@ -226,4 +228,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la subfase 4.7.2: comparar la réplica de bloques con la nave real, comprobar orientaciones, multijugador y que no se modifica el origen. Después implementar el ascenso sincronizado con cámara estable y la transición segura. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
+Validar manualmente la subfase 4.7.2: comparar la réplica con la nave real, comprobar cofres y su contenido, otros bloques con entidad, entidades montadas/decorativas, orientaciones, multijugador y que no se duplica ni modifica el origen. Después implementar el ascenso sincronizado con cámara estable y la transición segura. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
