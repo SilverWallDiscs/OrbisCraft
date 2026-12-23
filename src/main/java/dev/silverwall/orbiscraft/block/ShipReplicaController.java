@@ -37,7 +37,8 @@ public final class ShipReplicaController {
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ShipBlueprint.MaterializationRecovery recovery = ShipBlueprint.recoverMaterialization(server);
-            if (recovery == ShipBlueprint.MaterializationRecovery.WAITING) {
+            if (recovery == ShipBlueprint.MaterializationRecovery.WAITING
+                    || recovery == ShipBlueprint.MaterializationRecovery.CROSS_DIMENSION_COMMITTED) {
                 return;
             }
             if (recovery == ShipBlueprint.MaterializationRecovery.COMMITTED) {
@@ -253,7 +254,8 @@ public final class ShipReplicaController {
 
     private static void tickAscent(MinecraftServer server) {
         ShipBlueprint.MaterializationRecovery recovery = ShipBlueprint.recoverMaterialization(server);
-        if (recovery == ShipBlueprint.MaterializationRecovery.WAITING) {
+        if (recovery == ShipBlueprint.MaterializationRecovery.WAITING
+                || recovery == ShipBlueprint.MaterializationRecovery.CROSS_DIMENSION_COMMITTED) {
             return;
         }
         if (recovery == ShipBlueprint.MaterializationRecovery.COMMITTED) {
