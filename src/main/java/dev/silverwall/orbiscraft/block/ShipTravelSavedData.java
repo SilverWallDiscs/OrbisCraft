@@ -330,33 +330,69 @@ public final class ShipTravelSavedData extends SavedData {
                                     destinationCheck.checkedBlockEntities(),
                                     destinationCheck.checkedEntities()
                             );
-                            ShipBlueprint.CopyResult result = ShipBlueprint.moveAcrossDimensions(
+                            ShipBlueprint.moveAcrossDimensions(
                                     sourceLevel,
                                     sourceAnchor,
                                     destinationLevel,
                                     destinationAnchor
-                            );
-                            if (!result.success()
-                                    && !ShipMaterializationSavedData.get(server).isActive()) {
-                                failTransfer(server, destinationFailureMessage(result.failure()));
-                            } else if (result.success() && active) {
-                                markTransferCommitted(
-                                        server,
-                                        sourceDimension,
-                                        sourceAnchor,
-                                        destinationDimension,
-                                        destinationAnchor,
-                                        result.copiedBlocks(),
-                                        result.copiedBlockEntities(),
-                                        result.copiedEntities()
-                                );
-                            }
+                            ).whenComplete((result, transferError) -> {
+                                try {
+                                    if (transferError != null) {
+                                        OrbisCraft.LOGGER.error(
+                                                "Could not finish the asynchronous ship transfer; checking the durable journal for recovery.",
+                                                transferError
+                                        );
+                                        if (!ShipMaterializationSavedData.get(server).isActive()) {
+                                            failTransfer(server, Component.translatable(
+                                                    "message.orbiscraft.ship.travel.transfer_generic_failure"));
+                                        }
+                                    } else if (!result.success()) {
+                                        if (!ShipMaterializationSavedData.get(server).isActive()) {
+                                            failTransfer(server, destinationFailureMessage(result.failure()));
+                                        } else {
+                                            OrbisCraft.LOGGER.warn(
+                                                    "Ship transfer ended with an active recovery journal; the original ship is retained until recovery completes."
+                                            );
+                                        }
+                                    } else if (active) {
+                                        markTransferCommitted(
+                                                server,
+                                                sourceDimension,
+                                                sourceAnchor,
+                                                destinationDimension,
+                                                destinationAnchor,
+                                                result.copiedBlocks(),
+                                                result.copiedBlockEntities(),
+                                                result.copiedEntities()
+                                        );
+                                        ShipMaterializationSavedData.get(server).clear();
+                                        server.getDataStorage().saveAndJoin();
+                                    }
+                                } catch (RuntimeException exception) {
+                                    OrbisCraft.LOGGER.error(
+                                            "Could not finalize the asynchronous ship transfer.",
+                                            exception
+                                    );
+                                    if (!ShipMaterializationSavedData.get(server).isActive()) {
+                                        failTransfer(server, Component.translatable(
+                                                "message.orbiscraft.ship.travel.transfer_generic_failure"));
+                                    }
+                                } finally {
+                                    releasePendingTickets();
+                                    transferPending = false;
+                                    transferStartedNanos = 0L;
+                                }
+                            });
                         } catch (RuntimeException exception) {
-                            OrbisCraft.LOGGER.error("Could not materialize the ship in its destination dimension", exception);
+                            OrbisCraft.LOGGER.error("Could not start the ship transfer transaction", exception);
                             if (!ShipMaterializationSavedData.get(server).isActive()) {
                                 failTransfer(server, Component.translatable(
                                         "message.orbiscraft.ship.travel.transfer_generic_failure"));
                             }
+                            releasePendingTickets();
+                            transferPending = false;
+                            transferStartedNanos = 0L;
+
                         } finally {
                             releasePendingTickets();
                             transferPending = false;
