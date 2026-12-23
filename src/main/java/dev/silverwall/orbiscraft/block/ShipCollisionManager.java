@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
+import dev.silverwall.orbiscraft.mixin.EntityMotionSyncInvoker;
 import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.minecraft.core.BlockPos;
@@ -523,7 +524,7 @@ public final class ShipCollisionManager {
             entity.setDeltaMovement(velocity);
         }
         if (positionCorrected || motionCorrected || resolution.collided()) {
-            entity.hurtMarked = true;
+            ((EntityMotionSyncInvoker) (Object) entity).orbiscraft$markHurt();
         }
     }
 
@@ -552,7 +553,7 @@ public final class ShipCollisionManager {
                         member.getY() + verticalOffset,
                         member.getZ()
                 );
-                member.hurtMarked = true;
+                ((EntityMotionSyncInvoker) (Object) member).orbiscraft$markHurt();
             }
         }
     }

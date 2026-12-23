@@ -5,7 +5,8 @@
     "LevelMixin",
     "ItemStackMixin",
     "ShipCollisionMixin",
-    "ShipSourceCollisionMixin"
+    "ShipSourceCollisionMixin",
+    "EntityMotionSyncInvoker"
   ],
   "client": [
     "SpaceSkyRendererMixin",
