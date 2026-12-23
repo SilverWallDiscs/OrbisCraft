@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.mixin.EntityStorageAccessor;
+import dev.silverwall.orbiscraft.mixin.ChunkMapAccessor;
 import dev.silverwall.orbiscraft.mixin.PersistentEntitySectionManagerAccessor;
 import dev.silverwall.orbiscraft.mixin.ServerChunkCacheAccessor;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
@@ -263,6 +264,8 @@ public final class ShipBlueprint {
                 .map(BlueprintBlock::relativePos)
                 .toList();
         List<BlockPos> relativeEntityPositions = collectRelativeEntityPositions(blueprint);
+        Set<ChunkPos> sourceChunkPositions = collectBlockChunkPositions(sourceAnchor, relativePositions);
+        Set<ChunkPos> destinationChunkPositions = collectBlockChunkPositions(destinationAnchor, relativePositions);
         List<String> stateKeys = blueprint.blocks().stream()
                 .map(block -> block.state().toString())
                 .toList();
@@ -311,7 +314,7 @@ public final class ShipBlueprint {
             OrbisCraft.LOGGER.error("Ship transfer transaction: destination block copy failed: {}",
                     blockCopy.result().failure());
             return rollbackAndPersistAsync(
-                    server, destinationLevel, journal, blockCopy.result()
+                    server, destinationLevel, journal, destinationChunkPositions, blockCopy.result()
             );
         }
 
@@ -348,7 +351,7 @@ public final class ShipBlueprint {
             OrbisCraft.LOGGER.error("Ship transfer transaction: entity copy failed: {}",
                     entityCopy.result().failure());
             return rollbackAndPersistAsync(
-                    server, destinationLevel, journal, entityCopy.result()
+                    server, destinationLevel, journal, destinationChunkPositions, entityCopy.result()
             );
         }
 
@@ -364,7 +367,7 @@ public final class ShipBlueprint {
                 "Ship transfer transaction: scheduling non-blocking destination chunk and entity writes."
         );
         long destinationSaveStartedAt = System.nanoTime();
-        flushLevelAsync(destinationLevel).whenComplete((ignored, destinationError) ->
+        flushLevelAsync(destinationLevel, destinationChunkPositions).whenComplete((ignored, destinationError) ->
                 server.execute(() -> {
                     try {
                         if (destinationError != null) {
@@ -377,6 +380,7 @@ public final class ShipBlueprint {
                                     server,
                                     destinationLevel,
                                     journal,
+                                    destinationChunkPositions,
                                     CopyResult.failure(Failure.PLACEMENT_FAILED)
                             ).whenComplete((rollbackResult, rollbackError) -> {
                                 if (rollbackError != null) {
@@ -416,7 +420,7 @@ public final class ShipBlueprint {
                         OrbisCraft.LOGGER.info(
                                 "Ship transfer transaction: scheduling non-blocking source chunk and entity writes."
                         );
-                        flushLevelAsync(sourceLevel).whenComplete((sourceIgnored, sourceError) ->
+                        flushLevelAsync(sourceLevel, sourceChunkPositions).whenComplete((sourceIgnored, sourceError) ->
                                 server.execute(() -> {
                                     if (sourceError != null) {
                                         OrbisCraft.LOGGER.error(
@@ -455,13 +459,33 @@ public final class ShipBlueprint {
      * thread, then returns a future completed by the underlying region writers.
      * No server thread waits for storage I/O.
      */
-    private static CompletableFuture<Void> flushLevelAsync(ServerLevel level) {
+    private static CompletableFuture<Void> flushLevelAsync(
+            ServerLevel level,
+            Set<ChunkPos> changedBlockChunks
+    ) {
         try {
-            level.getChunkSource().save(false);
-            level.getEntityManager().autoSave();
-
-            var chunkStorage = ((ServerChunkCacheAccessor) (Object) level.getChunkSource())
+            var chunkMap = ((ServerChunkCacheAccessor) (Object) level.getChunkSource())
                     .orbiscraft$getChunkMap();
+            ChunkMapAccessor chunkMapInvoker = (ChunkMapAccessor) (Object) chunkMap;
+
+            // Queue only the chunks that the transaction changed. save(true) and
+            // save(false) iterate the entire accessible chunk set of the dimension.
+            for (ChunkPos pos : changedBlockChunks) {
+                var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+                if (chunk == null) {
+                    throw new IllegalStateException(
+                            "A ship-transfer chunk became unavailable before it could be saved: " + pos
+                    );
+                }
+                boolean scheduled = chunkMapInvoker.orbiscraft$saveChunk(chunk);
+                if (!scheduled && chunk.isUnsaved()) {
+                    throw new IllegalStateException(
+                            "Minecraft refused to schedule a dirty ship-transfer chunk: " + pos
+                    );
+                }
+            }
+
+            level.getEntityManager().autoSave();
             EntityPersistentStorage<Entity> persistentEntityStorage =
                     ((PersistentEntitySectionManagerAccessor) (Object) level.getEntityManager())
                             .orbiscraft$getPermanentStorage();
@@ -469,7 +493,7 @@ public final class ShipBlueprint {
                     .orbiscraft$getSimpleRegionStorage();
 
             return CompletableFuture.allOf(
-                    chunkStorage.synchronize(true),
+                    chunkMap.synchronize(true),
                     entityStorage.synchronize(true)
             );
         } catch (RuntimeException exception) {
@@ -477,10 +501,30 @@ public final class ShipBlueprint {
         }
     }
 
+    private static Set<ChunkPos> collectBlockChunkPositions(
+            BlockPos anchor,
+            List<BlockPos> relativePositions
+    ) {
+        Set<ChunkPos> result = new HashSet<>();
+        for (BlockPos relative : relativePositions) {
+            BlockPos absolute = anchor.offset(relative);
+            result.add(new ChunkPos(absolute.getX() >> 4, absolute.getZ() >> 4));
+        }
+        return Set.copyOf(result);
+    }
+
+    private static Set<ChunkPos> journalBlockChunkPositions(
+            BlockPos anchor,
+            ShipMaterializationSavedData journal
+    ) {
+        return collectBlockChunkPositions(anchor, journal.relativePositions());
+    }
+
     private static CompletableFuture<CopyResult> rollbackAndPersistAsync(
             MinecraftServer server,
             ServerLevel destinationLevel,
             ShipMaterializationSavedData journal,
+            Set<ChunkPos> destinationChunkPositions,
             CopyResult originalResult
     ) {
         if (!rollbackMaterialization(destinationLevel, journal)) {
@@ -490,7 +534,7 @@ public final class ShipBlueprint {
 
         ASYNC_TRANSFER_PENDING.put(server, true);
         CompletableFuture<CopyResult> rollback = new CompletableFuture<>();
-        flushLevelAsync(destinationLevel).whenComplete((ignored, error) ->
+        flushLevelAsync(destinationLevel, destinationChunkPositions).whenComplete((ignored, error) ->
                 server.execute(() -> {
                     if (error != null) {
                         OrbisCraft.LOGGER.error(
@@ -565,7 +609,7 @@ public final class ShipBlueprint {
                         "Ship transfer recovery: source removal is verified; scheduling asynchronous source persistence."
                 );
                 ASYNC_RECOVERY_PENDING.put(server, true);
-                flushLevelAsync(sourceLevel).whenComplete((ignored, error) ->
+                flushLevelAsync(sourceLevel, journalBlockChunkPositions(journal.sourceAnchor(), journal)).whenComplete((ignored, error) ->
                         server.execute(() -> {
                             try {
                                 if (error != null) {
@@ -617,7 +661,7 @@ public final class ShipBlueprint {
                         "Ship transfer recovery: rolled back the incomplete destination copy; scheduling asynchronous persistence."
                 );
                 ASYNC_RECOVERY_PENDING.put(server, true);
-                flushLevelAsync(destinationLevel).whenComplete((ignored, error) ->
+                flushLevelAsync(destinationLevel, journalBlockChunkPositions(journal.destinationAnchor(), journal)).whenComplete((ignored, error) ->
                         server.execute(() -> {
                             try {
                                 if (error != null) {
