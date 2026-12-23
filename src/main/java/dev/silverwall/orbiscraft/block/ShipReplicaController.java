@@ -535,6 +535,22 @@ public final class ShipReplicaController {
         if (sourceLevel == null) {
             return false;
         }
+        if (savedData.orbitalTransfer()) {
+            ShipTravelSavedData travelData = ShipTravelSavedData.get(server);
+            BlockPos expectedDestination = new BlockPos(
+                    savedData.sourceAnchor().getX(),
+                    1500,
+                    savedData.sourceAnchor().getZ()
+            );
+            if (!travelData.hasRecord()
+                    || !savedData.sourceDimension().equals(travelData.getSourceDimension())
+                    || !savedData.sourceAnchor().equals(travelData.getSourceAnchor())
+                    || !"orbiscraft:space".equals(travelData.getDestinationDimension())
+                    || !expectedDestination.equals(travelData.getDestinationAnchor())) {
+                abortRecoveredAscent(server, "message.orbiscraft.ship.ascent.orbital_travel_record_missing");
+                return false;
+            }
+        }
         ensureRecoveryClock(server, savedData, sourceLevel);
         if (ShipCollisionManager.restorePersistedTrackedEntitiesToSource(sourceLevel, savedData)) {
             server.getDataStorage().saveAndJoin();
