@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -105,8 +106,6 @@ public final class ShipCollisionManager {
         player.setOnGround(motion.onGround());
         if (motion.onGround()) {
             player.fallDistance = 0.0F;
-            player.connection.aboveGroundTickCount = 0;
-            player.connection.aboveGroundVehicleTickCount = 0;
         }
     }
 
