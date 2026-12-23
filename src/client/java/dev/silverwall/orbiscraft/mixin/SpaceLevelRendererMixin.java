@@ -53,17 +53,26 @@ public abstract class SpaceLevelRendererMixin {
             Operation<Void> original
     ) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!SpaceSkyboxRenderer.shouldRenderInCurrentLevel(minecraft)) {
+        float spaceOpacity = SpaceSkyboxRenderer.spaceSkyOpacity(minecraft);
+        if (!SpaceSkyboxRenderer.shouldRenderInCurrentLevel(minecraft) || spaceOpacity <= 0.0F) {
             original.call(skyRenderer, skyState, renderPass, fogColor);
             return;
+        }
+
+        // During the altitude transition, draw the vanilla atmosphere first and
+        // overlay the space sky at the matching alpha. At 100%, replace vanilla.
+        boolean atmosphereAlreadyDrawn = spaceOpacity < 1.0F;
+        if (atmosphereAlreadyDrawn) {
+            original.call(skyRenderer, skyState, renderPass, fogColor);
         }
 
         Matrix4fStack skyModelViewStack = new Matrix4fStack(16);
         skyModelViewStack.set(RenderSystem.getModelViewStack());
         skyModelViewStack.setTranslation(0.0F, 0.0F, 0.0F);
 
-        // Replace vanilla sky drawing only after custom rendering confirms it submitted all six faces.
-        if (!SpaceSkyboxRenderer.render(renderPass, skyModelViewStack)) {
+        // If resources are unavailable, keep the vanilla sky instead of leaving a blank pass.
+        if (!SpaceSkyboxRenderer.render(renderPass, skyModelViewStack, spaceOpacity)
+                && !atmosphereAlreadyDrawn) {
             original.call(skyRenderer, skyState, renderPass, fogColor);
         }
     }
