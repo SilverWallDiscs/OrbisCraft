@@ -1166,7 +1166,8 @@ public final class ShipBlueprint {
                     journal.destinationAnchor(),
                     journal.blockCount(),
                     journal.blockEntityCount(),
-                    journal.entityCount()
+                    journal.entityCount(),
+                    0
             );
         }
         ShipMaterializationSavedData.get(sourceLevel.getServer()).clear();
