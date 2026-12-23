@@ -218,7 +218,8 @@ public final class OrbisCraftCommands {
                                                                     }
 
                                                                     ShipTravelSavedData.get(
-                                                                            context.getSource().getServer()).clear();
+                                                                            context.getSource().getServer()).clear(
+                                                                            context.getSource().getServer());
                                                                     context.getSource().sendSuccess(
                                                                             () -> Component.translatable(
                                                                                     "message.orbiscraft.ship.travel.cleared"),
@@ -607,6 +608,10 @@ public final class OrbisCraftCommands {
                                     "message.orbiscraft.ship.travel.already_active"));
                             return;
                         }
+
+                        // Persist before clients start the cinematic and send its initial frame immediately.
+                        server.getDataStorage().saveAndJoin();
+                        data.syncNow(server);
 
                         source.sendSuccess(
                                 () -> Component.translatable(
