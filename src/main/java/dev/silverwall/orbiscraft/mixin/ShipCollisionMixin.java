@@ -31,11 +31,11 @@ public abstract class ShipCollisionMixin {
                 level,
                 boundingBox
         );
-        List<VoxelShape> combined = new ArrayList<>(callback.getReturnValue());
-        ShipCollisionManager.filterSourceCollisions(source, level, boundingBox, combined);
-        combined.addAll(shipCollisions);
-        if (!combined.equals(callback.getReturnValue())) {
-            callback.setReturnValue(combined);
+        if (shipCollisions.isEmpty()) {
+            return;
         }
+        List<VoxelShape> combined = new ArrayList<>(callback.getReturnValue());
+        combined.addAll(shipCollisions);
+        callback.setReturnValue(combined);
     }
 }
