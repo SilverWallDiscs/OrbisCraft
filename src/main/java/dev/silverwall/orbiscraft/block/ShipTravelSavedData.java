@@ -134,13 +134,16 @@ public final class ShipTravelSavedData extends SavedData {
         return true;
     }
 
-    public void clear(MinecraftServer server) {
+    public boolean clear(MinecraftServer server) {
+        if (transferPending || ShipMaterializationSavedData.get(server).isActive()) {
+            return false;
+        }
         String previousSource = sourceDimension;
         String previousDestination = destinationDimension;
         clear();
 
         if (previousSource.isBlank()) {
-            return;
+            return true;
         }
         ShipTravelPayload inactive = new ShipTravelPayload(
                 false, previousSource, previousDestination, 0L, 0L
@@ -150,6 +153,7 @@ public final class ShipTravelSavedData extends SavedData {
                 ServerPlayNetworking.send(player, inactive);
             }
         }
+        return true;
     }
 
     public void clear() {
