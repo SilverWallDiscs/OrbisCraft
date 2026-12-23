@@ -170,6 +170,15 @@ public final class ShipTravelSavedData extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
+    /** Persists the aboard manifest before the first destination write can begin. */
+    private void setPlayerSnapshots(MinecraftServer server, List<ShipPlayerTransfer.Snapshot> snapshots) {
+        this.playerSnapshots = snapshots == null ? List.of() : List.copyOf(snapshots);
+        this.sourceEntityIds = List.of();
+        this.destinationEntityIds = List.of();
+        setDirty();
+        server.getDataStorage().saveAndJoin();
+    }
+
     /**
      * Starts a destination-preflighted trip. The durable timer drives the
      * travel HUD and then triggers the actual cross-dimension ship transfer.
@@ -182,7 +191,7 @@ public final class ShipTravelSavedData extends SavedData {
             long durationTicks,
             long currentGameTime
     ) {
-        if (active || durationTicks < 20L) {
+        if (active || !pendingPlayerSnapshots.isEmpty() || durationTicks < 20L) {
             return false;
         }
 
@@ -196,6 +205,9 @@ public final class ShipTravelSavedData extends SavedData {
         this.startGameTime = currentGameTime;
         this.elapsedTicks = 0L;
         this.durationTicks = durationTicks;
+        this.playerSnapshots = List.of();
+        this.sourceEntityIds = List.of();
+        this.destinationEntityIds = List.of();
         this.lastCheckpointSecond = -1L;
         this.lastBroadcastSecond = Long.MIN_VALUE;
         this.transferPending = false;
@@ -207,7 +219,8 @@ public final class ShipTravelSavedData extends SavedData {
     }
 
     public boolean clear(MinecraftServer server) {
-        if (transferPending || ShipMaterializationSavedData.get(server).isActive()) {
+        if (transferPending || !pendingPlayerSnapshots.isEmpty()
+                || ShipMaterializationSavedData.get(server).isActive()) {
             return false;
         }
         String previousSource = sourceDimension;
@@ -239,6 +252,12 @@ public final class ShipTravelSavedData extends SavedData {
         this.startGameTime = 0L;
         this.elapsedTicks = 0L;
         this.durationTicks = 0L;
+        this.playerSnapshots = List.of();
+        this.pendingPlayerSnapshots = List.of();
+        this.sourceEntityIds = List.of();
+        this.destinationEntityIds = List.of();
+        this.pendingTransfersInFlight.clear();
+        this.lastPendingRetryTick = Long.MIN_VALUE;
         this.lastCheckpointSecond = 0L;
         this.lastBroadcastSecond = Long.MIN_VALUE;
         this.transferPending = false;
@@ -246,6 +265,7 @@ public final class ShipTravelSavedData extends SavedData {
     }
 
     private void tick(MinecraftServer server) {
+        retryPendingPlayerTransfers(server);
         if (!hasRecord || !active || durationTicks <= 0L) {
             return;
         }
@@ -335,6 +355,7 @@ public final class ShipTravelSavedData extends SavedData {
         transferStartedNanos = System.nanoTime();
         List<ShipPlayerTransfer.Snapshot> aboardPlayers =
                 ShipBlueprint.captureAboardPlayers(sourceLevel, sourceAnchor);
+        setPlayerSnapshots(server, aboardPlayers);
         LinkedHashSet<ChunkPos> requiredChunks = new LinkedHashSet<>(plan.requiredChunks());
         for (ShipPlayerTransfer.Snapshot player : aboardPlayers) {
             requiredChunks.add(player.destinationChunk(destinationAnchor));
@@ -435,18 +456,10 @@ public final class ShipTravelSavedData extends SavedData {
                                     } else if (active) {
                                         ShipMaterializationSavedData journal =
                                                 ShipMaterializationSavedData.get(server);
-                                        ShipPlayerTransfer.TransferResult playerTransfer =
-                                                ShipPlayerTransfer.transfer(
-                                                        server,
-                                                        sourceLevel,
-                                                        destinationLevel,
-                                                        destinationAnchor,
-                                                        aboardPlayers,
-                                                        journal.sourceEntityIds(),
-                                                        journal.destinationEntityIds()
-                                                );
-                                        markTransferCommitted(
+                                        markCrossDimensionTransferCommitted(
                                                 server,
+                                                sourceLevel,
+                                                destinationLevel,
                                                 sourceDimension,
                                                 sourceAnchor,
                                                 destinationDimension,
@@ -454,7 +467,9 @@ public final class ShipTravelSavedData extends SavedData {
                                                 result.copiedBlocks(),
                                                 result.copiedBlockEntities(),
                                                 result.copiedEntities(),
-                                                playerTransfer.playerIds()
+                                                aboardPlayers,
+                                                journal.sourceEntityIds(),
+                                                journal.destinationEntityIds()
                                         );
                                         journal.clear();
                                         server.getDataStorage().saveAndJoin();
@@ -495,6 +510,9 @@ public final class ShipTravelSavedData extends SavedData {
         releasePendingTickets();
         active = false;
         phase = "FAILED";
+        playerSnapshots = List.of();
+        sourceEntityIds = List.of();
+        destinationEntityIds = List.of();
         transferPending = false;
         transferStartedNanos = 0L;
         setDirty();
