@@ -2,11 +2,14 @@ package dev.silverwall.orbiscraft.block;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silverwall.orbiscraft.network.ShipTravelPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
@@ -48,6 +51,7 @@ public final class ShipTravelSavedData extends SavedData {
     private long elapsedTicks;
     private long durationTicks;
     private long lastCheckpointSecond;
+    private long lastBroadcastSecond = Long.MIN_VALUE;
 
     public ShipTravelSavedData() {
         this(false, false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO, 0L, 0L, 0L);
@@ -101,7 +105,7 @@ public final class ShipTravelSavedData extends SavedData {
 
         this.hasRecord = true;
         this.active = true;
-        this.phase = "SIMULATION";
+        this.phase = "CINEMATIC";
         this.sourceDimension = sourceDimension;
         this.sourceAnchor = sourceAnchor.immutable();
         this.destinationDimension = destinationDimension;
@@ -112,6 +116,24 @@ public final class ShipTravelSavedData extends SavedData {
         this.lastCheckpointSecond = -1L;
         setDirty();
         return true;
+    }
+
+    public void clear(MinecraftServer server) {
+        String previousSource = sourceDimension;
+        String previousDestination = destinationDimension;
+        clear();
+
+        if (previousSource.isBlank()) {
+            return;
+        }
+        ShipTravelPayload inactive = new ShipTravelPayload(
+                false, previousSource, previousDestination, 0L, 0L
+        );
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (isInDimension(player, previousSource)) {
+                ServerPlayNetworking.send(player, inactive);
+            }
+        }
     }
 
     public void clear() {
@@ -134,6 +156,7 @@ public final class ShipTravelSavedData extends SavedData {
             return;
         }
 
+        boolean wasActive = active;
         long currentElapsed = Math.max(0L, server.overworld().getGameTime() - startGameTime);
         currentElapsed = Math.min(currentElapsed, durationTicks);
         boolean completed = currentElapsed >= durationTicks;
@@ -154,6 +177,49 @@ public final class ShipTravelSavedData extends SavedData {
             phase = "COMPLETE";
             setDirty();
         }
+
+        // Keep progress network traffic to one packet per second, plus the
+        // initial/completion state changes. The durable elapsed counter is
+        // still updated every server tick.
+        if (wasActive != active || currentSecond != lastBroadcastSecond) {
+            syncNow(server);
+        }
+    }
+
+    /** Sends the current saved travel state to everyone aboard the source dimension. */
+    public void syncNow(MinecraftServer server) {
+        if (!hasRecord) {
+            return;
+        }
+        ShipTravelPayload payload = new ShipTravelPayload(
+                active,
+                sourceDimension,
+                destinationDimension,
+                elapsedTicks,
+                durationTicks
+        );
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (isInDimension(player, sourceDimension)) {
+                ServerPlayNetworking.send(player, payload);
+            }
+        }
+        lastBroadcastSecond = elapsedTicks / 20L;
+    }
+
+    private void sendToPlayer(ServerPlayer player) {
+        if (hasRecord && active && isInDimension(player, sourceDimension)) {
+            ServerPlayNetworking.send(player, new ShipTravelPayload(
+                    true,
+                    sourceDimension,
+                    destinationDimension,
+                    elapsedTicks,
+                    durationTicks
+            ));
+        }
+    }
+
+    private static boolean isInDimension(ServerPlayer player, String dimension) {
+        return dimension.equals(player.level().dimension().identifier().toString());
     }
 
     public boolean hasRecord() {
@@ -212,7 +278,8 @@ public final class ShipTravelSavedData extends SavedData {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ShipTravelSavedData data = get(server);
-            if (data.hasRecord && data.active) {
+            data.sendToPlayer(handler.getPlayer());
+            if (data.hasRecord && data.active && isInDimension(handler.getPlayer(), data.sourceDimension)) {
                 handler.getPlayer().sendSystemMessage(
                         net.minecraft.network.chat.Component.translatable(
                                 "message.orbiscraft.ship.travel.resumed",
