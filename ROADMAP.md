@@ -251,6 +251,8 @@ ci.cancel();
   - Validación manual pendiente: viaje de 60 segundos; confirmar que la Tierra empieza grande y debajo de la nave, que se aleja y se reduce, que la Luna y el Sol no se mueven, y que HUD/sincronización/reconexión/finalización siguen funcionando.
   - Integración en `main`: commit `f29f9a9`; `./gradlew build` y CI aprobadas en la ejecución #271. La validación manual continúa pendiente.
   - **Corrección visual 0.16.1+26.4:** la Tierra inicia abajo y al doble de tamaño; durante el viaje desciende y se reduce. La Luna y el Sol permanecen fijos. Validación manual pendiente.
+  - **Herramientas de ajuste del cielo (0.16.2+26.4):** comandos de operador para animar tamaño, posición yaw/pitch absoluta o relativa, apuntar al lugar mirado, girar la textura y restaurar valores originales; sincronizar ajustes entre jugadores y mostrar los valores actuales con `space info`. La configuración es temporal y vuelve a valores base al iniciar el servidor. Build y CI pendientes.
+
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
 El código de cambio de dimensión anterior es un esquema todavía no integrado. Primero hay que probar la transferencia segura a los dos destinos fijos antes de añadir las cinemáticas.
@@ -304,4 +306,7 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego 0.16.1+26.4: iniciar un viaje de 1.200 ticks; comprobar que la Tierra aparece grande debajo de la nave y luego se aleja/reduce, mientras la Luna permanece exactamente en su posición; probar HUD, sincronización multijugador, reconexión/reinicio y limpieza al finalizar.
+Validar en juego 0.16.2+26.4: iniciar un viaje de 1.200 ticks; comprobar que la Tierra aparece grande debajo de la nave y luego se aleja/reduce, mientras la Luna permanece exactamente en su posición; probar HUD, sincronización multijugador, reconexión/reinicio y limpieza al finalizar.
+
+
+Probar comandos de ajuste: `size`, `pos`, `by`, `here`, `spin`, `reset` e `info`; confirmar transición de 100 ticks, sincronización multijugador y reinicio de valores base al reiniciar el servidor.
