@@ -254,16 +254,25 @@ ci.cancel();
   - ~~**Herramientas de ajuste del cielo (0.16.2+26.4):** comandos `space move` y `space info`.~~ Implementado en 0.16.2, pero la primera prueba de inicio del usuario detectó argumentos no serializables en el registro del árbol de comandos.
   - ~~**Corrección de comandos 0.16.3+26.4:** reemplazar el argumento `StringArgumentType` por nodos literales `earth`, `moon` y `sun`; usar `DoubleArgument` serializable de Minecraft 26.4 para valores decimales; conservar todos los subcomandos y las firmas.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en la ejecución #306. El usuario confirmó el inicio y consultó `space info` el 23 de diciembre de 2026; quedan pendientes las pruebas de los demás subcomandos.
 
-  - **Ajuste de órbita 0.16.4+26.4:** establecer los defaults exactos de Sol (yaw 22.48°, pitch -18.77°, size 4.80, spin 0°), Tierra (yaw 0°, pitch 90°, size 140, spin -87°) y Luna (yaw -38.40°, pitch -11.55°, size 12, spin 0°), tanto en el estado autoritativo del servidor como en el render inicial del cliente. Durante el viaje, mantener fijos la orientación y el giro de los tres cuerpos; animar únicamente el tamaño de la Tierra de 200 a 140 con la curva suave existente. Implementado; `./gradlew build` y CI aprobadas en la ejecución #314 (commit `c1deaf7b2b229300c2914f8eb5cffd7336ebc5cd`); validación manual pendiente.
-  - **Transición atmosférica 0.16.5+26.4:** iniciar el fundido del cielo espacial según la altura real Y del jugador/cámara: 0% en Y=450, 50% en Y=525 y 100% en Y=600. Mantener el cielo atmosférico de Minecraft debajo del skybox espacial translúcido; usar interpolación smoothstep y revertirla al descender. La dimensión `orbiscraft:space` permanece al 100%. Implementado; `./gradlew build` y CI aprobadas en la ejecución #324 (commit `77d2fa207e72ff260f3359ca33bdb0cfb3f9eb3d`); validación manual pendiente.
+  - **Ajuste de órbita 0.16.4+26.4:** establecer los defaults exactos de Sol (yaw 22.48°, pitch -18.77°, size 4.80, spin 0°), Tierra (yaw 0°, pitch 90°, size 140, spin -87°) y Luna (yaw -38.40°, pitch -11.55°, size 12, spin 0°), tanto en el estado autoritativo del servidor como en el render inicial del cliente. Durante el viaje, mantener fijos la orientación y el giro de los tres cuerpos; animar únicamente el tamaño de la Tierra de 200 a 140 con la curva suave existente. Implementado; `./gradlew build` y CI aprobadas en la ejecución #314 (commit `c1deaf7b2b229300c2914f8eb5cffd7336ebc5cd`). El usuario confirmó y utilizó los valores predeterminados de órbita; la validación completa de HUD, sincronización, reconexión y finalización del viaje sigue pendiente.
+  - ~~**Transición atmosférica 0.16.5+26.4:** iniciar el fundido del cielo espacial según la altura real Y del jugador/cámara: 0% en Y=450, 50% en Y=525 y 100% en Y=600. Mantener el cielo atmosférico de Minecraft debajo del skybox espacial translúcido; usar interpolación smoothstep y revertirla al descender. La dimensión `orbiscraft:space` permanece al 100%.~~ Implementado; `./gradlew build` y CI aprobadas en la ejecución #324 (commit `77d2fa207e72ff260f3359ca33bdb0cfb3f9eb3d`). Validación manual completada por el usuario el 23 de diciembre de 2026.
 
-- **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
-
-El código de cambio de dimensión anterior es un esquema todavía no integrado. Primero hay que probar la transferencia segura a los dos destinos fijos antes de añadir las cinemáticas.
+- **4.9** Cambio de dimensión entre destinos fijos y cinemática de viaje, retomable tras reiniciar el servidor.
+  - **4.9.1 Transferencia estructural segura (0.17.0+26.4):**
+    - Copiar la nave conectada entre dos dimensiones conservando estados, orientaciones, bloques de entidad e inventarios.
+    - Clonar las entidades no jugador con UUID nuevos y conservar sus árboles de pasajeros.
+    - No retirar el origen hasta verificar y guardar la estructura y las entidades del destino.
+    - Guardar en el journal tanto la dimensión como el anclaje de origen y de destino; recuperar copias incompletas mediante rollback y completar de forma idempotente la retirada si ya se confirmó el destino.
+    - Preparar los chunks de destino con tickets temporales, sin usar `/forceload` permanente.
+    - Al finalizar el temporizador de viaje existente, materializar la nave automáticamente en el destino.
+    - Implementación en 0.17.0+26.4; `./gradlew build` y CI pendientes de aprobación; validación manual pendiente. Esta entrega aún no traslada jugadores.
+  - **4.9.2 Traslado de jugadores:** mover a los jugadores que estén a bordo manteniendo su posición relativa, orientación, pasajeros y estado de conexión; sincronizar el cambio para multijugador.
+  - **4.9.3 Cinemática de cambio de dimensión:** captura A-E, pantalla de transición y llegada; restaurar la cámara/HUD incluso si la transferencia falla o el usuario se desconecta.
+  - **4.9.4 Recuperación y estabilidad:** reanudar viajes al reiniciar sin duplicar bloques, inventarios, entidades ni jugadores; validar diez viajes consecutivos entre los dos destinos fijos.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
 
-**Listo cuando:** diez viajes seguidos dejan la nave idéntica.
+**Listo cuando:** la nave y sus ocupantes llegan al destino sin pérdidas ni duplicados, y diez viajes seguidos dejan la nave idéntica.
 
 ## Fase 5: Mapa (1.1.0)
 
@@ -310,7 +319,6 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego 0.16.5+26.4: comprobar que el cielo normal empieza a mezclarse con el espacial en Y=450, que en Y=525 la mezcla es 50/50 y que en Y=600 el cielo espacial está completo; descender y comprobar la transición inversa. Confirmar que la dimensión orbiscraft:space conserva el cielo espacial al 100%. Mantener las pruebas de órbita/viaje 0.16.4: defaults de Sol/Tierra/Luna, Tierra size 200→140, HUD, sincronización, reconexión y limpieza.
+Validar en juego 0.17.0+26.4 la transferencia real entre dos dimensiones: probar la llegada de bloques, inventarios/bloques de entidad y entidades no jugador; comprobar que el origen se elimina solo después de verificar el destino; forzar un fallo por zona ocupada durante el temporizador y confirmar que la nave original se conserva; reiniciar durante un viaje y comprobar que el estado se recupera sin duplicados. Los jugadores todavía deben permanecer en origen en esta subfase.
 
-
-Completar las pruebas de comandos de ajuste: `size`, `pos`, `by`, `here`, `spin`, `reset` e `info`; confirmar transición de 100 ticks, sincronización multijugador y que `reset` recupera los nuevos valores base.
+Mantener pendientes las pruebas completas del viaje 0.16.4 (HUD, sincronización, reconexión y limpieza) y los subcomandos de ajuste `size`, `pos`, `by`, `here`, `spin`, `reset` e `info`.
