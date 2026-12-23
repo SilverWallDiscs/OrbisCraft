@@ -69,6 +69,7 @@ public final class OrbisCraftCommands {
                                 )
                                 .then(spaceCommand())
                                 .then(Commands.literal("ship")
+                                        .then(ascentCommand())
                                         .then(Commands.literal("copy")
                                                 .then(Commands.argument("seat", BlockPosArgument.blockPos())
                                                         .then(Commands.argument("target", BlockPosArgument.blockPos())
