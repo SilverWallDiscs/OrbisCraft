@@ -106,7 +106,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo renderizadores de bloques con entidad y entidades rastreadas por UUID) está implementada en 0.13.3+26.4 con validación manual pendiente. El ascenso y la transferencia cinematográfica siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo renderizadores de bloques con entidad y entidades rastreadas por UUID) está implementada en 0.13.4+26.4 con validación manual pendiente. El ascenso y la transferencia cinematográfica siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -166,6 +166,7 @@ ci.cancel();
     - ~~Mostrar la réplica elevada sobre la nave original; mantener intactos los bloques, inventarios y entidades reales.~~
     - ~~Renderizar cofres, hornos, carteles y otros `BlockEntity` mediante sus renderizadores en la posición elevada, reutilizando la instancia original sin duplicar inventarios.~~
     - ~~Respetar la política `shouldRenderOffScreen()` de cada renderizador al extraer su estado; el cofre no se debe descartar por forzar el modo global.~~
+    - ~~Evitar recursión del renderizador de la plataforma de lanzamiento: su modelo ya se dibuja como bloque y su `BlockEntityRenderer` no se vuelve a invocar desde la réplica.~~
     - ~~Enviar UUID de entidades de la nave y dibujar sus estados visuales en la réplica sin insertarlas ni duplicarlas en el mundo.~~
     - Validación manual pendiente: iniciar la réplica, comparar forma/orientaciones con la nave original, probar con un segundo jugador y detenerla; confirmar que el mundo y los inventarios no cambian.
   - **4.7.3 Ascenso cinematográfico**: animar el desplazamiento vertical del grupo con aceleración suave, cámara de observación fija y efectos de propulsión sincronizados; ocultar visualmente la nave original durante la subida.
@@ -229,4 +230,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la subfase 4.7.2: comparar la réplica con la nave real, comprobar cofres y su contenido, otros bloques con entidad, entidades montadas/decorativas, orientaciones, multijugador y que no se duplica ni modifica el origen. Después implementar el ascenso sincronizado con cámara estable y la transición segura. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
+Validar manualmente la subfase 4.7.2: comparar la réplica con la nave real, comprobar cofres y su contenido, otros bloques con entidad, entidades montadas/decorativas, orientaciones, ausencia de recursión/crash, multijugador y que no se duplica ni modifica el origen. Después implementar el ascenso sincronizado con cámara estable y la transición segura. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
