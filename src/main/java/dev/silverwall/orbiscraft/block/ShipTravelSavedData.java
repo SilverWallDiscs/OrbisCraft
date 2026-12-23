@@ -359,9 +359,12 @@ public final class ShipTravelSavedData extends SavedData {
 
         transferPending = true;
         transferStartedNanos = System.nanoTime();
-        List<ShipPlayerTransfer.Snapshot> aboardPlayers =
-                ShipBlueprint.captureAboardPlayers(sourceLevel, sourceAnchor);
-        setPlayerSnapshots(server, aboardPlayers);
+        List<ShipPlayerTransfer.Snapshot> aboardPlayers = playerSnapshots.isEmpty()
+                ? ShipBlueprint.captureAboardPlayers(sourceLevel, sourceAnchor)
+                : playerSnapshots;
+        if (playerSnapshots.isEmpty()) {
+            setPlayerSnapshots(server, aboardPlayers);
+        }
         LinkedHashSet<ChunkPos> requiredChunks = new LinkedHashSet<>(plan.requiredChunks());
         for (ShipPlayerTransfer.Snapshot player : aboardPlayers) {
             requiredChunks.add(player.destinationChunk(destinationAnchor));
