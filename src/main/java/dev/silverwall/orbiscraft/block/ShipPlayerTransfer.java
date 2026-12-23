@@ -1,0 +1,302 @@
+package dev.silverwall.orbiscraft.block;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import dev.silverwall.orbiscraft.OrbisCraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * Captures online occupants of a connected ship and moves them only after
+ * the destination structure has been durably committed.
+ */
+public final class ShipPlayerTransfer {
+    private static final double MAX_ABOVE_DECK = 2.75;
+    private static final double SUPPORT_EPSILON = 0.35;
+
+    private ShipPlayerTransfer() {
+    }
+
+    public static List<Snapshot> capture(
+            ServerLevel level,
+            BlockPos sourceAnchor,
+            List<BlockPos> relativeBlocks
+    ) {
+        if (level == null || sourceAnchor == null || relativeBlocks == null || relativeBlocks.isEmpty()) {
+            return List.of();
+        }
+
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        List<BlockPos> shipBlocks = new ArrayList<>(relativeBlocks.size());
+        for (BlockPos relative : relativeBlocks) {
+            BlockPos position = sourceAnchor.offset(relative);
+            shipBlocks.add(position);
+            minX = Math.min(minX, position.getX());
+            minY = Math.min(minY, position.getY());
+            minZ = Math.min(minZ, position.getZ());
+            maxX = Math.max(maxX, position.getX());
+            maxY = Math.max(maxY, position.getY());
+            maxZ = Math.max(maxZ, position.getZ());
+        }
+
+        AABB shipBounds = new AABB(
+                minX, minY, minZ,
+                maxX + 1.0, maxY + 1.0, maxZ + 1.0
+        );
+        List<Snapshot> occupants = new ArrayList<>();
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+            if (player.level() != level || !player.isAlive() || player.isSpectator() || player.noPhysics) {
+                continue;
+            }
+            if (!isAboard(level, player, shipBlocks, shipBounds)) {
+                continue;
+            }
+
+            Vec3 position = player.position();
+            UUID vehicleId = player.getVehicle() == null ? null : player.getVehicle().getUUID();
+            occupants.add(new Snapshot(
+                    player.getUUID(),
+                    new Vec3(
+                            position.x - sourceAnchor.getX(),
+                            position.y - sourceAnchor.getY(),
+                            position.z - sourceAnchor.getZ()
+                    ),
+                    player.getDeltaMovement(),
+                    player.getYRot(),
+                    player.getXRot(),
+                    player.onGround(),
+                    player.fallDistance,
+                    vehicleId
+            ));
+        }
+
+        OrbisCraft.LOGGER.info(
+                "Ship player transfer: captured {} online occupants from {} at {}.",
+                occupants.size(),
+                level.dimension().identifier(),
+                sourceAnchor
+        );
+        return List.copyOf(occupants);
+    }
+
+    private static boolean isAboard(
+            ServerLevel level,
+            ServerPlayer player,
+            List<BlockPos> shipBlocks,
+            AABB shipBounds
+    ) {
+        Entity vehicle = player.getVehicle();
+        if (vehicle != null
+                && shipBounds.inflate(0.25, 1.5, 0.25).intersects(vehicle.getBoundingBox())) {
+            return true;
+        }
+
+        AABB playerBounds = player.getBoundingBox();
+        for (BlockPos blockPos : shipBlocks) {
+            if (!level.hasChunkAt(blockPos)) {
+                continue;
+            }
+            VoxelShape shape = ShipCollisionManager.getSourceCollisionShape(
+                    level.getBlockState(blockPos),
+                    level,
+                    blockPos,
+                    CollisionContext.of(player)
+            );
+            if (shape.isEmpty()) {
+                continue;
+            }
+
+            boolean[] supported = {false};
+            shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
+                if (supported[0]) {
+                    return;
+                }
+                double surfaceY = blockPos.getY() + maxY;
+                double distanceAboveSurface = playerBounds.minY - surfaceY;
+                if (distanceAboveSurface < -SUPPORT_EPSILON
+                        || distanceAboveSurface > MAX_ABOVE_DECK) {
+                    return;
+                }
+
+                double surfaceMinX = blockPos.getX() + minX;
+                double surfaceMaxX = blockPos.getX() + maxX;
+                double surfaceMinZ = blockPos.getZ() + minZ;
+                double surfaceMaxZ = blockPos.getZ() + maxZ;
+                supported[0] = playerBounds.maxX > surfaceMinX + 0.015
+                        && playerBounds.minX < surfaceMaxX - 0.015
+                        && playerBounds.maxZ > surfaceMinZ + 0.015
+                        && playerBounds.minZ < surfaceMaxZ - 0.015;
+            });
+            if (supported[0]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static int transfer(
+            net.minecraft.server.MinecraftServer server,
+            ServerLevel sourceLevel,
+            ServerLevel destinationLevel,
+            BlockPos destinationAnchor,
+            List<Snapshot> occupants,
+            List<UUID> sourceEntityIds,
+            List<UUID> destinationEntityIds
+    ) {
+        if (server == null || sourceLevel == null || destinationLevel == null
+                || occupants == null || occupants.isEmpty()) {
+            return 0;
+        }
+
+        Map<UUID, UUID> entityIds = mapEntityIds(sourceEntityIds, destinationEntityIds);
+        Map<UUID, ServerPlayer> movedPlayers = new LinkedHashMap<>();
+        for (Snapshot snapshot : occupants) {
+            ServerPlayer player = server.getPlayerList().getPlayer(snapshot.playerId());
+            if (player == null || player.level() != sourceLevel || !player.isAlive()) {
+                continue;
+            }
+
+            Vec3 targetPosition = snapshot.destinationPosition(destinationAnchor);
+            TeleportTransition transition = new TeleportTransition(
+                    destinationLevel,
+                    targetPosition,
+                    snapshot.velocity(),
+                    snapshot.yaw(),
+                    snapshot.pitch(),
+                    TeleportTransition.DO_NOTHING
+            );
+
+            try {
+                // Keep player identity and connection; vanilla handles the
+                // cross-dimension network transition and client synchronization.
+                player.stopRiding();
+                ServerPlayer transferred = player.teleport(transition);
+                if (transferred == null || transferred.level() != destinationLevel) {
+                    OrbisCraft.LOGGER.error(
+                            "Ship player transfer: teleport failed for {} ({}).",
+                            player.getGameProfile().getName(),
+                            snapshot.playerId()
+                    );
+                    continue;
+                }
+
+                transferred.setDeltaMovement(snapshot.velocity());
+                transferred.setOnGround(snapshot.onGround());
+                transferred.fallDistance = snapshot.fallDistance();
+                movedPlayers.put(snapshot.playerId(), transferred);
+                transferred.sendSystemMessage(Component.translatable(
+                        "message.orbiscraft.ship.travel.player_transferred"
+                ));
+            } catch (RuntimeException exception) {
+                OrbisCraft.LOGGER.error(
+                        "Ship player transfer: could not move player {} to {}.",
+                        snapshot.playerId(),
+                        destinationLevel.dimension().identifier(),
+                        exception
+                );
+            }
+        }
+
+        int restoredPassengers = 0;
+        for (Snapshot snapshot : occupants) {
+            UUID vehicleId = snapshot.vehicleId();
+            ServerPlayer passenger = movedPlayers.get(snapshot.playerId());
+            if (vehicleId == null || passenger == null) {
+                continue;
+            }
+
+            Entity destinationVehicle = movedPlayers.get(vehicleId);
+            if (destinationVehicle == null) {
+                UUID clonedVehicleId = entityIds.get(vehicleId);
+                if (clonedVehicleId != null) {
+                    destinationVehicle = destinationLevel.getEntity(clonedVehicleId);
+                }
+            }
+            if (destinationVehicle == null || !destinationVehicle.isAlive()
+                    || destinationVehicle.level() != destinationLevel) {
+                OrbisCraft.LOGGER.warn(
+                        "Ship player transfer: vehicle {} for player {} was not found at destination.",
+                        vehicleId,
+                        snapshot.playerId()
+                );
+                continue;
+            }
+
+            if (passenger.startRiding(destinationVehicle, true, true)) {
+                restoredPassengers++;
+            } else {
+                OrbisCraft.LOGGER.warn(
+                        "Ship player transfer: could not restore passenger {} on vehicle {}.",
+                        snapshot.playerId(),
+                        vehicleId
+                );
+            }
+        }
+
+        OrbisCraft.LOGGER.info(
+                "Ship player transfer: moved {}/{} connected occupants and restored {} passenger links.",
+                movedPlayers.size(),
+                occupants.size(),
+                restoredPassengers
+        );
+        return movedPlayers.size();
+    }
+
+    private static Map<UUID, UUID> mapEntityIds(
+            List<UUID> sourceEntityIds,
+            List<UUID> destinationEntityIds
+    ) {
+        if (sourceEntityIds == null || destinationEntityIds == null
+                || sourceEntityIds.size() != destinationEntityIds.size()) {
+            return Map.of();
+        }
+        Map<UUID, UUID> mapping = new HashMap<>();
+        for (int index = 0; index < sourceEntityIds.size(); index++) {
+            mapping.put(sourceEntityIds.get(index), destinationEntityIds.get(index));
+        }
+        return Map.copyOf(mapping);
+    }
+
+    public record Snapshot(
+            UUID playerId,
+            Vec3 relativePosition,
+            Vec3 velocity,
+            float yaw,
+            float pitch,
+            boolean onGround,
+            float fallDistance,
+            UUID vehicleId
+    ) {
+        public Vec3 destinationPosition(BlockPos destinationAnchor) {
+            return new Vec3(
+                    destinationAnchor.getX() + relativePosition.x,
+                    destinationAnchor.getY() + relativePosition.y,
+                    destinationAnchor.getZ() + relativePosition.z
+            );
+        }
+
+        public ChunkPos destinationChunk(BlockPos destinationAnchor) {
+            Vec3 position = destinationPosition(destinationAnchor);
+            return new ChunkPos(BlockPos.containing(position.x, position.y, position.z));
+        }
+    }
+}
