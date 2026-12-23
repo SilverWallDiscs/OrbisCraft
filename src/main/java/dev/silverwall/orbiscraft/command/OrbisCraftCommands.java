@@ -11,6 +11,7 @@ import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipAscentSavedData;
+import dev.silverwall.orbiscraft.block.ShipPlayerTransfer;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
