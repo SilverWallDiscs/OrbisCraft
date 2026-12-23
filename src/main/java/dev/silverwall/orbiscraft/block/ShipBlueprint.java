@@ -1522,10 +1522,6 @@ public final class ShipBlueprint {
     }
 
     /**
-     * Runs after the destination chunk tickets have completed. This method
-     * only reads the destination and never places blocks or spawns entities.
-     */
-    /**
      * Captures online players physically aboard the connected ship. The
      * snapshot is taken immediately before materialization, not when the
      * travel timer starts, so movement during the flight is preserved.
@@ -1543,6 +1539,11 @@ public final class ShipBlueprint {
                 .toList();
         return ShipPlayerTransfer.capture(level, anchorPos, relativeBlocks);
     }
+
+    /**
+     * Runs after the destination chunk tickets have completed. This method
+     * only reads the destination and never places blocks or spawns entities.
+     */
     public static DestinationCheck validateDestination(
             DestinationPlan plan,
             ServerLevel destinationLevel,
