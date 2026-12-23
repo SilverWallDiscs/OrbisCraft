@@ -291,7 +291,7 @@ ci.cancel();
     - ~~Persistir el contador total y la racha de viajes completados; exponer viajes completados, racha y pasajeros pendientes en `/orbiscraft ship travel status`. Reiniciar la racha si un traslado falla.~~ Implementado.
     - ~~`./gradlew build` y CI aprobadas en push #470, pull request #471 y `main` CI #472 (Java 25); artefacto `orbiscraft-0.20.0-26.4` generado. Validación manual confirmada por el usuario el 23 de diciembre de 2026.~~
     - ~~Validación manual: reiniciar durante el temporizador y comprobar que continúa; interrumpir durante materialización en fases pre-commit y commit; verificar que pasajeros online/offline llegan una sola vez; completar diez viajes consecutivos y comprobar `consecutive successful trips: 10`.~~ Validado por el usuario el 23 de diciembre de 2026.
-  - **4.10 Ascenso orbital y transferencia al Espacio (0.22.2+26.4):**
+  - **4.10 Ascenso orbital y transferencia al Espacio (0.22.3+26.4):**
     - ~~Mantener suficiente altura técnica en el Overworld para mover temporalmente la réplica y sus ocupantes durante el vuelo, pero bloquear cualquier colocación de bloques no aire en Y=1500 o superior.~~ Implementado mediante el control de `Level.setBlock`; el límite de construcción es independiente del volumen temporal de vuelo.
     - ~~Registrar `/orbiscraft ship ascent orbit <x> <y> <z>` bajo `/orbiscraft ship`, iniciando únicamente desde el Overworld un ascenso autoritativo de exactamente 1200 ticks (60 segundos).~~ Implementado; se conserva el alias antiguo bajo `ship launch`.
     - ~~Reutilizar durante los 1200 ticks la réplica visual, curva de aceleración, propulsores, colisión móvil y sincronización de pasajeros.~~ Implementado.
@@ -302,6 +302,7 @@ ci.cancel();
     - `0.22.0+26.4`: `./gradlew build` y CI aprobadas en push #524, PR #525 y `main` CI #526 (Java 25); artefacto `orbiscraft-0.22.0-26.4` generado desde el commit `789cf939`.
     - ~~`0.22.1+26.4`: `./gradlew build` y CI aprobadas en push #536 y PR #537 (Java 25); artefacto `orbiscraft-0.22.1-26.4` generado.~~
     - ~~`0.22.2+26.4`: corrección de matriz cámara-relativa basada en el patrón de Create; `./gradlew build` y CI aprobadas en push #545, PR #546 y `main` CI #547 (Java 25); artefacto `orbiscraft-0.22.2-26.4` generado desde merge `10604209`.~~
+    - `0.22.3+26.4`: conservar como manifiesto autoritativo el UUID y la posición relativa de cada jugador capturado antes del despegue; no volver a filtrar pasajeros por contacto con la cubierta al aterrizar, así también llegan quienes se cayeron durante el ascenso. Renderizar cada quad de la réplica según su capa SOLID/CUTOUT/TRANSLUCENT para conservar la transparencia de cristales y vidrio. Build/CI y validación manual pendientes.
     - Validación manual pendiente: probar el bloqueo de construcción en el Overworld, las cinco etapas cinematográficas, la transición dimensional y llegada en `orbiscraft:space` a Y=1500, renderizado durante todo el ascenso, y preservación de pasajeros/inventarios tras un reinicio.
 
 El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al terminar, la estructura y sus ocupantes se trasladan a `orbiscraft:space` y el anclaje queda en Y=1500; en el Overworld no se pueden colocar bloques desde Y=1500. El mapa de destinos llega en la fase 5.

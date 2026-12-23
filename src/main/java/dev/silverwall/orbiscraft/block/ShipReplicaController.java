@@ -2,7 +2,6 @@ package dev.silverwall.orbiscraft.block;
 
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -359,28 +358,12 @@ public final class ShipReplicaController {
                         return;
                     }
 
-                    BlockPos virtualAnchor = payload.anchor().above((int) Math.round(payload.ascentHeight()));
-                    Map<UUID, ShipPlayerTransfer.Snapshot> finalPassengerManifest = new LinkedHashMap<>();
-                    // Include passengers that the client-side moving-deck collider synchronized
-                    // to orbital height and passengers still mounted on source-pose vehicle trees.
-                    for (ShipPlayerTransfer.Snapshot snapshot :
-                            ShipBlueprint.captureAboardPlayers(sourceLevel, payload.anchor())) {
-                        finalPassengerManifest.put(snapshot.playerId(), snapshot);
-                    }
-                    for (ShipPlayerTransfer.Snapshot snapshot :
-                            ShipBlueprint.captureAboardPlayersAtVirtualAnchor(
-                                    sourceLevel,
-                                    payload.anchor(),
-                                    virtualAnchor
-                            )) {
-                        finalPassengerManifest.put(snapshot.playerId(), snapshot);
-                    }
-                    travelData.updateOrbitalPlayerSnapshots(
-                            server,
-                            List.copyOf(finalPassengerManifest.values())
-                    );
+                    // The launch-time passenger manifest (UUID + relative position) is
+                    // already durable in ShipTravelSavedData. It is authoritative: never
+                    // filter it again by current deck contact, because a passenger may have
+                    // fallen away during the 1,200-tick ascent and must still arrive with the ship.
                     // Vehicle trees are restored to their durable source pose only after the
-                    // final moving-deck passenger manifest has been saved.
+                    // launch-time passenger manifest has been saved.
                     ShipCollisionManager.prepareEntitiesForLanding(server);
                     savedData.markLandingPrepared();
                     server.getDataStorage().saveAndJoin();
