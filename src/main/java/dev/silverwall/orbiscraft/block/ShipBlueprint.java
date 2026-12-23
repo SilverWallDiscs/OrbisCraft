@@ -1000,7 +1000,12 @@ public final class ShipBlueprint {
         }
     }
 
-    private static boolean completeMaterialization(
+    /**
+     * Verifies the fully persisted destination and removes only the matching
+     * original ship. Persistence of the source is deliberately handled by the
+     * caller so cross-dimension transfers can wait asynchronously.
+     */
+    private static boolean verifyAndRemoveSource(
             ServerLevel sourceLevel,
             ServerLevel destinationLevel,
             ShipMaterializationSavedData journal
@@ -1034,6 +1039,10 @@ public final class ShipBlueprint {
         // A missing cloned entity must never cause deletion of the only remaining original.
         for (UUID cloneId : journal.destinationEntityIds()) {
             if (destinationLevel.getEntity(cloneId) == null) {
+                OrbisCraft.LOGGER.error(
+                        "Ship transfer commit: destination entity {} is missing; original ship retained.",
+                        cloneId
+                );
                 return false;
             }
         }
@@ -1067,6 +1076,22 @@ public final class ShipBlueprint {
             if (original != null) {
                 original.discard();
             }
+        }
+        OrbisCraft.LOGGER.info(
+                "Ship transfer commit: removed the original ship from {} at {}.",
+                sourceLevel.dimension().identifier(),
+                journal.sourceAnchor()
+        );
+        return true;
+    }
+
+    private static boolean completeMaterialization(
+            ServerLevel sourceLevel,
+            ServerLevel destinationLevel,
+            ShipMaterializationSavedData journal
+    ) {
+        if (!verifyAndRemoveSource(sourceLevel, destinationLevel, journal)) {
+            return false;
         }
 
         long sourceSaveStartedAt = System.nanoTime();
