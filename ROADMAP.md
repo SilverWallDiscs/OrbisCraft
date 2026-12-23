@@ -293,7 +293,8 @@ ci.cancel();
     - ~~Validación manual: reiniciar durante el temporizador y comprobar que continúa; interrumpir durante materialización en fases pre-commit y commit; verificar que pasajeros online/offline llegan una sola vez; completar diez viajes consecutivos y comprobar `consecutive successful trips: 10`.~~ Validado por el usuario el 23 de diciembre de 2026.
   - **4.10 Ascenso orbital a Y=1500 (0.21.0+26.4):**
     - ~~Ampliar los límites verticales del Overworld y de `orbiscraft:space` a 2048 bloques de altura, permitiendo construir y materializar naves hasta Y=1500 y conservando las propiedades ambientales del mundo.~~ Implementado.
-    - ~~Añadir `/orbiscraft ship ascent orbit <anclaje>`: iniciar desde la posición actual un ascenso autoritativo de exactamente 1200 ticks (60 segundos) hacia Y=1500.~~ Implementado.
+    - ~~Añadir `/orbiscraft ship ascent orbit <x> <y> <z>`: iniciar desde la posición actual un ascenso autoritativo de exactamente 1200 ticks (60 segundos) hacia Y=1500.~~ Implementado en 0.21.0+26.4.
+    - ~~Registrar `ascentCommand()` directamente bajo `/orbiscraft ship` para que la ruta documentada sea visible y ejecutable; conservar `/orbiscraft ship launch ascent ...` como alias compatible.~~ Corregido en 0.21.1+26.4; validación manual pendiente.
     - ~~Reutilizar la réplica visual, curva de aceleración, propulsores, colisión móvil y transporte de jugadores/entidades durante el vuelo.~~ Implementado.
     - ~~Al finalizar, materializar transaccionalmente la nave en el mismo X/Z con el anclaje exactamente en Y=1500; preservar inventarios, entidades y pasajeros y no retirar el origen hasta confirmar el destino.~~ Implementado mediante el journal de materialización existente.
     - ~~Persistir duración, progreso y altura final para reanudar el ascenso tras reiniciar el servidor.~~ Integrado con ShipAscentSavedData.
