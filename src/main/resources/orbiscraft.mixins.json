@@ -18,7 +18,8 @@
     "SpaceLevelRendererMixin",
     "ShipLevelExtractorMixin",
     "ShipSectionCompilerMixin",
-    "ShipClientFreezeMixin"
+    "ShipClientFreezeMixin",
+    "ShipTravelLoadingScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1
