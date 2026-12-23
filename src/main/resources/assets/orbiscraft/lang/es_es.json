@@ -119,6 +119,6 @@
   "message.orbiscraft.ship.travel.preparing_final_destination": "Terminó el viaje. Preparando %1$s chunks de destino...",
   "message.orbiscraft.ship.travel.destination_ready": "Los chunks de destino están listos. Validando el aterrizaje y trasladando la nave...",
   "message.orbiscraft.ship.travel.transfer_loading_timeout": "Los chunks de destino no terminaron de cargar en 60 segundos. Se canceló el traslado y se conservó la nave original.",
-  "message.orbiscraft.ship.travel.recovery_status": "Viajes completados correctamente: %1$s | pasajeros pendientes de reconexión: %2$s.",
+  "message.orbiscraft.ship.travel.recovery_status": "Viajes completados: %1$s | viajes consecutivos exitosos: %2$s | pasajeros pendientes de reconexión: %3$s.",
   "message.orbiscraft.ship.travel.pending_players": "Aún no se puede iniciar otro viaje: %1$s pasajero(s) del viaje anterior deben reconectarse para completar su traslado."
 }
