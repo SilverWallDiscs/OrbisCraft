@@ -153,7 +153,7 @@ public final class ShipTravelSavedData extends SavedData {
             return true;
         }
         ShipTravelPayload inactive = new ShipTravelPayload(
-                false, previousSource, previousDestination, 0L, 0L
+                false, "", "", 0L, 0L, "IDLE"
         );
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (isInDimension(player, previousSource)) {
@@ -467,7 +467,7 @@ public final class ShipTravelSavedData extends SavedData {
             int copiedBlocks,
             int copiedBlockEntities,
             int copiedEntities,
-            int transferredPlayers
+            List<java.util.UUID> transferredPlayerIds
     ) {
         if (!hasRecord
                 || !sourceDimension.equals(committedSourceDimension)
@@ -482,6 +482,23 @@ public final class ShipTravelSavedData extends SavedData {
         transferPending = false;
         setDirty();
         syncNow(server);
+        List<java.util.UUID> arrivedIds = transferredPlayerIds == null
+                ? List.of()
+                : List.copyOf(transferredPlayerIds);
+        ShipTravelPayload arrivalPayload = new ShipTravelPayload(
+                false,
+                sourceDimension,
+                destinationDimension,
+                elapsedTicks,
+                durationTicks,
+                "ARRIVAL"
+        );
+        for (java.util.UUID playerId : arrivedIds) {
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+            if (player != null && isInDimension(player, destinationDimension)) {
+                ServerPlayNetworking.send(player, arrivalPayload);
+            }
+        }
         server.getPlayerList().broadcastSystemMessage(
                 Component.translatable(
                         "message.orbiscraft.ship.travel.transfer_complete",
@@ -489,7 +506,7 @@ public final class ShipTravelSavedData extends SavedData {
                         copiedBlockEntities,
                         copiedEntities,
                         destinationDimension,
-                        transferredPlayers
+                        arrivedIds.size()
                 ),
                 false
         );
@@ -532,13 +549,11 @@ public final class ShipTravelSavedData extends SavedData {
                 sourceDimension,
                 destinationDimension,
                 elapsedTicks,
-                durationTicks
+                durationTicks,
+                phase
         );
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            boolean inSource = isInDimension(player, sourceDimension);
-            boolean arrivedAtDestination = "COMPLETE".equals(phase)
-                    && isInDimension(player, destinationDimension);
-            if (inSource || arrivedAtDestination) {
+            if (isInDimension(player, sourceDimension)) {
                 ServerPlayNetworking.send(player, payload);
             }
         }
@@ -552,7 +567,8 @@ public final class ShipTravelSavedData extends SavedData {
                     sourceDimension,
                     destinationDimension,
                     elapsedTicks,
-                    durationTicks
+                    durationTicks,
+                    phase
             ));
         }
     }
