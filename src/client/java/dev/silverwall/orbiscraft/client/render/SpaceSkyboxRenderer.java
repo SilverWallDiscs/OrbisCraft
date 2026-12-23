@@ -249,13 +249,9 @@ public final class SpaceSkyboxRenderer {
     }
 
     /**
-     * Moves the Earth away and brings the Moon down toward the ship without
-     * changing the underlying sky mesh. Each billboard receives its own
-     * camera-relative transform, driven by the synchronized trip progress.
-     */
-    /**
-     * The Earth starts large below the ship and gradually drops out of view
-     * while receding. The Moon and Sun remain fixed throughout the journey.
+     * Returns a camera-relative transform for each celestial body. Only the
+     * Earth moves: it starts large below the ship and gradually drops out of
+     * view while receding. The Moon and Sun remain fixed throughout the journey.
      */
     private static Matrix4f celestialModelView(Matrix4f skyModelView, int bodyIndex, float progress) {
         Matrix4f transform = new Matrix4f(skyModelView);
