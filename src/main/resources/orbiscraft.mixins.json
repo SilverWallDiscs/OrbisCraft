@@ -5,6 +5,7 @@
     "LevelMixin",
     "ItemStackMixin",
     "ShipCollisionMixin",
+    "ShipServerFreezeMixin",
     "ShipSourceCollisionMixin",
     "EntityMotionSyncInvoker"
   ],
@@ -12,7 +13,8 @@
     "SpaceSkyRendererMixin",
     "SpaceLevelRendererMixin",
     "ShipLevelExtractorMixin",
-    "ShipSectionCompilerMixin"
+    "ShipSectionCompilerMixin",
+    "ShipClientFreezeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

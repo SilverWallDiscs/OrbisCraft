@@ -46,6 +46,20 @@ public abstract class ShipSourceCollisionMixin {
         orbiscraft$applySourceCollisionSuppression(blockGetter, pos, callback);
     }
 
+    @Inject(
+            method = "getShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
+            at = @At("RETURN"),
+            cancellable = true
+    )
+    private void orbiscraft$suppressOriginalShipOutline(
+            BlockGetter blockGetter,
+            BlockPos pos,
+            CollisionContext context,
+            CallbackInfoReturnable<VoxelShape> callback
+    ) {
+        orbiscraft$applySourceCollisionSuppression(blockGetter, pos, callback);
+    }
+
     private void orbiscraft$applySourceCollisionSuppression(
             BlockGetter blockGetter,
             BlockPos pos,

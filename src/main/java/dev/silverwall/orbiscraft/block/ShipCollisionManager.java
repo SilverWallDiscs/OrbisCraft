@@ -16,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -36,6 +37,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class ShipCollisionManager {
     private static final Map<MinecraftServer, ServerShip> SERVER_SHIPS = new WeakHashMap<>();
     private static volatile ClientShip CLIENT_SHIP;
+    private static volatile double clientLift = Double.NaN;
+    private static volatile double clientPreviousLift = Double.NaN;
     private static final ThreadLocal<Integer> SOURCE_SHAPE_BYPASS = ThreadLocal.withInitial(() -> 0);
     private static final double MIN_LIFT_DELTA = 1.0E-6;
 
@@ -54,12 +57,8 @@ public final class ShipCollisionManager {
 
         double lift = liftAt(payload, elapsedTicks);
         ServerLevel level = findLevel(server, payload.dimension());
-        boolean entitiesAtSource = payload.entities().isEmpty() || lift <= MIN_LIFT_DELTA;
-        if (level != null && !entitiesAtSource) {
-            // On activation/recovery, the durable entity marker guarantees that
-            // tracked entity trees have first been returned to their source pose.
-            moveCapturedEntitiesByOffset(level, payload.entities(), lift);
-        }
+        // Captured entities never leave their source pose during the ascent.
+        boolean entitiesAtSource = true;
 
         ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
         savedData.setTrackedEntitiesAtSource(entitiesAtSource);
@@ -100,7 +99,54 @@ public final class ShipCollisionManager {
         SERVER_SHIPS.remove(server);
     }
 
+    /** True for captured entities, which must not tick while the replica flies. */
+    public static boolean isFrozen(Entity entity) {
+        if (entity instanceof Player) {
+            return false;
+        }
+        Level level = entity.level();
+        ShipReplicaPayload payload = null;
+        if (level.isClientSide()) {
+            ClientShip active = CLIENT_SHIP;
+            payload = active == null ? null : active.payload();
+        } else if (level instanceof ServerLevel serverLevel) {
+            ServerShip active = SERVER_SHIPS.get(serverLevel.getServer());
+            payload = active == null ? null : active.payload();
+        }
+        return payload != null && payload.ascentActive()
+                && payload.dimension().equals(level.dimension().identifier().toString())
+                && payload.entities().contains(entity.getUUID());
+    }
+
+    /** Call once at the end of every client tick, before resolving the player. */
+    public static void advanceClientClock(Level level) {
+        ClientShip active = CLIENT_SHIP;
+        if (active == null) {
+            return;
+        }
+        double now = liftAt(active.payload(),
+                level.getGameTime() - active.payload().ascentStartGameTime());
+        clientPreviousLift = Double.isNaN(clientLift) ? now : clientLift;
+        clientLift = now;
+    }
+
+    /** Lift used by client collision and by the player carried this tick. */
+    public static double clientLift(Level level, ShipReplicaPayload payload) {
+        return Double.isNaN(clientLift)
+                ? liftAt(payload, level.getGameTime() - payload.ascentStartGameTime())
+                : clientLift;
+    }
+
+    public static double renderLift(float partialTick) {
+        if (Double.isNaN(clientLift)) {
+            return 0.0;
+        }
+        return clientPreviousLift + (clientLift - clientPreviousLift) * partialTick;
+    }
+
     public static void setClientPayload(ShipReplicaPayload payload) {
+        clientLift = Double.NaN;
+        clientPreviousLift = Double.NaN;
         CLIENT_SHIP = payload != null && payload.active() && payload.ascentActive()
                 ? new ClientShip(payload, sourceBlockPositions(payload))
                 : null;
@@ -332,19 +378,6 @@ public final class ShipCollisionManager {
         double nextLift = liftAt(payload, elapsedTicks);
         boolean entitiesAtSource = active.trackedEntitiesAtSource();
 
-        if (!payload.entities().isEmpty()) {
-            if (entitiesAtSource) {
-                // Re-entering after a landing retry or clean restart: the
-                // captured trees are at their durable source pose.
-                if (nextLift > MIN_LIFT_DELTA) {
-                    moveCapturedEntitiesByOffset(level, payload.entities(), nextLift);
-                    entitiesAtSource = false;
-                }
-            } else {
-                resolveCapturedEntityTrees(level, payload, previousLift, nextLift);
-            }
-        }
-
         resolveNearbyEntities(level, payload, previousLift, nextLift);
 
         SERVER_SHIPS.put(server, new ServerShip(
@@ -355,28 +388,6 @@ public final class ShipCollisionManager {
         ));
         if (entitiesAtSource != active.trackedEntitiesAtSource()) {
             ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(entitiesAtSource);
-        }
-    }
-
-    private static void resolveCapturedEntityTrees(
-            ServerLevel level,
-            ShipReplicaPayload payload,
-            double previousLift,
-            double nextLift
-    ) {
-        Set<UUID> moved = new HashSet<>();
-        for (UUID id : payload.entities()) {
-            Entity root = level.getEntity(id);
-            if (root == null || root.isRemoved() || root.getVehicle() != null) {
-                continue;
-            }
-
-            for (Entity member : root.getSelfAndPassengers().toList()) {
-                if (!moved.add(member.getUUID()) || member instanceof Player || !member.isAlive()) {
-                    continue;
-                }
-                resolveEntityAgainstShip(level, payload, member, previousLift, nextLift, true);
-            }
         }
     }
 
@@ -394,7 +405,8 @@ public final class ShipCollisionManager {
                 entity -> entity.isAlive()
                         && !(entity instanceof Player)
                         && entity.getVehicle() == null
-                        && !entity.noPhysics
+                        // Items flag themselves noPhysics once they overlap a floor.
+                        && (!entity.noPhysics || entity instanceof ItemEntity)
                         && !captured.contains(entity.getUUID())
                         && entity.getSelfAndPassengers().noneMatch(passenger -> passenger instanceof Player)
         );
@@ -450,7 +462,8 @@ public final class ShipCollisionManager {
             double nextLift,
             boolean capturedPassenger
     ) {
-        if (entity == null || !entity.isAlive() || entity.noPhysics || entity instanceof Player) {
+        if (entity == null || !entity.isAlive() || entity instanceof Player
+                || (entity.noPhysics && !(entity instanceof ItemEntity))) {
             return;
         }
 
@@ -695,8 +708,7 @@ public final class ShipCollisionManager {
                 return null;
             }
             ShipReplicaPayload payload = clientShip.payload();
-            double elapsedTicks = level.getGameTime() - payload.ascentStartGameTime();
-            return new ActiveGeometry(payload, liftAt(payload, elapsedTicks));
+            return new ActiveGeometry(payload, clientLift(level, payload));
         }
         if (level instanceof ServerLevel serverLevel) {
             ServerShip active = SERVER_SHIPS.get(serverLevel.getServer());

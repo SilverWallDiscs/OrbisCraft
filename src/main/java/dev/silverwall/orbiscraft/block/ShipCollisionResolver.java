@@ -157,6 +157,13 @@ public final class ShipCollisionResolver {
                     continue;
                 }
 
+                // A deck that rose into the feet always pushes upward.
+                double rise = obstacle.maxY - movingBounds.minY;
+                if (rise > 0.0 && rise <= 0.75) {
+                    bestPush = new Vec3(0.0, rise, 0.0);
+                    break;
+                }
+
                 double[] candidates = {
                         obstacle.minX - movingBounds.maxX,
                         obstacle.maxX - movingBounds.minX,

@@ -9,7 +9,6 @@ import java.util.UUID;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
-import dev.silverwall.orbiscraft.block.ShipAscentCurve;
 import dev.silverwall.orbiscraft.block.ShipCollisionManager;
 import dev.silverwall.orbiscraft.client.physics.ShipPlayerCollider;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
@@ -51,6 +50,7 @@ public final class ShipReplicaClient {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != null && client.level != null && !client.isPaused()) {
+                ShipCollisionManager.advanceClientClock(client.level);
                 ShipPlayerCollider.tick(client.player, client.level, ACTIVE.payload());
             }
         });
@@ -158,13 +158,9 @@ public final class ShipReplicaClient {
 
         double replicaLift;
         if (replica.ascentActive()) {
-            double partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-            double elapsedTicks = level.getGameTime() - replica.ascentStartGameTime() + partialTick;
-            double easedProgress = ShipAscentCurve.easedProgress(
-                    elapsedTicks,
-                    replica.ascentDurationTicks()
-            );
-            replicaLift = replica.ascentHeight() * easedProgress;
+            float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            // Same two samples the player is interpolated between.
+            replicaLift = ShipCollisionManager.renderLift(partialTick);
         } else {
             int minY = Integer.MAX_VALUE;
             int maxY = Integer.MIN_VALUE;
@@ -253,11 +249,6 @@ public final class ShipReplicaClient {
 
             var renderState = entityDispatcher.extractEntity(sourceEntity, 0.0F);
             double entityLocalY = sourceEntity.getY() - anchor.getY();
-            if (replica.ascentActive()) {
-                // Server-side entity physics now follows the real moving hull.
-                // Remove that physical lift before the render group adds its visual lift.
-                entityLocalY -= replicaLift;
-            }
             entityDispatcher.submit(
                     renderState,
                     camera,

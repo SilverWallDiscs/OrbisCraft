@@ -1,6 +1,5 @@
 package dev.silverwall.orbiscraft.client.physics;
 
-import dev.silverwall.orbiscraft.block.ShipAscentCurve;
 import dev.silverwall.orbiscraft.block.ShipCollisionResolver;
 import dev.silverwall.orbiscraft.block.ShipCollisionManager;
 import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
@@ -59,7 +58,7 @@ public final class ShipPlayerCollider {
         tickPayload = payload;
         tickStartPosition = player.position();
         tickStartBounds = player.getBoundingBox();
-        tickStartLift = liftAt(payload, level.getGameTime() - payload.ascentStartGameTime());
+        tickStartLift = ShipCollisionManager.clientLift(level, payload);
     }
 
     /**
@@ -82,7 +81,7 @@ public final class ShipPlayerCollider {
             return;
         }
 
-        double currentLift = liftAt(payload, level.getGameTime() - payload.ascentStartGameTime());
+        double currentLift = ShipCollisionManager.clientLift(level, payload);
         double liftDelta = currentLift - tickStartLift;
 
         Vec3 vanillaMovement = player.position().subtract(tickStartPosition);
@@ -161,11 +160,6 @@ public final class ShipPlayerCollider {
                 && !player.isSpectator()
                 && !player.noPhysics
                 && player.getVehicle() == null;
-    }
-
-    private static double liftAt(ShipReplicaPayload payload, double elapsedTicks) {
-        return payload.ascentHeight()
-                * ShipAscentCurve.easedProgress(elapsedTicks, payload.ascentDurationTicks());
     }
 
     private static void clearTickSnapshot() {
