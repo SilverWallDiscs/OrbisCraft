@@ -42,7 +42,6 @@ public final class SpaceSkyboxRenderer {
     private static final int INDICES_PER_QUAD = 6;
     private static final int TOTAL_INDEX_COUNT = QUAD_COUNT * INDICES_PER_QUAD;
     private static final String[] FACE_NAMES = {"north", "south", "east", "west", "up", "down"};
-    private static final Vector4f WHITE = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
     private static final Vector3f ZERO = new Vector3f();
     private static final Matrix4f IDENTITY_TEXTURE = new Matrix4f();
     private static final Identifier TEXTURED_SKYBOX_SHADER =
@@ -125,10 +124,6 @@ public final class SpaceSkyboxRenderer {
         }
     }
 
-    /**
-     * Called from LevelRenderer.addSkyPass, before the sky RenderPass is opened.
-     * Geometry uploads, index-buffer resizing and lazy texture lookups happen here.
-     */
     /**
      * Returns the spatial-sky opacity for the current camera height.
      * The vanilla atmosphere remains underneath while the space sky fades in.
