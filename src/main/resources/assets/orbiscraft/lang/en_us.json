@@ -102,5 +102,6 @@
   "message.orbiscraft.ship.travel.materializing": "Travel timer complete. Preparing the destination and transferring the ship...",
   "message.orbiscraft.ship.travel.transfer_failed": "Ship transfer aborted; the original ship was kept at its source. Reason: %1$s",
   "message.orbiscraft.ship.travel.transfer_complete": "Ship transferred to %4$s: %1$s blocks, %2$s block entities and %3$s non-player entities. Players remain in the source dimension for now.",
-  "message.orbiscraft.ship.travel.transfer_generic_failure": "An unexpected error interrupted the transfer. The original ship was kept."
+  "message.orbiscraft.ship.travel.transfer_generic_failure": "An unexpected error interrupted the transfer. The original ship was kept.",
+  "message.orbiscraft.ship.travel.clear_blocked": "Cannot clear the travel record while the ship transfer is being prepared or recovered."
 }
