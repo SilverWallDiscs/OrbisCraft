@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
+import dev.silverwall.orbiscraft.block.ShipAscentCurve;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -142,9 +143,10 @@ public final class ShipReplicaClient {
         if (replica.ascentActive()) {
             double partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             double elapsedTicks = level.getGameTime() - replica.ascentStartGameTime() + partialTick;
-            double progress = Math.max(0.0, Math.min(1.0,
-                    elapsedTicks / replica.ascentDurationTicks()));
-            double easedProgress = progress * progress * (3.0 - 2.0 * progress);
+            double easedProgress = ShipAscentCurve.easedProgress(
+                    elapsedTicks,
+                    replica.ascentDurationTicks()
+            );
             replicaLift = replica.ascentHeight() * easedProgress;
         } else {
             int minY = Integer.MAX_VALUE;

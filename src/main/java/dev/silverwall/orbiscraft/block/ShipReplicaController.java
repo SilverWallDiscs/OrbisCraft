@@ -162,8 +162,10 @@ public final class ShipReplicaController {
             return;
         }
 
-        double progress = Math.min(1.0, elapsedTicks / (double) payload.ascentDurationTicks());
-        double easedProgress = progress * progress * (3.0 - 2.0 * progress);
+        double easedProgress = ShipAscentCurve.easedProgress(
+                elapsedTicks,
+                payload.ascentDurationTicks()
+        );
         double lift = payload.ascentHeight() * easedProgress;
 
         for (BlockPos thruster : thrusters) {

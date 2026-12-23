@@ -106,7 +106,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.2+26.4 con validación manual pendiente; la transferencia segura y la recuperación siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.3+26.4 con validación manual pendiente; la transferencia segura y la recuperación siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -169,16 +169,19 @@ ci.cancel();
     - ~~Evitar recursión del renderizador de la plataforma de lanzamiento: su modelo ya se dibuja como bloque y su `BlockEntityRenderer` no se vuelve a invocar desde la réplica.~~
     - ~~Enviar UUID de entidades de la nave y dibujar sus estados visuales en la réplica sin insertarlas ni duplicarlas en el mundo.~~
     - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: comparación de forma/orientaciones, cofres e inventarios, bloques con entidad, entidades, ausencia de recursión/crash, multijugador y confirmación de que la nave original no se modifica.~~
-  - **4.7.3 Ascenso cinematográfico (0.14.2+26.4)**:
+  - **4.7.3 Ascenso cinematográfico (0.14.3+26.4)**:
     - ~~Sincronizar inicio, duración y altura desde el servidor mediante un payload versionado; los jugadores que se conectan durante el ascenso reciben el progreso correcto.~~
-    - ~~Aplicar una transformación vertical de grupo interpolada por fotograma con curva smoothstep; la nave completa sube continuamente sin teletransportar bloques reales.~~
+    - ~~Aplicar una transformación vertical de grupo interpolada por fotograma: mantener la nave inmóvil durante el 18% inicial de la secuencia y después acelerar progresivamente mediante una curva cúbica ease-in compartida entre cliente y servidor; la nave completa sube continuamente sin teletransportar bloques reales.~~
     - ~~Ocultar la geometría original, los bloques con entidad y las entidades originales mientras se muestra la réplica elevada.~~
-    - ~~Emitir llamas y humo desde cada propulsor siguiendo la misma curva de ascenso.~~
+    - ~~Emitir llamas y humo desde cada propulsor siguiendo exactamente la misma curva de ascenso que la réplica visual.~~
     - ~~Añadir comandos de operador para iniciar y detener la vista previa; al detenerla, restaurar el render original sin cambiar bloques ni inventarios.~~
-    - Validación manual pendiente: despegue desde cero, movimiento fluido hasta la altura final, humo/llamas en todos los propulsores, prueba multijugador y restauración exacta al detener.
+      - ~~Mantener una pausa de ignición del 18% de la duración y acelerar progresivamente con una curva cúbica ease-in compartida por render y partículas.~~
+  - Validación manual pendiente: pausa inicial visible, aceleración continua hasta la altura final, humo/llamas sincronizados en todos los propulsores, prueba multijugador y restauración exacta al detener.
     - **Corrección 0.14.2:** corregir el descriptor de `BlockStateModel` en el `@WrapOperation` de `SectionCompiler`; el paquete correcto es `net.minecraft.client.renderer.block.dispatch`.
     - Cámara de observación: la cámara del jugador no sigue automáticamente a la nave; confirmar el encuadre desde tierra y revisar si hace falta un bloqueo de cámara dedicado.
-  - **4.7.4 Transición segura**: cubrir el último fotograma, transferir la nave real con inventarios y entidades, y retirar la réplica.
+  - **4.7.4 Transición segura y nave física móvil**:
+    - Crear una estructura móvil autoritativa que conserve los estados de bloques, datos de bloques de entidad, inventarios y entidades; interpolar su desplazamiento visual/de colisión durante el ascenso sin mover bloques a saltos.
+    - Cubrir el último fotograma, colocar la estructura real en el destino de forma atómica y retirar la réplica; revertir sin pérdidas si la colocación falla.
   - **4.7.5 Recuperación**: reanudar o revertir el proceso tras reinicios sin duplicar la nave.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
@@ -238,4 +241,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la subfase 4.7.3 en 0.14.2+26.4: comprobar que el mundo abre sin el error de `SectionCompiler`, el despegue continuo, la ocultación de la nave de origen, partículas en todos los propulsores, sincronización multijugador y restauración con el comando de parada. Después implementar la transferencia segura de 4.7.4. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
+Validar manualmente la subfase 4.7.3 en 0.14.3+26.4: comprobar que el mundo abre sin el error de `SectionCompiler`, el despegue continuo, la ocultación de la nave de origen, partículas en todos los propulsores, sincronización multijugador y restauración con el comando de parada. Después implementar la transferencia segura de 4.7.4. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
