@@ -680,56 +680,71 @@ public final class ShipTravelSavedData extends SavedData {
             }
 
             ChunkPos destinationChunk = snapshot.destinationChunk(destinationAnchor);
-            destinationLevel.getChunkSource().addTicketAndLoadWithRadius(
-                    LANDING_TRANSFER_TICKET,
-                    destinationChunk,
-                    1
-            ).whenComplete((ignored, error) -> server.execute(() -> {
-                try {
-                    if (error != null) {
-                        OrbisCraft.LOGGER.warn(
-                                "Could not load the destination chunk to resume player transfer {}.",
-                                snapshot.playerId(),
-                                error
+            try {
+                destinationLevel.getChunkSource().addTicketAndLoadWithRadius(
+                        LANDING_TRANSFER_TICKET,
+                        destinationChunk,
+                        1
+                ).whenComplete((ignored, error) -> server.execute(() -> {
+                    try {
+                        if (error != null) {
+                            OrbisCraft.LOGGER.warn(
+                                    "Could not load the destination chunk to resume player transfer {}.",
+                                    snapshot.playerId(),
+                                    error
+                            );
+                            return;
+                        }
+
+                        ServerPlayer currentPlayer = server.getPlayerList().getPlayer(snapshot.playerId());
+                        if (currentPlayer == null) {
+                            return;
+                        }
+                        if (currentPlayer.level() == destinationLevel) {
+                            removePendingPlayer(snapshot.playerId(), server);
+                            return;
+                        }
+                        if (currentPlayer.level() != sourceLevel) {
+                            return;
+                        }
+
+                        ShipPlayerTransfer.TransferResult result = ShipPlayerTransfer.transfer(
+                                server,
+                                sourceLevel,
+                                destinationLevel,
+                                destinationAnchor,
+                                List.of(snapshot),
+                                sourceEntityIds,
+                                destinationEntityIds
                         );
-                        return;
+                        if (result.playerIds().contains(snapshot.playerId())) {
+                            removePendingPlayer(snapshot.playerId(), server);
+                            sendArrivalCinematic(server, result.playerIds());
+                            server.getDataStorage().saveAndJoin();
+                        }
+                    } catch (RuntimeException exception) {
+                        OrbisCraft.LOGGER.error(
+                                "Could not resume the persisted ship passenger transfer for {}.",
+                                snapshot.playerId(),
+                                exception
+                        );
+                    } finally {
+                        pendingTransfersInFlight.remove(snapshot.playerId());
+                        destinationLevel.getChunkSource().removeTicketWithRadius(
+                                LANDING_TRANSFER_TICKET,
+                                destinationChunk,
+                                1
+                        );
                     }
-
-                    ServerPlayer currentPlayer = server.getPlayerList().getPlayer(snapshot.playerId());
-                    if (currentPlayer == null) {
-                        return;
-                    }
-                    if (currentPlayer.level() == destinationLevel) {
-                        removePendingPlayer(snapshot.playerId(), server);
-                        return;
-                    }
-                    if (currentPlayer.level() != sourceLevel) {
-                        return;
-                    }
-
-                    ShipPlayerTransfer.TransferResult result = ShipPlayerTransfer.transfer(
-                            server,
-                            sourceLevel,
-                            destinationLevel,
-                            destinationAnchor,
-                            List.of(snapshot),
-                            sourceEntityIds,
-                            destinationEntityIds
-                    );
-                    if (result.playerIds().contains(snapshot.playerId())) {
-                        removePendingPlayer(snapshot.playerId(), server);
-                        sendArrivalCinematic(server, result.playerIds());
-                        server.getDataStorage().saveAndJoin();
-                    }
-                } finally {
-                    pendingTransfersInFlight.remove(snapshot.playerId());
-                    destinationLevel.getChunkSource().removeTicketWithRadius(
-                            LANDING_TRANSFER_TICKET,
-                            destinationChunk,
-                            1
-                    );
-                }
-            }));
+                }));
+            } catch (RuntimeException exception) {
+                pendingTransfersInFlight.remove(snapshot.playerId());
+                OrbisCraft.LOGGER.error(
+                        "Could not schedule destination chunk loading for pending passenger {}.",
+                        snapshot.playerId(),
+                        exception
+                );
+            }
         }
     }
 
