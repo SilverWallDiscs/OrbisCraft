@@ -52,7 +52,7 @@ public final class SpaceSkyboxRenderer {
      */
     private static final CelestialBody[] CELESTIAL_BODIES = {
             new CelestialBody("sun", celestialTexture("sun"), new Vector3f(-0.36F, 0.32F, 0.87F), 4.8F),
-            new CelestialBody("earth", celestialTexture("earth"), new Vector3f(0.35F, 0.24F, 0.90F), 5.6F),
+            new CelestialBody("earth", celestialTexture("earth"), new Vector3f(0.05F, -0.40F, 0.91F), 11.2F),
             new CelestialBody("moon", celestialTexture("moon"), new Vector3f(0.82F, 0.18F, 0.50F), 2.8F)
     };
 
@@ -253,32 +253,27 @@ public final class SpaceSkyboxRenderer {
      * changing the underlying sky mesh. Each billboard receives its own
      * camera-relative transform, driven by the synchronized trip progress.
      */
+    /**
+     * The Earth starts large below the ship and gradually drops out of view
+     * while receding. The Moon and Sun remain fixed throughout the journey.
+     */
     private static Matrix4f celestialModelView(Matrix4f skyModelView, int bodyIndex, float progress) {
         Matrix4f transform = new Matrix4f(skyModelView);
-        if (bodyIndex == 0 || progress <= 0.0F) {
+        if (bodyIndex != 1 || progress <= 0.0F) {
             return transform;
         }
 
         float easedProgress = progress * progress * (3.0F - 2.0F * progress);
-        CelestialBody body = CELESTIAL_BODIES[bodyIndex];
-        Vector3f sourceDirection = new Vector3f(body.direction()).normalize();
-        Vector3f targetDirection;
-        float scale;
-        if (bodyIndex == 1) {
-            // Earth drops below and recedes into the distance.
-            targetDirection = new Vector3f(-0.32F, -0.91F, 0.24F).normalize();
-            scale = 1.0F - 0.88F * easedProgress;
-        } else {
-            // The Moon grows as it settles into the lower center of the view.
-            targetDirection = new Vector3f(0.02F, -0.985F, 0.17F).normalize();
-            scale = 1.0F + 2.15F * easedProgress;
-        }
-
+        CelestialBody earth = CELESTIAL_BODIES[bodyIndex];
+        Vector3f sourceDirection = new Vector3f(earth.direction()).normalize();
+        Vector3f targetDirection = new Vector3f(-0.08F, -0.995F, 0.04F).normalize();
         Vector3f direction = new Vector3f(
                 sourceDirection.x + (targetDirection.x - sourceDirection.x) * easedProgress,
                 sourceDirection.y + (targetDirection.y - sourceDirection.y) * easedProgress,
                 sourceDirection.z + (targetDirection.z - sourceDirection.z) * easedProgress
         ).normalize();
+
+        float scale = 1.0F - 0.90F * easedProgress;
         Vector3f sourceCenter = new Vector3f(sourceDirection).mul(CELESTIAL_DISTANCE);
         Vector3f targetCenter = new Vector3f(direction).mul(CELESTIAL_DISTANCE);
         Quaternionf rotation = new Quaternionf().rotationTo(sourceDirection, direction);
