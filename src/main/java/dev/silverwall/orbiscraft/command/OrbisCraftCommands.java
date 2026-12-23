@@ -449,6 +449,22 @@ public final class OrbisCraftCommands {
                                                         return 0;
                                                     }
 
+                                                    ShipBlueprint.Failure moveFailure =
+                                                            ShipBlueprint.validateVerticalMove(level, anchor, height);
+                                                    if (moveFailure != ShipBlueprint.Failure.NONE) {
+                                                        String key = switch (moveFailure) {
+                                                            case TARGET_OCCUPIED ->
+                                                                    "message.orbiscraft.ship.ascent.destination_occupied";
+                                                            case TARGET_OUT_OF_BOUNDS, ENTITY_OUT_OF_BOUNDS ->
+                                                                    "message.orbiscraft.ship.ascent.destination_out_of_bounds";
+                                                            case UNLOADED_CHUNK, SOURCE_UNLOADED_CHUNK ->
+                                                                    "message.orbiscraft.ship.ascent.destination_unloaded";
+                                                            default -> "message.orbiscraft.ship.ascent.transfer_failed";
+                                                        };
+                                                        context.getSource().sendFailure(Component.translatable(key));
+                                                        return 0;
+                                                    }
+
                                                     int recipients = ShipReplicaController.startAscent(
                                                             level,
                                                             anchor,

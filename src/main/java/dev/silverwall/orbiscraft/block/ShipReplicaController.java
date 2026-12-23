@@ -15,6 +15,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
 
 /**
  * Controls the temporary visual-only ship replica and its synchronized ascent.
@@ -158,7 +159,52 @@ public final class ShipReplicaController {
         }
 
         long elapsedTicks = sourceLevel.getGameTime() - payload.ascentStartGameTime();
-        if (elapsedTicks < 0L || elapsedTicks >= payload.ascentDurationTicks() || (elapsedTicks & 1L) != 0L) {
+        if (elapsedTicks < 0L) {
+            return;
+        }
+
+        if (elapsedTicks >= payload.ascentDurationTicks()) {
+            ShipBlueprint.CopyResult moved = ShipBlueprint.moveVertically(
+                    sourceLevel,
+                    payload.anchor(),
+                    (int) Math.round(payload.ascentHeight())
+            );
+            stop(server);
+            if (moved.success()) {
+                server.getPlayerList().broadcastSystemMessage(
+                        Component.translatable(
+                                "message.orbiscraft.ship.ascent.completed",
+                                moved.copiedBlocks(),
+                                moved.copiedBlockEntities(),
+                                moved.copiedEntities()
+                        ),
+                        false
+                );
+            } else {
+                String reasonKey = switch (moved.failure()) {
+                    case TARGET_OCCUPIED -> "message.orbiscraft.ship.ascent.destination_occupied";
+                    case TARGET_OUT_OF_BOUNDS, ENTITY_OUT_OF_BOUNDS ->
+                            "message.orbiscraft.ship.ascent.destination_out_of_bounds";
+                    case UNLOADED_CHUNK, SOURCE_UNLOADED_CHUNK ->
+                            "message.orbiscraft.ship.ascent.destination_unloaded";
+                    case BLOCK_ENTITY_RESTORE_FAILED ->
+                            "message.orbiscraft.ship.ascent.block_entity_failed";
+                    case ENTITY_LOAD_FAILED ->
+                            "message.orbiscraft.ship.ascent.entity_failed";
+                    default -> "message.orbiscraft.ship.ascent.transfer_failed";
+                };
+                server.getPlayerList().broadcastSystemMessage(
+                        Component.translatable(
+                                "message.orbiscraft.ship.ascent.transfer_failed",
+                                Component.translatable(reasonKey)
+                        ),
+                        false
+                );
+            }
+            return;
+        }
+
+        if ((elapsedTicks & 1L) != 0L) {
             return;
         }
 

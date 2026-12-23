@@ -1,6 +1,6 @@
 # Roadmap de OrbisCraft (Fabric 26.4)
 
-Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
+Actualizado el 23 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 ## Fase 0: Proyecto (0.2.0)
 
@@ -106,7 +106,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.3+26.4 con validación manual pendiente; la transferencia segura y la recuperación siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.3+26.4 y fue validada manualmente por el usuario; la 4.7.4 tiene implementación de reubicación vertical en 0.14.4+26.4 con validación manual pendiente; la entidad móvil con colisión continua y la recuperación siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -175,13 +175,18 @@ ci.cancel();
     - ~~Ocultar la geometría original, los bloques con entidad y las entidades originales mientras se muestra la réplica elevada.~~
     - ~~Emitir llamas y humo desde cada propulsor siguiendo exactamente la misma curva de ascenso que la réplica visual.~~
     - ~~Añadir comandos de operador para iniciar y detener la vista previa; al detenerla, restaurar el render original sin cambiar bloques ni inventarios.~~
-      - ~~Mantener una pausa de ignición del 18% de la duración y acelerar progresivamente con una curva cúbica ease-in compartida por render y partículas.~~
-  - Validación manual pendiente: pausa inicial visible, aceleración continua hasta la altura final, humo/llamas sincronizados en todos los propulsores, prueba multijugador y restauración exacta al detener.
-    - **Corrección 0.14.2:** corregir el descriptor de `BlockStateModel` en el `@WrapOperation` de `SectionCompiler`; el paquete correcto es `net.minecraft.client.renderer.block.dispatch`.
-    - Cámara de observación: la cámara del jugador no sigue automáticamente a la nave; confirmar el encuadre desde tierra y revisar si hace falta un bloqueo de cámara dedicado.
-  - **4.7.4 Transición segura y nave física móvil**:
-    - Crear una estructura móvil autoritativa que conserve los estados de bloques, datos de bloques de entidad, inventarios y entidades; interpolar su desplazamiento visual/de colisión durante el ascenso sin mover bloques a saltos.
-    - Cubrir el último fotograma, colocar la estructura real en el destino de forma atómica y retirar la réplica; revertir sin pérdidas si la colocación falla.
+    - ~~Pausa de ignición del 18% de la duración y aceleración progresiva con una curva cúbica ease-in compartida por render y partículas.~~
+    - ~~Validación manual completada por el usuario: inicio sin crash, pausa inicial, aceleración continua, partículas sincronizadas y cancelación restaurando la nave original.~~
+    - **Corrección 0.14.2:** ~~corregir el descriptor de `BlockStateModel` en el `@WrapOperation` de `SectionCompiler`; el paquete correcto es `net.minecraft.client.renderer.block.dispatch`.~~
+    - Cámara de observación: pendiente de decidir si se necesita seguimiento automático durante el vuelo.
+  - **4.7.4 Reubicación física al finalizar el ascenso (0.14.4+26.4)**:
+    - ~~Comprobar antes del despegue que todas las posiciones de la altura final estén dentro del mundo, cargadas y libres; no forzar chunks ni sobrescribir bloques.~~
+    - ~~Mantener la réplica visual interpolada durante todo el ascenso y conservar intacta la nave original mientras la animación está en curso.~~
+    - ~~Al llegar al último fotograma, colocar primero todos los bloques reales en la altura final, restaurar los datos de bloques de entidad e inventarios y recrear las entidades con UUID nuevos.~~
+    - ~~Eliminar los bloques y entidades de origen únicamente después de confirmar que toda la copia final se restauró correctamente.~~
+    - ~~Si falla la colocación o la restauración, retirar la copia parcial y mantener/restaurar la nave de origen; `/stop` antes del final cancela sin moverla.~~
+    - Validación manual pendiente: la nave aparece en la altura final y el origen queda vacío; cofres e inventarios conservan su contenido; bloques orientados/puertas mantienen estados; entidades se trasladan sin duplicados; destino ocupado y cancelación no dañan la nave.
+    - Colisión física continua mientras la nave está en vuelo (plataforma móvil real, no solo réplica visual): pendiente de una entidad de estructura móvil.
   - **4.7.5 Recuperación**: reanudar o revertir el proceso tras reinicios sin duplicar la nave.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
@@ -241,4 +246,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la subfase 4.7.3 en 0.14.3+26.4: comprobar que el mundo abre sin el error de `SectionCompiler`, el despegue continuo, la ocultación de la nave de origen, partículas en todos los propulsores, sincronización multijugador y restauración con el comando de parada. Después implementar la transferencia segura de 4.7.4. No marcar la fase completa hasta validar en juego la transferencia íntegra de bloques, inventarios y entidades.
+Validar manualmente la reubicación de 4.7.4 en 0.14.4+26.4: confirmar que el último fotograma coincide con la altura de los bloques reales, que el origen queda vacío, que cofres/inventarios/estados/entidades se conservan y que bloqueo/cancelación no causan pérdidas. Después diseñar la entidad móvil con colisión para que jugadores y colisiones también acompañen la nave durante el vuelo.

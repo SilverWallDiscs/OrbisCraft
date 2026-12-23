@@ -80,7 +80,15 @@
   "message.orbiscraft.ship.replica.not_active": "No hay ninguna réplica activa para eliminar.",
   "message.orbiscraft.ship.replica.invalid": "No se pudo capturar la nave conectada para crear la réplica visual.",
   "message.orbiscraft.ship.ascent.already_active": "Ya hay una réplica o un despegue activo. Detenlo antes de iniciar otro.",
-  "message.orbiscraft.ship.ascent.started": "Despegue suave iniciado: %1$s bloques, %2$s propulsores, %3$s segundos y una altura de %4$s bloques. La nave original y sus inventarios permanecen intactos. Clientes compatibles: %5$s.",
+  "message.orbiscraft.ship.ascent.started": "Despegue suave iniciado: %1$s bloques, %2$s propulsores, %3$s segundos y una altura de %4$s bloques. La nave se trasladará allí al terminar la animación. Clientes compatibles: %5$s.",
+  "message.orbiscraft.ship.ascent.destination_occupied": "La altura final está bloqueada. Libera las posiciones de destino antes de iniciar; la nave original no se modificó.",
+  "message.orbiscraft.ship.ascent.destination_out_of_bounds": "La altura final dejaría parte de la nave fuera de los límites del mundo.",
+  "message.orbiscraft.ship.ascent.destination_unloaded": "Los chunks del origen o de la altura final no están cargados. Acércate a la nave e inténtalo de nuevo.",
+  "message.orbiscraft.ship.ascent.block_entity_failed": "No se pudo restaurar un bloque de entidad o inventario. Se conservó la nave original.",
+  "message.orbiscraft.ship.ascent.entity_failed": "No se pudo restaurar una entidad de la nave. Se conservó la nave original.",
+  "message.orbiscraft.ship.ascent.transfer_failed": "No se pudo mover la nave con seguridad: %1$s. La nave original permanece en su posición de lanzamiento.",
+  "message.orbiscraft.ship.ascent.completed": "Despegue completado: se movieron %1$s bloques, se restauraron %2$s bloques de entidad y se trasladaron %3$s entidades a la altura final.",
+
   "message.orbiscraft.ship.ascent.stopped": "Se detuvo el despegue cinematográfico y la nave original vuelve a ser visible.",
   "message.orbiscraft.ship.ascent.not_active": "No hay ninguna réplica o despegue activo para detener."
 }

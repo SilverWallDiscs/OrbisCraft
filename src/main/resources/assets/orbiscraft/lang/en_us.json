@@ -80,7 +80,15 @@
   "message.orbiscraft.ship.replica.not_active": "There is no active ship replica to remove.",
   "message.orbiscraft.ship.replica.invalid": "The connected ship could not be captured for a visual replica.",
   "message.orbiscraft.ship.ascent.already_active": "A ship replica or ascent is already active. Stop it before starting another ascent.",
-  "message.orbiscraft.ship.ascent.started": "Smooth ascent started: %1$s blocks, %2$s thrusters, %3$s seconds, rising %4$s blocks. The source ship and its inventories stay untouched. Compatible clients: %5$s.",
+  "message.orbiscraft.ship.ascent.started": "Smooth ascent started: %1$s blocks, %2$s thrusters, %3$s seconds, rising %4$s blocks. The ship will be moved there when the visual ascent finishes. Compatible clients: %5$s.",
+  "message.orbiscraft.ship.ascent.destination_occupied": "The final altitude is blocked. Clear the destination positions before starting; the source ship was not changed.",
+  "message.orbiscraft.ship.ascent.destination_out_of_bounds": "The final altitude would place part of the ship outside the world limits.",
+  "message.orbiscraft.ship.ascent.destination_unloaded": "The source or final-altitude chunks are not loaded. Move closer to the ship and try again.",
+  "message.orbiscraft.ship.ascent.block_entity_failed": "A block entity or inventory could not be restored. The original ship was kept.",
+  "message.orbiscraft.ship.ascent.entity_failed": "A ship entity could not be restored. The original ship was kept.",
+  "message.orbiscraft.ship.ascent.transfer_failed": "The ship could not be moved safely: %1$s. The original ship remains at its launch position.",
+  "message.orbiscraft.ship.ascent.completed": "Ascent complete: moved %1$s blocks, restored %2$s block entities and moved %3$s entities to the final altitude.",
+
   "message.orbiscraft.ship.ascent.stopped": "The cinematic ascent was stopped and the source ship is visible again.",
   "message.orbiscraft.ship.ascent.not_active": "There is no active ship replica or ascent to stop."
 }

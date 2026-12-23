@@ -42,37 +42,107 @@ public final class ShipBlueprint {
         if (!capture.success()) {
             return CopyResult.failure(capture.failure());
         }
+        return copyCaptured(level, capture.blueprint(), targetAnchorPos).result();
+    }
 
-        ShipBlueprintData blueprint = capture.blueprint();
-        BlockPos offset = targetAnchorPos.subtract(blueprint.sourceAnchor());
-        List<Placement> placements = new ArrayList<>(blueprint.blocks().size());
+    /**
+     * Checks whether the complete ship can be materialized at a vertical offset
+     * without overwriting blocks or forcing any chunk to load.
+     */
+    public static Failure validateVerticalMove(ServerLevel level, BlockPos sourceAnchor, int height) {
+        if (height <= 0) {
+            return Failure.TARGET_OUT_OF_BOUNDS;
+        }
+        CaptureResult capture = captureFromAnchor(level, sourceAnchor);
+        if (!capture.success()) {
+            return capture.failure();
+        }
+        return validatePlacementArea(level, capture.blueprint(), sourceAnchor.above(height));
+    }
 
-        // Preflight every block destination before modifying the world.
-        for (BlueprintBlock block : blueprint.blocks()) {
-            BlockPos destination = targetAnchorPos.offset(block.relativePos());
-            if (!level.isInWorldBounds(destination)) {
-                return CopyResult.failure(Failure.TARGET_OUT_OF_BOUNDS);
-            }
-            if (!level.hasChunkAt(destination)) {
-                return CopyResult.failure(Failure.UNLOADED_CHUNK);
-            }
-            if (!level.getBlockState(destination).isAir()) {
-                return CopyResult.failure(Failure.TARGET_OCCUPIED);
-            }
-            placements.add(new Placement(destination, block.state(), block.blockEntityData()));
+    /**
+     * Moves the live ship upward in one server-thread transaction after its
+     * smooth visual ascent. The destination is fully restored first; only then
+     * are source blocks and original entities removed.
+     */
+    public static CopyResult moveVertically(ServerLevel level, BlockPos sourceAnchor, int height) {
+        if (height <= 0) {
+            return CopyResult.failure(Failure.TARGET_OUT_OF_BOUNDS);
         }
 
-        // Also preflight every root/passenger location; never force-load chunks.
-        for (BlueprintEntity entity : blueprint.entities()) {
-            for (BlockPos relativePosition : entity.relativePositions()) {
-                BlockPos destination = targetAnchorPos.offset(relativePosition);
-                if (!level.isInWorldBounds(destination)) {
-                    return CopyResult.failure(Failure.ENTITY_OUT_OF_BOUNDS);
-                }
-                if (!level.hasChunkAt(destination)) {
-                    return CopyResult.failure(Failure.UNLOADED_CHUNK);
-                }
+        CaptureResult capture = captureFromAnchor(level, sourceAnchor);
+        if (!capture.success()) {
+            return CopyResult.failure(capture.failure());
+        }
+
+        ShipBlueprintData blueprint = capture.blueprint();
+        BlockPos destinationAnchor = sourceAnchor.above(height);
+        CopyExecution execution = copyCaptured(level, blueprint, destinationAnchor);
+        if (!execution.result().success()) {
+            return execution.result();
+        }
+
+        // Confirm the source is still the exact captured structure before
+        // deleting anything. The server thread makes this check and move atomic.
+        for (BlueprintBlock block : blueprint.blocks()) {
+            BlockPos sourcePos = sourceAnchor.offset(block.relativePos());
+            if (!level.hasChunkAt(sourcePos)
+                    || !level.getBlockState(sourcePos).equals(block.state())) {
+                rollbackEntities(execution.spawnedRoots());
+                rollbackBlocks(level, execution.placedBlocks());
+                return CopyResult.failure(Failure.PLACEMENT_FAILED);
             }
+        }
+
+        List<BlueprintBlock> sourceBlocks = new ArrayList<>(blueprint.blocks());
+        sourceBlocks.sort(Comparator
+                .comparingInt((BlueprintBlock block) -> sourceAnchor.getY() + block.relativePos().getY())
+                .reversed());
+
+        for (BlueprintBlock block : sourceBlocks) {
+            BlockPos sourcePos = sourceAnchor.offset(block.relativePos());
+            boolean removed = level.setBlock(sourcePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            if (!removed && !level.getBlockState(sourcePos).isAir()) {
+                restoreBlueprint(level, blueprint);
+                rollbackEntities(execution.spawnedRoots());
+                rollbackBlocks(level, execution.placedBlocks());
+                return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            }
+        }
+
+        // The new entity trees already exist with fresh UUIDs. Remove their
+        // source trees only after every destination block and inventory loaded.
+        for (BlueprintEntity entity : blueprint.entities()) {
+            if (entity.entityIds().isEmpty()) {
+                continue;
+            }
+            Entity originalRoot = level.getEntity(entity.entityIds().get(0));
+            if (originalRoot != null) {
+                discardEntityTree(originalRoot);
+            }
+        }
+
+        return execution.result();
+    }
+
+    private static CopyExecution copyCaptured(
+            ServerLevel level,
+            ShipBlueprintData blueprint,
+            BlockPos targetAnchorPos
+    ) {
+        Failure preflight = validatePlacementArea(level, blueprint, targetAnchorPos);
+        if (preflight != Failure.NONE) {
+            return CopyExecution.failure(preflight);
+        }
+
+        BlockPos offset = targetAnchorPos.subtract(blueprint.sourceAnchor());
+        List<Placement> placements = new ArrayList<>(blueprint.blocks().size());
+        for (BlueprintBlock block : blueprint.blocks()) {
+            placements.add(new Placement(
+                    targetAnchorPos.offset(block.relativePos()),
+                    block.state(),
+                    block.blockEntityData()
+            ));
         }
 
         // Lower blocks first so multipart blocks such as doors can establish
@@ -88,12 +158,11 @@ public final class ShipBlueprint {
         for (Placement placement : placements) {
             if (!level.setBlock(placement.pos(), placement.state(), Block.UPDATE_ALL)) {
                 rollbackBlocks(level, placedBlocks);
-                return CopyResult.failure(Failure.PLACEMENT_FAILED);
+                return CopyExecution.failure(Failure.PLACEMENT_FAILED);
             }
             placedBlocks.add(placement.pos());
         }
 
-        // Restore block entities only after all corresponding block states exist.
         int copiedBlockEntities = 0;
         try {
             for (Placement placement : placements) {
@@ -104,7 +173,7 @@ public final class ShipBlueprint {
                 BlockEntity destinationEntity = level.getBlockEntity(placement.pos());
                 if (destinationEntity == null) {
                     rollbackBlocks(level, placedBlocks);
-                    return CopyResult.failure(Failure.BLOCK_ENTITY_RESTORE_FAILED);
+                    return CopyExecution.failure(Failure.BLOCK_ENTITY_RESTORE_FAILED);
                 }
 
                 destinationEntity.loadWithComponents(TagValueInput.create(
@@ -123,11 +192,9 @@ public final class ShipBlueprint {
             }
         } catch (RuntimeException exception) {
             rollbackBlocks(level, placedBlocks);
-            return CopyResult.failure(Failure.BLOCK_ENTITY_RESTORE_FAILED);
+            return CopyExecution.failure(Failure.BLOCK_ENTITY_RESTORE_FAILED);
         }
 
-        // Recreate each top-level entity once. Passengers are serialized with
-        // the root and are shifted/regenerated by the recursive post-load hook.
         int copiedEntities = 0;
         for (BlueprintEntity snapshot : blueprint.entities()) {
             Entity clone;
@@ -153,7 +220,7 @@ public final class ShipBlueprint {
             } catch (RuntimeException exception) {
                 rollbackEntities(spawnedRoots);
                 rollbackBlocks(level, placedBlocks);
-                return CopyResult.failure(Failure.ENTITY_LOAD_FAILED);
+                return CopyExecution.failure(Failure.ENTITY_LOAD_FAILED);
             }
 
             if (clone == null || !level.tryAddFreshEntityWithPassengers(clone)) {
@@ -162,14 +229,95 @@ public final class ShipBlueprint {
                 }
                 rollbackEntities(spawnedRoots);
                 rollbackBlocks(level, placedBlocks);
-                return CopyResult.failure(Failure.ENTITY_LOAD_FAILED);
+                return CopyExecution.failure(Failure.ENTITY_LOAD_FAILED);
             }
 
             spawnedRoots.add(clone);
             copiedEntities += snapshot.entityCount();
         }
 
-        return CopyResult.success(placements.size(), copiedBlockEntities, copiedEntities);
+        return CopyExecution.success(
+                CopyResult.success(placements.size(), copiedBlockEntities, copiedEntities),
+                placedBlocks,
+                spawnedRoots
+        );
+    }
+
+    private static Failure validatePlacementArea(
+            ServerLevel level,
+            ShipBlueprintData blueprint,
+            BlockPos targetAnchorPos
+    ) {
+        for (BlueprintBlock block : blueprint.blocks()) {
+            BlockPos destination = targetAnchorPos.offset(block.relativePos());
+            if (!level.isInWorldBounds(destination)) {
+                return Failure.TARGET_OUT_OF_BOUNDS;
+            }
+            if (!level.hasChunkAt(destination)) {
+                return Failure.UNLOADED_CHUNK;
+            }
+            if (!level.getBlockState(destination).isAir()) {
+                return Failure.TARGET_OCCUPIED;
+            }
+        }
+
+        for (BlueprintEntity entity : blueprint.entities()) {
+            for (BlockPos relativePosition : entity.relativePositions()) {
+                BlockPos destination = targetAnchorPos.offset(relativePosition);
+                if (!level.isInWorldBounds(destination)) {
+                    return Failure.ENTITY_OUT_OF_BOUNDS;
+                }
+                if (!level.hasChunkAt(destination)) {
+                    return Failure.UNLOADED_CHUNK;
+                }
+            }
+        }
+        return Failure.NONE;
+    }
+
+    private static boolean restoreBlueprint(ServerLevel level, ShipBlueprintData blueprint) {
+        List<Placement> placements = new ArrayList<>(blueprint.blocks().size());
+        for (BlueprintBlock block : blueprint.blocks()) {
+            placements.add(new Placement(
+                    blueprint.sourceAnchor().offset(block.relativePos()),
+                    block.state(),
+                    block.blockEntityData()
+            ));
+        }
+        placements.sort(Comparator
+                .comparingInt((Placement placement) -> placement.pos().getY())
+                .thenComparingInt(placement -> placement.pos().getZ())
+                .thenComparingInt(placement -> placement.pos().getX()));
+
+        boolean restored = true;
+        for (Placement placement : placements) {
+            if (!level.getBlockState(placement.pos()).equals(placement.state())
+                    && !level.setBlock(placement.pos(), placement.state(), Block.UPDATE_ALL)) {
+                restored = false;
+            }
+        }
+
+        for (Placement placement : placements) {
+            if (placement.blockEntityData() == null) {
+                continue;
+            }
+            BlockEntity blockEntity = level.getBlockEntity(placement.pos());
+            if (blockEntity == null) {
+                restored = false;
+                continue;
+            }
+            try {
+                blockEntity.loadWithComponents(TagValueInput.create(
+                        ProblemReporter.DISCARDING,
+                        level.registryAccess(),
+                        placement.blockEntityData()
+                ));
+                blockEntity.setChanged();
+            } catch (RuntimeException exception) {
+                restored = false;
+            }
+        }
+        return restored;
     }
 
     /**
@@ -555,6 +703,28 @@ public final class ShipBlueprint {
         List<Entity> tree = root.getSelfAndPassengers().toList();
         for (Entity entity : tree) {
             entity.discard();
+        }
+    }
+
+    private record CopyExecution(
+            CopyResult result,
+            List<BlockPos> placedBlocks,
+            List<Entity> spawnedRoots
+    ) {
+        private static CopyExecution success(
+                CopyResult result,
+                List<BlockPos> placedBlocks,
+                List<Entity> spawnedRoots
+        ) {
+            return new CopyExecution(
+                    result,
+                    List.copyOf(placedBlocks),
+                    List.copyOf(spawnedRoots)
+            );
+        }
+
+        private static CopyExecution failure(Failure failure) {
+            return new CopyExecution(CopyResult.failure(failure), List.of(), List.of());
         }
     }
 
