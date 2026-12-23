@@ -4,6 +4,7 @@ import dev.silverwall.orbiscraft.block.ShipCollisionManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -58,6 +59,46 @@ public abstract class ShipSourceCollisionMixin {
             CallbackInfoReturnable<VoxelShape> callback
     ) {
         orbiscraft$applySourceCollisionSuppression(blockGetter, pos, callback);
+    }
+
+
+    /**
+     * The hidden source copy must not suffocate entities while the visible
+     * ship replica is moving. This matches the breathing behavior of glass.
+     */
+    @Inject(
+            method = "isSuffocating(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void orbiscraft$disableSourceSuffocation(
+            BlockGetter blockGetter,
+            BlockPos pos,
+            CallbackInfoReturnable<Boolean> callback
+    ) {
+        if (ShipCollisionManager.shouldSuppressSourceCollision(blockGetter, pos)) {
+            callback.setReturnValue(false);
+        }
+    }
+
+    /**
+     * Glass does not obscure the camera when the player's near plane enters
+     * it. Apply the same rule only to the hidden source footprint.
+     */
+    @Inject(
+            method = "isViewBlocking(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/AABB;)Z",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void orbiscraft$disableSourceViewBlocking(
+            BlockGetter blockGetter,
+            BlockPos pos,
+            AABB nearPlaneBox,
+            CallbackInfoReturnable<Boolean> callback
+    ) {
+        if (ShipCollisionManager.shouldSuppressSourceCollision(blockGetter, pos)) {
+            callback.setReturnValue(false);
+        }
     }
 
     private void orbiscraft$applySourceCollisionSuppression(
