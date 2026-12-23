@@ -32,7 +32,7 @@ public abstract class SpaceLevelRendererMixin {
             CallbackInfo callback
     ) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level != null && minecraft.level.dimension().equals(ModDimensions.SPACE)) {
+        if (SpaceSkyboxRenderer.shouldRenderInCurrentLevel(minecraft)) {
             SpaceSkyboxRenderer.prepareBeforeSkyPass();
         }
     }
@@ -53,7 +53,7 @@ public abstract class SpaceLevelRendererMixin {
             Operation<Void> original
     ) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || !minecraft.level.dimension().equals(ModDimensions.SPACE)) {
+        if (!SpaceSkyboxRenderer.shouldRenderInCurrentLevel(minecraft)) {
             original.call(skyRenderer, skyState, renderPass, fogColor);
             return;
         }
