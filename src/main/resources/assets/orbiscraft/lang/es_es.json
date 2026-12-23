@@ -103,5 +103,8 @@
   "message.orbiscraft.ship.travel.transfer_failed": "Se canceló el traslado; la nave original se conservó en su dimensión de origen. Motivo: %1$s",
   "message.orbiscraft.ship.travel.transfer_complete": "Nave trasladada a %4$s: %1$s bloques, %2$s bloques de entidad y %3$s entidades no jugador. Por ahora, los jugadores permanecen en la dimensión de origen.",
   "message.orbiscraft.ship.travel.transfer_generic_failure": "Un error inesperado interrumpió el traslado. La nave original se conservó.",
-  "message.orbiscraft.ship.travel.clear_blocked": "No se puede borrar el viaje mientras el traslado de la nave se está preparando o recuperando."
+  "message.orbiscraft.ship.travel.clear_blocked": "No se puede borrar el viaje mientras el traslado de la nave se está preparando o recuperando.",
+  "message.orbiscraft.ship.travel.preparing_final_destination": "Terminó el viaje. Preparando %1$s chunks de destino...",
+  "message.orbiscraft.ship.travel.destination_ready": "Los chunks de destino están listos. Validando el aterrizaje y trasladando la nave...",
+  "message.orbiscraft.ship.travel.transfer_loading_timeout": "Los chunks de destino no terminaron de cargar en 60 segundos. Se canceló el traslado y se conservó la nave original."
 }
