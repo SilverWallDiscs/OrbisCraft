@@ -160,6 +160,7 @@ ci.cancel();
     - ~~Emitir llamas y humo desde cada propulsor con autoridad del servidor, sincronizados para todos los jugadores y sin modificar bloques, inventarios ni entidades de la nave original.~~
     - ~~Validación manual completada por el usuario: ignición, estado/progreso, preservación de cofres y bloques, multijugador y recuperación tras reinicio.~~
   - **4.7.2 Réplica visual agrupada**:
+    - ~~Registrar `/orbiscraft ship launch replica start <x> <y> <z>` y conservar el alias anterior bajo `travel`.~~
     - ~~Capturar todos los estados de bloque y sus posiciones relativas al anclaje, respetando orientaciones y propiedades.~~
     - ~~Enviar una instantánea de réplica a los clientes compatibles y dibujarla con los modelos de bloque del juego bajo una transformación de grupo.~~
     - ~~Mostrar la réplica elevada sobre la nave original; mantener intactos los bloques, inventarios y entidades reales.~~
