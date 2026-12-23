@@ -6,6 +6,7 @@ import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
 import dev.silverwall.orbiscraft.block.ShipReplicaController;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
+import dev.silverwall.orbiscraft.network.ShipTravelPayload;
 import dev.silverwall.orbiscraft.command.OrbisCraftCommands;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
@@ -34,6 +35,7 @@ public final class OrbisCraft implements ModInitializer {
         ShipTravelSavedData.register();
         ShipLaunchSavedData.register();
         ShipReplicaPayload.register();
+        ShipTravelPayload.register();
         ShipPlayerMotionPayload.register();
         ShipReplicaController.register();
         PlayerAirSystem.register();
