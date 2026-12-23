@@ -134,6 +134,14 @@ public final class OrbisCraftCommands {
                                                             }
 
                                                             context.getSource().sendSuccess(() -> message, false);
+                                                            context.getSource().sendSuccess(
+                                                                    () -> Component.translatable(
+                                                                            "message.orbiscraft.ship.travel.recovery_status",
+                                                                            data.getCompletedTrips(),
+                                                                            data.getPendingPlayerTransfers()
+                                                                    ),
+                                                                    false
+                                                            );
                                                             return 1;
                                                         })
                                                 )
@@ -808,7 +816,11 @@ public final class OrbisCraftCommands {
                         );
                         if (!started) {
                             source.sendFailure(Component.translatable(
-                                    "message.orbiscraft.ship.travel.already_active"));
+                                    data.getPendingPlayerTransfers() > 0
+                                            ? "message.orbiscraft.ship.travel.pending_players"
+                                            : "message.orbiscraft.ship.travel.already_active",
+                                    data.getPendingPlayerTransfers()
+                            ));
                             return;
                         }
 
