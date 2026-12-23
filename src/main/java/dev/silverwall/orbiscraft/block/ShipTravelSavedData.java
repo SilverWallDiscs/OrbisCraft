@@ -535,7 +535,10 @@ public final class ShipTravelSavedData extends SavedData {
                 durationTicks
         );
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (isInDimension(player, sourceDimension)) {
+            boolean inSource = isInDimension(player, sourceDimension);
+            boolean arrivedAtDestination = "COMPLETE".equals(phase)
+                    && isInDimension(player, destinationDimension);
+            if (inSource || arrivedAtDestination) {
                 ServerPlayNetworking.send(player, payload);
             }
         }
