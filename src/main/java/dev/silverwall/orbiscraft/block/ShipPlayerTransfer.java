@@ -193,7 +193,7 @@ public final class ShipPlayerTransfer {
                 if (transferred == null || transferred.level() != destinationLevel) {
                     OrbisCraft.LOGGER.error(
                             "Ship player transfer: teleport failed for {} ({}).",
-                            player.getGameProfile().getName(),
+                            player.getName().getString(),
                             snapshot.playerId()
                     );
                     continue;
@@ -283,7 +283,7 @@ public final class ShipPlayerTransfer {
             float yaw,
             float pitch,
             boolean onGround,
-            float fallDistance,
+            double fallDistance,
             UUID vehicleId
     ) {
         public Vec3 destinationPosition(BlockPos destinationAnchor) {
@@ -296,7 +296,8 @@ public final class ShipPlayerTransfer {
 
         public ChunkPos destinationChunk(BlockPos destinationAnchor) {
             Vec3 position = destinationPosition(destinationAnchor);
-            return new ChunkPos(BlockPos.containing(position.x, position.y, position.z));
+            BlockPos targetBlock = BlockPos.containing(position.x, position.y, position.z);
+            return new ChunkPos(targetBlock.getX() >> 4, targetBlock.getZ() >> 4);
         }
     }
 }
