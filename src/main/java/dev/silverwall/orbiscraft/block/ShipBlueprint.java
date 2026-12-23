@@ -629,7 +629,7 @@ public final class ShipBlueprint {
                                         journal.blockCount(),
                                         journal.blockEntityCount(),
                                         journal.entityCount(),
-                                        0
+                                        List.of()
                                 );
                                 journal.clear();
                                 server.getDataStorage().saveAndJoin();
@@ -1168,7 +1168,7 @@ public final class ShipBlueprint {
                     journal.blockCount(),
                     journal.blockEntityCount(),
                     journal.entityCount(),
-                    0
+                    List.of()
             );
         }
         ShipMaterializationSavedData.get(sourceLevel.getServer()).clear();

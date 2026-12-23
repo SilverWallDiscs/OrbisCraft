@@ -153,7 +153,7 @@ public final class ShipPlayerTransfer {
         return false;
     }
 
-    public static int transfer(
+    public static TransferResult transfer(
             net.minecraft.server.MinecraftServer server,
             ServerLevel sourceLevel,
             ServerLevel destinationLevel,
@@ -164,7 +164,7 @@ public final class ShipPlayerTransfer {
     ) {
         if (server == null || sourceLevel == null || destinationLevel == null
                 || occupants == null || occupants.isEmpty()) {
-            return 0;
+            return TransferResult.EMPTY;
         }
 
         Map<UUID, UUID> entityIds = mapEntityIds(sourceEntityIds, destinationEntityIds);
@@ -258,7 +258,19 @@ public final class ShipPlayerTransfer {
                 occupants.size(),
                 restoredPassengers
         );
-        return movedPlayers.size();
+        return new TransferResult(List.copyOf(movedPlayers.keySet()));
+    }
+
+    public record TransferResult(List<UUID> playerIds) {
+        private static final TransferResult EMPTY = new TransferResult(List.of());
+
+        public TransferResult {
+            playerIds = List.copyOf(playerIds);
+        }
+
+        public int count() {
+            return playerIds.size();
+        }
     }
 
     private static Map<UUID, UUID> mapEntityIds(

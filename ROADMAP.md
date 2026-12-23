@@ -271,8 +271,13 @@ ci.cancel();
     - ~~Añadir tickets temporales para los chunks donde aparecerán los ocupantes, sin cargar chunks permanentemente.~~ Implementado.
     - ~~Trasladar a los jugadores solo después de confirmar la copia durable de la nave, usando el teletransporte servidor-servidor para mantener la conexión y sincronizar a los clientes.~~ Implementado.
     - ~~Clonar vehículos con pasajeros jugadores sin serializar ni duplicar al jugador; restablecer los pasajeros en los vehículos clonados del destino.~~ Implementado.
-    - ~~`./gradlew build` y CI aprobadas en push #412 y pull request #413 (Java 25); artefacto `orbiscraft-0.18.0-26.4` generado.~~ Validación manual del usuario pendiente.
-  - **4.9.3 Cinemática de cambio de dimensión:** captura A-E, pantalla de transición y llegada; restaurar la cámara/HUD incluso si la transferencia falla o el usuario se desconecta.
+    - ~~`./gradlew build` y CI aprobadas en push #412, pull request #413 y `main` CI #416 (Java 25); artefacto `orbiscraft-0.18.0-26.4` generado. Validación manual confirmada por el usuario al continuar el 23 de diciembre de 2026.~~
+  - **4.9.3 Cinemática de cambio de dimensión (0.19.0+26.4):**
+    - ~~Mostrar las cinco etapas A–E del viaje sincronizadas con el progreso autoritativo del servidor: salida, crucero, tránsito espacial, aproximación y llegada.~~ Implementado.
+    - ~~Mostrar un fundido de transición mientras se materializa y guarda la nave en el destino, sin bloquear la vista con un estado permanente.~~ Implementado.
+    - ~~Mostrar una pantalla de llegada solo a los jugadores trasladados y una pantalla de fallo a quienes permanecen en origen; sincronizar estados terminales sin afectar a otros jugadores en la dimensión destino.~~ Implementado.
+    - ~~Conservar la cámara del jugador y restaurar la entidad de cámara si otra ruta la reemplaza; retirar la capa cinematográfica al llegar, fallar, limpiar o desconectar.~~ Implementado.
+    - ~~`./gradlew build` y CI aprobadas en push #430 (Java 25); artefacto `orbiscraft-0.19.0-26.4` generado.~~ Validación manual del usuario pendiente.
   - **4.9.4 Recuperación y estabilidad:** reanudar viajes al reiniciar sin duplicar bloques, inventarios, entidades ni jugadores; validar diez viajes consecutivos entre los dos destinos fijos.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
@@ -324,6 +329,6 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego `0.18.0+26.4` el traslado de jugadores a bordo: posición relativa, orientación y conexión; multijugador con varios ocupantes; vehículo con pasajero; y que los jugadores que estén fuera de la nave permanezcan en la dimensión de origen. Confirmar también que un viaje con destino ocupado no mueve a ningún jugador ni modifica la nave de origen. Las pruebas de recuperación de jugadores tras reinicio y diez viajes consecutivos pertenecen a 4.9.4.
+Validar en juego `0.19.0+26.4` la secuencia A–E, el fundido durante la materialización, la llegada de los ocupantes y la recuperación visual tras un fallo o desconexión. Confirmar que el HUD vuelve a la normalidad y la cámara del jugador sigue activa. La recuperación de jugadores tras reinicio y diez viajes consecutivos pertenecen a 4.9.4.
 
 Mantener pendientes las pruebas completas del viaje 0.16.4 (HUD, sincronización, reconexión y limpieza) y los subcomandos de ajuste `size`, `pos`, `by`, `here`, `spin`, `reset` e `info`.
