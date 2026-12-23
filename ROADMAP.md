@@ -289,7 +289,7 @@ ci.cancel();
     - ~~Reanudar la entrega de pasajeros desconectados cuando regresen; reconocer jugadores que ya estén en destino y no teletransportarlos dos veces; mantener pendientes a los pasajeros hasta restaurar su vehículo clonado.~~ Implementado.
     - ~~Guardar el progreso del temporizador durante el apagado normal y reanudarlo con el tiempo de juego sin avanzar mientras el servidor está detenido.~~ Implementado.
     - ~~Persistir el contador total y la racha de viajes completados; exponer viajes completados, racha y pasajeros pendientes en `/orbiscraft ship travel status`. Reiniciar la racha si un traslado falla.~~ Implementado.
-    - `./gradlew build` y CI de `0.20.0+26.4` pendientes; validación manual pendiente.
+    - ~~`./gradlew build` y CI aprobadas en push #470, pull request #471 y `main` CI #472 (Java 25); artefacto `orbiscraft-0.20.0-26.4` generado.~~ Validación manual pendiente.
     - Validación manual pendiente: reiniciar durante el temporizador y comprobar que continúa; interrumpir durante materialización en fases pre-commit y commit; verificar que pasajeros online/offline llegan una sola vez; completar diez viajes consecutivos y comprobar `consecutive successful trips: 10`.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
