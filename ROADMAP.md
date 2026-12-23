@@ -259,12 +259,12 @@ ci.cancel();
 
 - **4.9** Cambio de dimensión entre destinos fijos y cinemática de viaje, retomable tras reiniciar el servidor.
   - **4.9.1 Transferencia estructural segura (0.17.0+26.4):**
-    - Copiar la nave conectada entre dos dimensiones conservando estados, orientaciones, bloques de entidad e inventarios.
-    - Clonar las entidades no jugador con UUID nuevos y conservar sus árboles de pasajeros.
-    - No retirar el origen hasta verificar y guardar la estructura y las entidades del destino.
-    - Guardar en el journal tanto la dimensión como el anclaje de origen y de destino; recuperar copias incompletas mediante rollback y completar de forma idempotente la retirada si ya se confirmó el destino.
-    - Preparar los chunks de destino con tickets temporales, sin usar `/forceload` permanente.
-    - Al finalizar el temporizador de viaje existente, materializar la nave automáticamente en el destino.
+    - ~~Copiar la nave conectada entre dos dimensiones conservando estados, orientaciones, bloques de entidad e inventarios.~~
+    - ~~Clonar las entidades no jugador con UUID nuevos y conservar sus árboles de pasajeros.~~
+    - ~~No retirar el origen hasta verificar y guardar la estructura y las entidades del destino.~~
+    - ~~Guardar en el journal tanto la dimensión como el anclaje de origen y de destino; recuperar copias incompletas mediante rollback y completar de forma idempotente la retirada si ya se confirmó el destino.~~
+    - ~~Preparar los chunks de destino con tickets temporales, sin usar `/forceload` permanente.~~
+    - ~~Al finalizar el temporizador de viaje existente, materializar la nave automáticamente en el destino.~~
     - ~~Implementar la transferencia transaccional de bloques, bloques de entidad/inventarios y árboles de entidades no jugador; verificar el destino antes de retirar el origen; guardar el journal con ambas dimensiones y recuperar por rollback/commit idempotente; cargar chunks mediante tickets temporales; iniciar la materialización al finalizar el temporizador.~~ Implementado en código desde 0.17.0+26.4. La primera prueba real detectó congelación al comenzar la materialización. Hotfix 0.17.1+26.4 añadió telemetría y timeout de carga; la segunda prueba delimitó el bloqueo a `ChunkSource.save(true)`, que fuerza un flush global de chunks y espera en el hilo del servidor. **Corrección 0.17.2+26.4:** agendar mediante el invoker de `ChunkMap.save(ChunkAccess)` únicamente los chunks de bloques modificados por la nave; ejecutar `EntityManager.autoSave()` y esperar sin bloquear el hilo del servidor a `ChunkMap.synchronize(true)` y `EntityStorage` por separado. El origen no se retira hasta que el destino (chunks, bloques con entidad y entidades no jugador) queda persistido; la retirada del origen también usa barrera asíncrona. La recuperación entre dimensiones revierte una copia pre-commit o finaliza un commit ya persistido con el mismo mecanismo. Timeout de 60 s limitado a la adquisición de chunks. **Build y CI aprobadas:** branch CI #389 y `main` CI #391 sobre merge commit `8c29f561c5105fe86df5cca71934ee8dca13f2cb`; artefacto `orbiscraft-0.17.2-26.4` subido. Validación manual confirmada por el usuario (2026-12-23): la nave llegó completa y la transferencia terminó sin congelar el servidor. El traslado de jugadores queda fuera de esta subfase y continúa pendiente en 4.9.2.
   - **4.9.2 Traslado de jugadores (0.18.0+26.4):**
     - ~~Detectar al finalizar el viaje solo a los jugadores a bordo, según las superficies de la estructura y los vehículos contenidos en ella; capturar posición relativa al anclaje, orientación, velocidad y vehículo actual.~~ Implementado.
