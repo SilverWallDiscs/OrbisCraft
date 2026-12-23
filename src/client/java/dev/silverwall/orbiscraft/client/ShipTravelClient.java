@@ -111,6 +111,36 @@ public final class ShipTravelClient {
         return (float) Math.min(1.0, estimatedElapsed / current.durationTicks());
     }
 
+    /**
+     * The dimension change opens Minecraft's own LevelLoadingScreen, which is
+     * rendered separately from HUD elements. Keep the OrbisCraft transition
+     * visible while that screen is active, including the first ticks after the
+     * destination level is received.
+     */
+    public static boolean shouldOverrideVanillaLoadingScreen() {
+        String phase = state.phase();
+        return "MATERIALIZING".equals(phase) || "ARRIVAL".equals(phase);
+    }
+
+    /**
+     * Renders the same OrbisCraft transition in place of vanilla's terrain
+     * loading screen without cancelling the actual chunk-loading lifecycle.
+     */
+    public static void renderVanillaLoadingScreen(GuiGraphicsExtractor graphics) {
+        if (!shouldOverrideVanillaLoadingScreen()) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) {
+            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xFF050913);
+            return;
+        }
+
+        // Fully cover the vanilla panorama/portal background and its progress map.
+        graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xFF050913);
+        renderTransitionOverlay(graphics, minecraft, state);
+    }
+
     private static void render(GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
         TravelState current = state;
