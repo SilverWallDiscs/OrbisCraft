@@ -197,9 +197,9 @@ ci.cancel();
     - **Corrección 0.14.8 (journal transaccional de materialización):** ~~registrar de forma durable la fase de copia, clonación y confirmación; conservar posiciones, estados, huella de bloques con inventarios y UUID de entidades originales/clonadas; guardar y verificar el destino antes de retirar el origen; revertir automáticamente una copia interrumpida antes de la fase de confirmación; completar de forma idempotente la retirada del origen después de una confirmación durable.~~ Implementado y CI aprobada.
     - ~~Validación manual completada por el usuario el 23 de diciembre de 2026: recuperación de cierres durante la materialización sin duplicados, pérdidas de inventarios ni eliminación de la única copia de la nave.~~
   - **4.7.6 Colisión física continua durante el ascenso (0.15.0+26.4):**
-    - Añadir las formas de colisión reales de cada bloque de la nave como geometría dinámica en la misma altura interpolada que la réplica visual, tanto en servidor como en cliente.
-    - Transportar a los jugadores apoyados sobre la nave mediante el delta vertical de la curva de ascenso, sin convertirlos en pasajeros ni modificar su control.
-    - Conservar los bloques e inventarios reales en el origen durante el vuelo; retirar la geometría de colisión dinámica al cancelar, aterrizar o desconectar.
+    - ~~Añadir las formas de colisión reales de cada bloque de la nave como geometría dinámica en la misma altura interpolada que la réplica visual, tanto en servidor como en cliente.~~ Implementado y CI aprobada.
+    - ~~Transportar a los jugadores apoyados sobre la nave mediante el delta vertical de la curva de ascenso, sin convertirlos en pasajeros ni modificar su control.~~ Implementado y CI aprobada.
+    - ~~Conservar los bloques e inventarios reales en el origen durante el vuelo; retirar la geometría de colisión dinámica al cancelar, aterrizar o desconectar.~~ Implementado y CI aprobada.
     - Validación manual pendiente: jugadores sobre plataformas y superficies irregulares, movimiento lateral/salto, sincronización multijugador, puertas y ausencia de colisiones fantasma al cancelar/aterrizar.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
