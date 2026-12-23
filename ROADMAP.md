@@ -238,8 +238,8 @@ ci.cancel();
       - ~~Ajustar el render de entidades capturadas para no aplicar dos veces la elevación cuando la entidad real ya acompaña la nave.~~ Implementado; build y CI aprobadas en 0.15.8+26.4.
       - Validación del usuario: la solución de física de la rama `arreglo-fisicas`, ya integrada en `main`, corrige el acompañamiento del jugador y de las entidades durante el ascenso. Pendientes: colisión fina del casco, saltos, cancelación y aterrizaje sin pérdidas ni duplicados.
     - **Corrección 0.15.9+26.4 (bloques de origen transparentes a la cámara):**
-      - ~~Desactivar `isSuffocating` solo para las posiciones originales de la nave durante el ascenso, replicando el comportamiento del cristal sin cambiar los estados de bloque.~~ Implementado; build y CI pendientes.
-      - ~~Desactivar `isViewBlocking` en esas mismas posiciones para evitar el overlay oscuro cuando la cámara atraviesa el techo invisible.~~ Implementado; build y CI pendientes.
+      - ~~Desactivar `isSuffocating` solo para las posiciones originales de la nave durante el ascenso, replicando el comportamiento del cristal sin cambiar los estados de bloque.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en 0.15.9+26.4.
+      - ~~Desactivar `isViewBlocking` en esas mismas posiciones para evitar el overlay oscuro cuando la cámara atraviesa el techo invisible.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en 0.15.9+26.4.
       - Mantener intactas las formas de colisión de la réplica móvil y restaurar el comportamiento normal de los bloques al cancelar o completar el ascenso.
       - Validación manual pendiente: atravesar con la cabeza la huella del techo original sin overlay ni asfixia, conservar la colisión del techo elevado y comprobar la restauración tras cancelar/aterrizar.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
