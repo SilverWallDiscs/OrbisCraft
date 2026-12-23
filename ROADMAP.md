@@ -278,6 +278,11 @@ ci.cancel();
     - ~~Mostrar una pantalla de llegada solo a los jugadores trasladados y una pantalla de fallo a quienes permanecen en origen; sincronizar estados terminales sin afectar a otros jugadores en la dimensión destino.~~ Implementado.
     - ~~Conservar la cámara del jugador y restaurar la entidad de cámara si otra ruta la reemplaza; retirar la capa cinematográfica al llegar, fallar, limpiar o desconectar.~~ Implementado.
     - ~~`./gradlew build` y CI aprobadas en push #433, pull request #434 y `main` CI #435 (Java 25); artefacto `orbiscraft-0.19.0-26.4` generado.~~ Validación manual del usuario pendiente.
+  - **Corrección 0.19.1+26.4 — sustituir la pantalla vanilla de carga durante el cambio de dimensión:**
+    - Reemplazar únicamente el render visual de `LevelLoadingScreen` mientras OrbisCraft está en `MATERIALIZING` o el jugador trasladado está entrando en `ARRIVAL`.
+    - Mantener intactos el tick de la pantalla, `LevelLoadTracker` y el cierre vanilla al completar la carga de chunks; no cancelar ni alterar la carga del mundo.
+    - Conservar la pantalla de transición de OrbisCraft de forma continua, sin mostrar después la pantalla gráfica de carga de Minecraft.
+    - `./gradlew build` y CI pendientes; validación manual pendiente.
   - **4.9.4 Recuperación y estabilidad:** reanudar viajes al reiniciar sin duplicar bloques, inventarios, entidades ni jugadores; validar diez viajes consecutivos entre los dos destinos fijos.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
@@ -329,6 +334,6 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego `0.19.0+26.4` la secuencia A–E, el fundido durante la materialización, la llegada de los ocupantes y la recuperación visual tras un fallo o desconexión. Confirmar que el HUD vuelve a la normalidad y la cámara del jugador sigue activa. La recuperación de jugadores tras reinicio y diez viajes consecutivos pertenecen a 4.9.4.
+Validar en juego `0.19.1+26.4` la secuencia A–E, que la pantalla personalizada de OrbisCraft permanezca visible durante toda la carga de la nueva dimensión sin aparecer después la pantalla vanilla, la llegada de los ocupantes y la recuperación visual tras un fallo o desconexión. Confirmar que el HUD vuelve a la normalidad y la cámara del jugador sigue activa. La recuperación de jugadores tras reinicio y diez viajes consecutivos pertenecen a 4.9.4.
 
 Mantener pendientes las pruebas completas del viaje 0.16.4 (HUD, sincronización, reconexión y limpieza) y los subcomandos de ajuste `size`, `pos`, `by`, `here`, `spin`, `reset` e `info`.
