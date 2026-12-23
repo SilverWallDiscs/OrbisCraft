@@ -8,6 +8,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
 /**
  * Server-global durable journal for the non-destructive ascent preview.
  *
@@ -25,7 +29,11 @@ public final class ShipAscentSavedData extends SavedData {
             Codec.INT.optionalFieldOf("duration_ticks", 0).forGetter(data -> data.durationTicks),
             Codec.INT.optionalFieldOf("ascent_height", 0).forGetter(data -> data.ascentHeight),
             Codec.STRING.optionalFieldOf("ship_fingerprint", "").forGetter(data -> data.shipFingerprint),
-            Codec.LONG.optionalFieldOf("elapsed_ticks", 0L).forGetter(data -> data.elapsedTicks)
+            Codec.LONG.optionalFieldOf("elapsed_ticks", 0L).forGetter(data -> data.elapsedTicks),
+            Codec.STRING.listOf().optionalFieldOf("source_entity_ids", List.of())
+                    .forGetter(data -> data.sourceEntityIds),
+            Codec.BOOL.optionalFieldOf("tracked_entities_at_source", true)
+                    .forGetter(data -> data.trackedEntitiesAtSource)
     ).apply(instance, ShipAscentSavedData::new));
 
     private static final SavedDataType<ShipAscentSavedData> TYPE = new SavedDataType<>(
@@ -43,13 +51,15 @@ public final class ShipAscentSavedData extends SavedData {
     private int ascentHeight;
     private String shipFingerprint;
     private long elapsedTicks;
+    private List<String> sourceEntityIds;
+    private boolean trackedEntitiesAtSource;
 
     // Runtime-only clock baseline. It is reset after every server start.
     private long lastProgressGameTime;
     private long lastCheckpointSecond;
 
     public ShipAscentSavedData() {
-        this(false, "", BlockPos.ZERO, 0L, 0, 0, "", 0L);
+        this(false, "", BlockPos.ZERO, 0L, 0, 0, "", 0L, List.of(), true);
     }
 
     private ShipAscentSavedData(
@@ -60,7 +70,9 @@ public final class ShipAscentSavedData extends SavedData {
             int durationTicks,
             int ascentHeight,
             String shipFingerprint,
-            long elapsedTicks
+            long elapsedTicks,
+            List<String> sourceEntityIds,
+            boolean trackedEntitiesAtSource
     ) {
         this.active = active;
         this.sourceDimension = sourceDimension;
@@ -70,6 +82,8 @@ public final class ShipAscentSavedData extends SavedData {
         this.ascentHeight = Math.max(0, ascentHeight);
         this.shipFingerprint = shipFingerprint;
         this.elapsedTicks = Math.max(0L, Math.min(elapsedTicks, Math.max(0, durationTicks)));
+        this.sourceEntityIds = List.copyOf(sourceEntityIds);
+        this.trackedEntitiesAtSource = trackedEntitiesAtSource;
         this.lastProgressGameTime = startGameTime;
         this.lastCheckpointSecond = this.elapsedTicks / 20L;
     }
@@ -99,7 +113,8 @@ public final class ShipAscentSavedData extends SavedData {
             long startGameTime,
             int durationTicks,
             int ascentHeight,
-            String shipFingerprint
+            String shipFingerprint,
+            List<UUID> sourceEntityIds
     ) {
         if (active || sourceDimension == null || sourceDimension.isBlank()
                 || durationTicks < 20 || ascentHeight <= 0
@@ -115,6 +130,10 @@ public final class ShipAscentSavedData extends SavedData {
         this.ascentHeight = ascentHeight;
         this.shipFingerprint = shipFingerprint;
         this.elapsedTicks = 0L;
+        this.sourceEntityIds = sourceEntityIds == null
+                ? List.of()
+                : sourceEntityIds.stream().map(UUID::toString).toList();
+        this.trackedEntitiesAtSource = true;
         this.lastProgressGameTime = startGameTime;
         this.lastCheckpointSecond = 0L;
         setDirty();
@@ -181,6 +200,8 @@ public final class ShipAscentSavedData extends SavedData {
         this.ascentHeight = source.ascentHeight;
         this.shipFingerprint = source.shipFingerprint;
         this.elapsedTicks = source.elapsedTicks;
+        this.sourceEntityIds = List.copyOf(source.sourceEntityIds);
+        this.trackedEntitiesAtSource = source.trackedEntitiesAtSource;
         if (this.elapsedTicks == 0L && this.startGameTime > 0L && currentGameTime >= this.startGameTime) {
             this.elapsedTicks = Math.min(this.durationTicks, currentGameTime - this.startGameTime);
         }
@@ -201,6 +222,8 @@ public final class ShipAscentSavedData extends SavedData {
         ascentHeight = 0;
         shipFingerprint = "";
         elapsedTicks = 0L;
+        sourceEntityIds = List.of();
+        trackedEntitiesAtSource = true;
         lastProgressGameTime = 0L;
         lastCheckpointSecond = 0L;
         setDirty();
@@ -236,6 +259,30 @@ public final class ShipAscentSavedData extends SavedData {
 
     public long elapsedTicks() {
         return elapsedTicks;
+    }
+
+    public List<UUID> sourceEntityIds() {
+        List<UUID> ids = new ArrayList<>(sourceEntityIds.size());
+        for (String id : sourceEntityIds) {
+            try {
+                ids.add(UUID.fromString(id));
+            } catch (IllegalArgumentException ignored) {
+                // Ignore malformed IDs from an externally edited saved-data file.
+            }
+        }
+        return List.copyOf(ids);
+    }
+
+    public boolean trackedEntitiesAtSource() {
+        return trackedEntitiesAtSource;
+    }
+
+    public void setTrackedEntitiesAtSource(boolean atSource) {
+        if (trackedEntitiesAtSource == atSource) {
+            return;
+        }
+        trackedEntitiesAtSource = atSource;
+        setDirty();
     }
 
     public int progressPercent() {

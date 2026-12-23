@@ -130,7 +130,8 @@ public final class ShipReplicaController {
                 startGameTime,
                 durationTicks,
                 ascentHeight,
-                shipFingerprint
+                shipFingerprint,
+                capturedEntities
         )) {
             return -1;
         }
@@ -300,6 +301,7 @@ public final class ShipReplicaController {
         ShipCollisionManager.updateServer(server, sourceLevel, elapsedTicks);
 
         if (elapsedTicks >= payload.ascentDurationTicks()) {
+            ShipCollisionManager.prepareEntitiesForLanding(server);
             ShipBlueprint.CopyResult moved = ShipBlueprint.moveVertically(
                     sourceLevel,
                     payload.anchor(),
@@ -414,6 +416,7 @@ public final class ShipReplicaController {
             ensureRecoveryClock(server, savedData, sourceLevel);
             savedData.advance(sourceLevel.getGameTime());
         }
+        ShipCollisionManager.prepareForServerShutdown(server);
         savedData.forceCheckpoint();
         server.getDataStorage().saveAndJoin();
     }
@@ -446,6 +449,9 @@ public final class ShipReplicaController {
             return false;
         }
         ensureRecoveryClock(server, savedData, sourceLevel);
+        if (ShipCollisionManager.restorePersistedTrackedEntitiesToSource(sourceLevel, savedData)) {
+            server.getDataStorage().saveAndJoin();
+        }
 
         ShipBlueprint.ReplicaPlan replicaPlan =
                 ShipBlueprint.prepareReplica(sourceLevel, savedData.sourceAnchor());

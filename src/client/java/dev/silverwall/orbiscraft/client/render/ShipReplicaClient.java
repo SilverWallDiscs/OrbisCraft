@@ -252,11 +252,17 @@ public final class ShipReplicaClient {
             }
 
             var renderState = entityDispatcher.extractEntity(sourceEntity, 0.0F);
+            double entityLocalY = sourceEntity.getY() - anchor.getY();
+            if (replica.ascentActive()) {
+                // Server-side entity physics now follows the real moving hull.
+                // Remove that physical lift before the render group adds its visual lift.
+                entityLocalY -= replicaLift;
+            }
             entityDispatcher.submit(
                     renderState,
                     camera,
                     sourceEntity.getX() - anchor.getX(),
-                    sourceEntity.getY() - anchor.getY(),
+                    entityLocalY,
                     sourceEntity.getZ() - anchor.getZ(),
                     poseStack,
                     collector
