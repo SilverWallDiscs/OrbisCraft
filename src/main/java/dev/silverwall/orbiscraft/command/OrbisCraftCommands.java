@@ -170,6 +170,12 @@ public final class OrbisCraftCommands {
                                                                                                                 return 0;
                                                                                                             }
 
+                                                                                                            if (sourceLevel == destinationLevel) {
+                                                                                                                context.getSource().sendFailure(
+                                                                                                                        Component.translatable("message.orbiscraft.ship.travel.same_dimension"));
+                                                                                                                return 0;
+                                                                                                            }
+
                                                                                                             BlockPos sourceAnchor =
                                                                                                                     BlockPosArgument.getBlockPos(
                                                                                                                             context, "sourceAnchor");
