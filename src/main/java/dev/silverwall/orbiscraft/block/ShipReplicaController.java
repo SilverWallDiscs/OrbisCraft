@@ -72,9 +72,6 @@ public final class ShipReplicaController {
         );
 
         MinecraftServer server = sourceLevel.getServer();
-        if (ShipAscentSavedData.get(server).isActive()) {
-            return -1;
-        }
         ACTIVE.put(server, payload);
         ASCENT_THRUSTERS.remove(server);
         return broadcast(server, payload);
