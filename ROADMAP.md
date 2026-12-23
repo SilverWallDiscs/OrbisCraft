@@ -282,7 +282,7 @@ ci.cancel();
     - Reemplazar únicamente el render visual de `LevelLoadingScreen` mientras OrbisCraft está en `MATERIALIZING` o el jugador trasladado está entrando en `ARRIVAL`.
     - Mantener intactos el tick de la pantalla, `LevelLoadTracker` y el cierre vanilla al completar la carga de chunks; no cancelar ni alterar la carga del mundo.
     - Conservar la pantalla de transición de OrbisCraft de forma continua, sin mostrar después la pantalla gráfica de carga de Minecraft.
-    - `./gradlew build` y CI pendientes; validación manual pendiente.
+    - ~~`./gradlew build` y CI aprobadas en push #445 y pull request #446 (Java 25); build de `0.19.1+26.4` generada.~~ Validación manual del usuario pendiente.
   - **4.9.4 Recuperación y estabilidad:** reanudar viajes al reiniciar sin duplicar bloques, inventarios, entidades ni jugadores; validar diez viajes consecutivos entre los dos destinos fijos.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
