@@ -167,7 +167,8 @@ public final class ShipTravelSavedData extends SavedData {
         this.durationTicks = Math.max(0L, durationTicks);
         this.playerSnapshots = List.copyOf(playerSnapshots);
         this.pendingPlayerSnapshots = List.copyOf(pendingPlayerSnapshots);
-        this.playerSnapshotsCaptured = playerSnapshotsCaptured;
+        // Existing saves may contain a passenger manifest but predate the explicit marker.
+        this.playerSnapshotsCaptured = playerSnapshotsCaptured || !this.playerSnapshots.isEmpty();
         this.sourceEntityIds = List.copyOf(sourceEntityIds);
         this.destinationEntityIds = List.copyOf(destinationEntityIds);
         this.completedTrips = Math.max(0L, completedTrips);
