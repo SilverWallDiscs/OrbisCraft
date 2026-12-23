@@ -95,5 +95,7 @@
   "message.orbiscraft.ship.ascent.recovery_aborted": "Saved ascent could not be resumed safely. The original ship was left untouched.",
   "message.orbiscraft.ship.ascent.recovery_aborted_reason": "Saved ascent cancelled because it could not be resumed safely: %1$s. The original ship was left untouched.",
   "message.orbiscraft.ship.ascent.status": "Saved ascent: %1$s/%2$s seconds (%3$s%%) | source %4$s at %5$s.",
-  "message.orbiscraft.ship.ascent.materialization_recovered": "The ship materialization was safely recovered and the source location was cleared."
+  "message.orbiscraft.ship.ascent.materialization_recovered": "The ship materialization was safely recovered and the source location was cleared.",
+  "hud.orbiscraft.ship.travel.destination": "TRAVEL TO %1$s",
+  "hud.orbiscraft.ship.travel.remaining": "TIME REMAINING: %1$s"
 }
