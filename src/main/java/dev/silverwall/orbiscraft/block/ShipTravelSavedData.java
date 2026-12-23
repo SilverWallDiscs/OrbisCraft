@@ -377,6 +377,11 @@ public final class ShipTravelSavedData extends SavedData {
                                         failTransfer(server, Component.translatable(
                                                 "message.orbiscraft.ship.travel.transfer_generic_failure"));
                                     }
+                                } finally {
+                                    releasePendingTickets();
+                                    transferPending = false;
+                                    transferStartedNanos = 0L;
+                                }
                             });
                         } catch (RuntimeException exception) {
                             OrbisCraft.LOGGER.error("Could not start the ship transfer transaction", exception);
@@ -384,11 +389,6 @@ public final class ShipTravelSavedData extends SavedData {
                                 failTransfer(server, Component.translatable(
                                         "message.orbiscraft.ship.travel.transfer_generic_failure"));
                             }
-                            releasePendingTickets();
-                            transferPending = false;
-                            transferStartedNanos = 0L;
-
-                        } finally {
                             releasePendingTickets();
                             transferPending = false;
                             transferStartedNanos = 0L;
