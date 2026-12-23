@@ -32,6 +32,6 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: orbiscraft-0.15.5-26.4
+          name: orbiscraft-0.15.6-26.4
           path: build/libs/
           if-no-files-found: error
