@@ -1,6 +1,7 @@
 package dev.silverwall.orbiscraft.block;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -265,7 +266,13 @@ public final class ShipTravelSavedData extends SavedData {
 
         transferPending = true;
         transferStartedNanos = System.nanoTime();
-        List<ChunkPos> ticketedChunks = plan.requiredChunks();
+        List<ShipPlayerTransfer.Snapshot> aboardPlayers =
+                ShipBlueprint.captureAboardPlayers(sourceLevel, sourceAnchor);
+        LinkedHashSet<ChunkPos> requiredChunks = new LinkedHashSet<>(plan.requiredChunks());
+        for (ShipPlayerTransfer.Snapshot player : aboardPlayers) {
+            requiredChunks.add(player.destinationChunk(destinationAnchor));
+        }
+        List<ChunkPos> ticketedChunks = List.copyOf(requiredChunks);
         pendingDestinationLevel = destinationLevel;
         pendingTicketedChunks = List.copyOf(ticketedChunks);
         long chunkLoadStartedNanos = transferStartedNanos;
@@ -359,6 +366,17 @@ public final class ShipTravelSavedData extends SavedData {
                                             );
                                         }
                                     } else if (active) {
+                                        ShipMaterializationSavedData journal =
+                                                ShipMaterializationSavedData.get(server);
+                                        int transferredPlayers = ShipPlayerTransfer.transfer(
+                                                server,
+                                                sourceLevel,
+                                                destinationLevel,
+                                                destinationAnchor,
+                                                aboardPlayers,
+                                                journal.sourceEntityIds(),
+                                                journal.destinationEntityIds()
+                                        );
                                         markTransferCommitted(
                                                 server,
                                                 sourceDimension,
@@ -367,9 +385,10 @@ public final class ShipTravelSavedData extends SavedData {
                                                 destinationAnchor,
                                                 result.copiedBlocks(),
                                                 result.copiedBlockEntities(),
-                                                result.copiedEntities()
+                                                result.copiedEntities(),
+                                                transferredPlayers
                                         );
-                                        ShipMaterializationSavedData.get(server).clear();
+                                        journal.clear();
                                         server.getDataStorage().saveAndJoin();
                                     }
                                 } catch (RuntimeException exception) {
@@ -447,7 +466,8 @@ public final class ShipTravelSavedData extends SavedData {
             BlockPos committedDestinationAnchor,
             int copiedBlocks,
             int copiedBlockEntities,
-            int copiedEntities
+            int copiedEntities,
+            int transferredPlayers
     ) {
         if (!hasRecord
                 || !sourceDimension.equals(committedSourceDimension)
@@ -468,7 +488,8 @@ public final class ShipTravelSavedData extends SavedData {
                         copiedBlocks,
                         copiedBlockEntities,
                         copiedEntities,
-                        destinationDimension
+                        destinationDimension,
+                        transferredPlayers
                 ),
                 false
         );
@@ -514,7 +535,10 @@ public final class ShipTravelSavedData extends SavedData {
                 durationTicks
         );
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (isInDimension(player, sourceDimension)) {
+            boolean inSource = isInDimension(player, sourceDimension);
+            boolean arrivedAtDestination = "COMPLETE".equals(phase)
+                    && isInDimension(player, destinationDimension);
+            if (inSource || arrivedAtDestination) {
                 ServerPlayNetworking.send(player, payload);
             }
         }

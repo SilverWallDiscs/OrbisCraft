@@ -628,7 +628,8 @@ public final class ShipBlueprint {
                                         journal.destinationAnchor(),
                                         journal.blockCount(),
                                         journal.blockEntityCount(),
-                                        journal.entityCount()
+                                        journal.entityCount(),
+                                        0
                                 );
                                 journal.clear();
                                 server.getDataStorage().saveAndJoin();
@@ -1166,7 +1167,8 @@ public final class ShipBlueprint {
                     journal.destinationAnchor(),
                     journal.blockCount(),
                     journal.blockEntityCount(),
-                    journal.entityCount()
+                    journal.entityCount(),
+                    0
             );
         }
         ShipMaterializationSavedData.get(sourceLevel.getServer()).clear();
@@ -1521,6 +1523,25 @@ public final class ShipBlueprint {
     }
 
     /**
+     * Captures online players physically aboard the connected ship. The
+     * snapshot is taken immediately before materialization, not when the
+     * travel timer starts, so movement during the flight is preserved.
+     */
+    public static List<ShipPlayerTransfer.Snapshot> captureAboardPlayers(
+            ServerLevel level,
+            BlockPos anchorPos
+    ) {
+        CaptureResult capture = captureFromAnchor(level, anchorPos);
+        if (!capture.success()) {
+            return List.of();
+        }
+        List<BlockPos> relativeBlocks = capture.blueprint().blocks().stream()
+                .map(BlueprintBlock::relativePos)
+                .toList();
+        return ShipPlayerTransfer.capture(level, anchorPos, relativeBlocks);
+    }
+
+    /**
      * Runs after the destination chunk tickets have completed. This method
      * only reads the destination and never places blocks or spawns entities.
      */
@@ -1734,50 +1755,70 @@ public final class ShipBlueprint {
         );
         List<Entity> roots = level.getEntities(
                 (Entity) null,
-                shipBounds,
+                shipBounds.inflate(0.0, 0.25, 0.0),
                 entity -> !(entity instanceof Player)
                         && entity.getVehicle() == null
                         && entity.shouldBeSaved()
-                        && entity.getSelfAndPassengers().noneMatch(passenger -> passenger instanceof Player)
         );
 
         List<BlueprintEntity> result = new ArrayList<>();
         int totalEntityCount = 0;
 
         for (Entity root : roots) {
-            List<Entity> tree = root.getSelfAndPassengers().toList();
-            if (tree.isEmpty()) {
-                continue;
-            }
-
-            totalEntityCount += tree.size();
-            if (totalEntityCount > MAX_COPIED_ENTITIES) {
-                return null;
-            }
-
-            TagValueOutput output = TagValueOutput.createWithContext(
-                    ProblemReporter.DISCARDING,
-                    level.registryAccess()
-            );
-            if (!root.saveAsPassenger(output)) {
-                totalEntityCount -= tree.size();
-                continue;
-            }
-
-            List<BlockPos> relativePositions = tree.stream()
-                    .map(entity -> entity.blockPosition().subtract(anchorPos).immutable())
+            // Serialize the vehicle and its non-player passengers only.
+            // Player passengers are detached briefly and restored immediately.
+            List<PlayerMount> detachedPlayers = root.getSelfAndPassengers()
+                    .filter(Player.class::isInstance)
+                    .map(passenger -> new PlayerMount((Player) passenger, passenger.getVehicle()))
+                    .filter(mount -> mount.vehicle() != null)
                     .toList();
+            for (PlayerMount mount : detachedPlayers) {
+                mount.player().stopRiding();
+            }
 
-            List<UUID> entityIds = tree.stream()
-                    .map(Entity::getUUID)
-                    .toList();
+            try {
+                List<Entity> tree = root.getSelfAndPassengers().toList();
+                if (tree.isEmpty()) {
+                    continue;
+                }
 
-            result.add(new BlueprintEntity(
-                    output.buildResult(),
-                    relativePositions,
-                    entityIds,
-                    tree.size()
-            ));
+                totalEntityCount += tree.size();
+                if (totalEntityCount > MAX_COPIED_ENTITIES) {
+                    return null;
+                }
+
+                TagValueOutput output = TagValueOutput.createWithContext(
+                        ProblemReporter.DISCARDING,
+                        level.registryAccess()
+                );
+                if (!root.saveAsPassenger(output)) {
+                    totalEntityCount -= tree.size();
+                    continue;
+                }
+
+                List<BlockPos> relativePositions = tree.stream()
+                        .map(entity -> entity.blockPosition().subtract(anchorPos).immutable())
+                        .toList();
+
+                List<UUID> entityIds = tree.stream()
+                        .map(Entity::getUUID)
+                        .toList();
+
+                result.add(new BlueprintEntity(
+                        output.buildResult(),
+                        relativePositions,
+                        entityIds,
+                        tree.size()
+                ));
+            } finally {
+                for (PlayerMount mount : detachedPlayers) {
+                    Player passenger = mount.player();
+                    Entity vehicle = mount.vehicle();
+                    if (passenger.isAlive() && passenger.getVehicle() == null && vehicle.isAlive()) {
+                        passenger.startRiding(vehicle, true, true);
+                    }
+                }
+            }
         }
 
         return result;
@@ -1897,6 +1938,9 @@ public final class ShipBlueprint {
     }
 
     private record BlueprintBlock(BlockPos relativePos, BlockState state, CompoundTag blockEntityData) {
+    }
+
+    private record PlayerMount(Player player, Entity vehicle) {
     }
 
     private record BlueprintEntity(
