@@ -248,11 +248,6 @@ public final class SpaceSkyboxRenderer {
     }
 
     /**
-     * Returns a camera-relative transform for each celestial body. Only the
-     * Earth moves: it starts large below the ship and gradually drops out of
-     * view while receding. The Moon and Sun remain fixed throughout the journey.
-     */
-    /**
      * Applies the live server-controlled pose to a celestial billboard. The
      * travel cinematic is an extra Earth-only offset layered over the chosen
      * base pose; normal command tuning remains visible outside that journey.
