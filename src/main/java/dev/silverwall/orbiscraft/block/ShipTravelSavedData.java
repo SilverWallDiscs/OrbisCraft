@@ -540,6 +540,219 @@ public final class ShipTravelSavedData extends SavedData {
     }
 
     /**
+     * Completes a cross-dimension trip and its passenger manifest as one
+     * idempotent recovery step. The ship commit is already durable when called.
+     */
+    public void markCrossDimensionTransferCommitted(
+            MinecraftServer server,
+            ServerLevel sourceLevel,
+            ServerLevel destinationLevel,
+            String committedSourceDimension,
+            BlockPos committedSourceAnchor,
+            String committedDestinationDimension,
+            BlockPos committedDestinationAnchor,
+            int copiedBlocks,
+            int copiedBlockEntities,
+            int copiedEntities,
+            List<ShipPlayerTransfer.Snapshot> capturedPlayers,
+            List<UUID> committedSourceEntityIds,
+            List<UUID> committedDestinationEntityIds
+    ) {
+        if (!hasRecord
+                || "COMPLETE".equals(phase)
+                || !sourceDimension.equals(committedSourceDimension)
+                || !sourceAnchor.equals(committedSourceAnchor)
+                || !destinationDimension.equals(committedDestinationDimension)
+                || !destinationAnchor.equals(committedDestinationAnchor)) {
+            return;
+        }
+
+        List<ShipPlayerTransfer.Snapshot> snapshots = capturedPlayers == null
+                ? playerSnapshots
+                : List.copyOf(capturedPlayers);
+        sourceEntityIds = committedSourceEntityIds == null ? List.of() : List.copyOf(committedSourceEntityIds);
+        destinationEntityIds = committedDestinationEntityIds == null
+                ? List.of()
+                : List.copyOf(committedDestinationEntityIds);
+
+        ShipPlayerTransfer.TransferResult transfer = ShipPlayerTransfer.transfer(
+                server,
+                sourceLevel,
+                destinationLevel,
+                destinationAnchor,
+                snapshots,
+                sourceEntityIds,
+                destinationEntityIds
+        );
+        Set<UUID> arrived = Set.copyOf(transfer.playerIds());
+        pendingPlayerSnapshots = snapshots.stream()
+                .filter(snapshot -> !arrived.contains(snapshot.playerId()))
+                .toList();
+        playerSnapshots = List.of();
+
+        active = false;
+        phase = "COMPLETE";
+        transferPending = false;
+        completedTrips++;
+        setDirty();
+
+        // Persist completion and any offline occupants before clearing the
+        // materialization journal. A crash in between safely replays this marker.
+        server.getDataStorage().saveAndJoin();
+        syncNow(server);
+        sendArrivalCinematic(server, transfer.playerIds());
+        server.getPlayerList().broadcastSystemMessage(
+                Component.translatable(
+                        "message.orbiscraft.ship.travel.transfer_complete",
+                        copiedBlocks,
+                        copiedBlockEntities,
+                        copiedEntities,
+                        destinationDimension,
+                        transfer.count()
+                ),
+                false
+        );
+
+        OrbisCraft.LOGGER.info(
+                "Ship travel recovery: committed trip {} with {} arrived players and {} pending offline occupants.",
+                completedTrips,
+                transfer.count(),
+                pendingPlayerSnapshots.size()
+        );
+    }
+
+    private void sendArrivalCinematic(MinecraftServer server, List<UUID> arrivedIds) {
+        ShipTravelPayload arrivalPayload = new ShipTravelPayload(
+                false,
+                sourceDimension,
+                destinationDimension,
+                elapsedTicks,
+                durationTicks,
+                "ARRIVAL"
+        );
+        for (UUID playerId : arrivedIds) {
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+            if (player != null && isInDimension(player, destinationDimension)) {
+                ServerPlayNetworking.send(player, arrivalPayload);
+            }
+        }
+    }
+
+    /** Retries persisted offline occupants once they reconnect or recover from a partial transfer. */
+    private void retryPendingPlayerTransfers(MinecraftServer server) {
+        if (pendingPlayerSnapshots.isEmpty() || active || !"COMPLETE".equals(phase)) {
+            return;
+        }
+        long now = server.overworld().getGameTime();
+        if (lastPendingRetryTick != Long.MIN_VALUE && now - lastPendingRetryTick < 20L) {
+            return;
+        }
+        lastPendingRetryTick = now;
+
+        ServerLevel sourceLevel = findLevel(server, sourceDimension);
+        ServerLevel destinationLevel = findLevel(server, destinationDimension);
+        if (sourceLevel == null || destinationLevel == null) {
+            return;
+        }
+
+        for (ShipPlayerTransfer.Snapshot snapshot : List.copyOf(pendingPlayerSnapshots)) {
+            ServerPlayer player = server.getPlayerList().getPlayer(snapshot.playerId());
+            if (player == null) {
+                continue;
+            }
+            if (player.level() == destinationLevel) {
+                removePendingPlayer(snapshot.playerId(), server);
+                continue;
+            }
+            if (player.level() != sourceLevel || !pendingTransfersInFlight.add(snapshot.playerId())) {
+                continue;
+            }
+
+            ChunkPos destinationChunk = snapshot.destinationChunk(destinationAnchor);
+            destinationLevel.getChunkSource().addTicketAndLoadWithRadius(
+                    LANDING_TRANSFER_TICKET,
+                    destinationChunk,
+                    1
+            ).whenComplete((ignored, error) -> server.execute(() -> {
+                try {
+                    if (error != null) {
+                        OrbisCraft.LOGGER.warn(
+                                "Could not load the destination chunk to resume player transfer {}.",
+                                snapshot.playerId(),
+                                error
+                        );
+                        return;
+                    }
+
+                    ServerPlayer currentPlayer = server.getPlayerList().getPlayer(snapshot.playerId());
+                    if (currentPlayer == null) {
+                        return;
+                    }
+                    if (currentPlayer.level() == destinationLevel) {
+                        removePendingPlayer(snapshot.playerId(), server);
+                        return;
+                    }
+                    if (currentPlayer.level() != sourceLevel) {
+                        return;
+                    }
+
+                    ShipPlayerTransfer.TransferResult result = ShipPlayerTransfer.transfer(
+                            server,
+                            sourceLevel,
+                            destinationLevel,
+                            destinationAnchor,
+                            List.of(snapshot),
+                            sourceEntityIds,
+                            destinationEntityIds
+                    );
+                    if (result.playerIds().contains(snapshot.playerId())) {
+                        removePendingPlayer(snapshot.playerId(), server);
+                        sendArrivalCinematic(server, result.playerIds());
+                        server.getDataStorage().saveAndJoin();
+                    }
+                } finally {
+                    pendingTransfersInFlight.remove(snapshot.playerId());
+                    destinationLevel.getChunkSource().removeTicketWithRadius(
+                            LANDING_TRANSFER_TICKET,
+                            destinationChunk,
+                            1
+                    );
+                }
+            }));
+        }
+    }
+
+    private void removePendingPlayer(UUID playerId, MinecraftServer server) {
+        List<ShipPlayerTransfer.Snapshot> remaining = pendingPlayerSnapshots.stream()
+                .filter(snapshot -> !snapshot.playerId().equals(playerId))
+                .toList();
+        if (remaining.size() == pendingPlayerSnapshots.size()) {
+            return;
+        }
+        pendingPlayerSnapshots = remaining;
+        pendingTransfersInFlight.remove(playerId);
+        if (pendingPlayerSnapshots.isEmpty()) {
+            sourceEntityIds = List.of();
+            destinationEntityIds = List.of();
+        }
+        setDirty();
+        server.getDataStorage().saveAndJoin();
+    }
+
+    private void checkpointForShutdown(MinecraftServer server) {
+        if (hasRecord && active && durationTicks > 0L) {
+            long now = server.overworld().getGameTime();
+            long currentElapsed = Math.max(elapsedTicks, Math.max(0L, now - startGameTime));
+            elapsedTicks = Math.min(currentElapsed, durationTicks);
+            if (elapsedTicks >= durationTicks) {
+                phase = "MATERIALIZING";
+            }
+            setDirty();
+        }
+        server.getDataStorage().saveAndJoin();
+    }
+
+    /**
      * Called only after the destination copy has been verified and the original
      * source has been removed. The status is saved before the materialization
      * journal is cleared, so a restart cannot strand a completed transfer.
@@ -671,6 +884,18 @@ public final class ShipTravelSavedData extends SavedData {
         return hasRecord;
     }
 
+    public List<ShipPlayerTransfer.Snapshot> playerSnapshots() {
+        return playerSnapshots;
+    }
+
+    public long getCompletedTrips() {
+        return completedTrips;
+    }
+
+    public int getPendingPlayerTransfers() {
+        return pendingPlayerSnapshots.size();
+    }
+
     public boolean isActive() {
         return active;
     }
@@ -720,6 +945,7 @@ public final class ShipTravelSavedData extends SavedData {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> get(server).tick(server));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> get(server).checkpointForShutdown(server));
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ShipTravelSavedData data = get(server);
