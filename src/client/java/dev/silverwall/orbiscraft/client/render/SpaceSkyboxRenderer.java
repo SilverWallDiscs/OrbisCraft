@@ -33,6 +33,8 @@ import java.util.Optional;
 public final class SpaceSkyboxRenderer {
     private static final float RADIUS = 96.0F;
     private static final float CELESTIAL_DISTANCE = RADIUS - 10.0F;
+    private static final double SPACE_FADE_START_Y = 450.0;
+    private static final double SPACE_FADE_END_Y = 600.0;
     private static final int FACE_COUNT = 6;
     private static final int CELESTIAL_BODY_COUNT = 3;
     private static final int QUAD_COUNT = FACE_COUNT + CELESTIAL_BODY_COUNT;
@@ -75,7 +77,7 @@ public final class SpaceSkyboxRenderer {
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
             .withCull(false)
             .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-            .withColorTargetState(ColorTargetState.DEFAULT)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withDepthStencilState(Optional.empty())
             .build();
 
@@ -127,11 +129,38 @@ public final class SpaceSkyboxRenderer {
      * Called from LevelRenderer.addSkyPass, before the sky RenderPass is opened.
      * Geometry uploads, index-buffer resizing and lazy texture lookups happen here.
      */
-    /** Returns true in the space dimension or during a trip in its source dimension. */
+    /**
+     * Returns the spatial-sky opacity for the current camera height.
+     * The vanilla atmosphere remains underneath while the space sky fades in.
+     * In the dedicated space dimension the transition is always complete.
+     */
+    public static float spaceSkyOpacity(Minecraft minecraft) {
+        if (minecraft.level == null) {
+            return 0.0F;
+        }
+        if (minecraft.level.dimension().equals(ModDimensions.SPACE)) {
+            return 1.0F;
+        }
+        if (minecraft.player == null) {
+            return 0.0F;
+        }
+        return spaceSkyOpacityAtY(minecraft.player.getY());
+    }
+
+    /**
+     * Smoothly crossfades between the vanilla atmosphere and the space sky:
+     * Y=450 -> 0%, Y=525 -> 50%, Y=600 -> 100%.
+     */
+    static float spaceSkyOpacityAtY(double y) {
+        double linear = Math.max(0.0, Math.min(
+                1.0, (y - SPACE_FADE_START_Y) / (SPACE_FADE_END_Y - SPACE_FADE_START_Y)
+        ));
+        return (float) (linear * linear * (3.0 - 2.0 * linear));
+    }
+
+    /** The custom pass is needed only after the fade has started or in space. */
     public static boolean shouldRenderInCurrentLevel(Minecraft minecraft) {
-        return minecraft.level != null
-                && (minecraft.level.dimension().equals(ModDimensions.SPACE)
-                || ShipTravelClient.isActiveInCurrentDimension(minecraft));
+        return minecraft.level != null && spaceSkyOpacity(minecraft) > 0.0F;
     }
 
     public static void prepareBeforeSkyPass() {
@@ -183,7 +212,16 @@ public final class SpaceSkyboxRenderer {
      *
      * @return true only when all resources were ready and all nine quads were submitted
      */
-    public static boolean render(RenderPass renderPass, Matrix4fStack skyModelViewStack) {
+    public static boolean render(
+            RenderPass renderPass,
+            Matrix4fStack skyModelViewStack,
+            float spaceOpacity
+    ) {
+        float opacity = Math.max(0.0F, Math.min(1.0F, spaceOpacity));
+        if (opacity <= 0.0F) {
+            return false;
+        }
+
         String missing = describeMissingResources();
         Matrix4f skyModelView = new Matrix4f(skyModelViewStack);
 
@@ -200,9 +238,10 @@ public final class SpaceSkyboxRenderer {
             return false;
         }
 
+        Vector4f skyColorModulator = new Vector4f(1.0F, 1.0F, 1.0F, opacity);
         GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(
                 skyModelView,
-                WHITE,
+                skyColorModulator,
                 ZERO,
                 IDENTITY_TEXTURE
         );
@@ -235,9 +274,10 @@ public final class SpaceSkyboxRenderer {
             Matrix4f bodyModelView = celestialModelView(
                     skyModelView, body, travelActive, travelProgress, partialTick
             );
+            Vector4f bodyColorModulator = new Vector4f(1.0F, 1.0F, 1.0F, opacity);
             GpuBufferSlice bodyTransforms = RenderSystem.getDynamicUniforms().writeTransform(
                     bodyModelView,
-                    WHITE,
+                    bodyColorModulator,
                     ZERO,
                     IDENTITY_TEXTURE
             );
