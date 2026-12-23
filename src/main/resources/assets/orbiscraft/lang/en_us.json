@@ -120,5 +120,8 @@
   "message.orbiscraft.ship.travel.destination_ready": "Destination chunks are ready. Validating the landing area and transferring the ship...",
   "message.orbiscraft.ship.travel.transfer_loading_timeout": "Destination chunks did not finish loading within 60 seconds. The transfer was cancelled and the original ship was kept.",
   "message.orbiscraft.ship.travel.recovery_status": "Successful trips: %1$s | consecutive successful trips: %2$s | passengers awaiting reconnect: %3$s.",
-  "message.orbiscraft.ship.travel.pending_players": "Cannot start another trip yet: %1$s passenger(s) from the previous trip must reconnect and be delivered first."
+  "message.orbiscraft.ship.travel.pending_players": "Cannot start another trip yet: %1$s passenger(s) from the previous trip must reconnect and be delivered first.",
+  "message.orbiscraft.ship.ascent.space_dimension_required": "The orbital route must start in OrbisCraft Space. Enter the orbiscraft:space dimension before launching toward Y=1500.",
+  "message.orbiscraft.ship.ascent.target_already_reached": "The ship anchor is already at or above the target altitude Y=%1$s.",
+  "message.orbiscraft.ship.ascent.orbital_started": "Orbital ascent started: %1$s blocks, %2$s thrusters, %3$s seconds, anchor Y=%4$s to Y=%5$s. The ship and its occupants move together; the ship materializes at the target after the animation. Compatible clients: %6$s."
 }

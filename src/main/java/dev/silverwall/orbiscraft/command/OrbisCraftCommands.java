@@ -34,6 +34,9 @@ import net.minecraft.world.level.ChunkPos;
  * Diagnostic commands for OrbisCraft survival systems and ship construction.
  */
 public final class OrbisCraftCommands {
+    private static final int ORBITAL_TARGET_Y = 1500;
+    private static final int ORBITAL_ASCENT_TICKS = 1200;
+
     // Unique, short-lived ticket so cleanup cannot remove a vanilla portal ticket.
     private static final TicketType LANDING_PREFLIGHT_TICKET =
             new TicketType(12000L, TicketType.FLAG_LOADING);
@@ -617,8 +620,105 @@ public final class OrbisCraftCommands {
     }
 
 
+    /**
+     * Starts the fixed orbital route: animate the connected ship for 1,200
+     * server ticks and materialize its complete structure at anchor Y=1500.
+     *
+     * The Overworld and OrbisCraft space dimension both use the extended
+     * vertical build range so the moving ship collision body and its occupants
+     * can safely travel to the final Y coordinate without crossing a world limit.
+     */
+    private static int startOrbitalAscent(CommandSourceStack source, BlockPos anchor) {
+        ServerPlayer player = source.getPlayer();
+        MinecraftServer server = source.getServer();
+        if (player == null || !isOperator(player, server)) {
+            source.sendFailure(Component.translatable("message.orbiscraft.ship.travel.permission"));
+            return 0;
+        }
+
+        ServerLevel level = source.getLevel();
+        int ascentHeight = ORBITAL_TARGET_Y - anchor.getY();
+        if (ascentHeight <= 0) {
+            source.sendFailure(Component.translatable(
+                    "message.orbiscraft.ship.ascent.target_already_reached",
+                    ORBITAL_TARGET_Y));
+            return 0;
+        }
+
+        ShipBlueprint.ReplicaPlan replicaPlan = ShipBlueprint.prepareReplica(level, anchor);
+        if (!replicaPlan.success()) {
+            source.sendFailure(Component.translatable("message.orbiscraft.ship.replica.invalid"));
+            return 0;
+        }
+
+        ShipBlueprint.LaunchPlan launchPlan = ShipBlueprint.prepareLaunch(level, anchor);
+        if (!launchPlan.success()) {
+            String key = switch (launchPlan.failure()) {
+                case NO_ANCHOR -> "message.orbiscraft.ship.launch.no_anchor";
+                case NO_PILOT_SEAT -> "message.orbiscraft.ship.launch.no_seat";
+                case SOURCE_UNLOADED_CHUNK, UNLOADED_CHUNK ->
+                        "message.orbiscraft.ship.launch.unloaded";
+                case TOO_LARGE -> "message.orbiscraft.ship.launch.too_large";
+                case TOO_MANY_ENTITIES -> "message.orbiscraft.ship.launch.too_many_entities";
+                case NO_THRUSTERS -> "message.orbiscraft.ship.launch.no_thrusters";
+                default -> "message.orbiscraft.ship.launch.invalid";
+            };
+            source.sendFailure(Component.translatable(key));
+            return 0;
+        }
+
+        ShipBlueprint.Failure moveFailure = ShipBlueprint.validateVerticalMove(level, anchor, ascentHeight);
+        if (moveFailure != ShipBlueprint.Failure.NONE) {
+            String key = switch (moveFailure) {
+                case TARGET_OCCUPIED -> "message.orbiscraft.ship.ascent.destination_occupied";
+                case TARGET_OUT_OF_BOUNDS, ENTITY_OUT_OF_BOUNDS ->
+                        "message.orbiscraft.ship.ascent.destination_out_of_bounds";
+                case UNLOADED_CHUNK, SOURCE_UNLOADED_CHUNK ->
+                        "message.orbiscraft.ship.ascent.destination_unloaded";
+                default -> "message.orbiscraft.ship.ascent.transfer_failed";
+            };
+            source.sendFailure(Component.translatable(key));
+            return 0;
+        }
+
+        int recipients = ShipReplicaController.startAscent(
+                level,
+                anchor,
+                replicaPlan.blocks(),
+                replicaPlan.entities(),
+                launchPlan.thrusterPositions(),
+                ORBITAL_ASCENT_TICKS,
+                ascentHeight,
+                replicaPlan.fingerprint()
+        );
+        if (recipients < 0) {
+            source.sendFailure(Component.translatable(
+                    "message.orbiscraft.ship.ascent.already_active"));
+            return 0;
+        }
+
+        source.sendSuccess(() -> Component.translatable(
+                "message.orbiscraft.ship.ascent.orbital_started",
+                replicaPlan.connectedBlocks(),
+                launchPlan.thrusterPositions().size(),
+                ORBITAL_ASCENT_TICKS / 20,
+                anchor.getY(),
+                ORBITAL_TARGET_Y,
+                recipients
+        ), false);
+        return 1;
+    }
+
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> ascentCommand() {
         return Commands.literal("ascent")
+                .then(Commands.literal("orbit")
+                        .then(Commands.argument("anchor", BlockPosArgument.blockPos())
+                                .executes(context -> startOrbitalAscent(
+                                        context.getSource(),
+                                        BlockPosArgument.getBlockPos(context, "anchor")
+                                ))
+                        )
+                )
                 .then(Commands.literal("start")
                         .then(Commands.argument("anchor", BlockPosArgument.blockPos())
                                 .then(Commands.argument("durationTicks", IntegerArgument.integer(20, 2400))
