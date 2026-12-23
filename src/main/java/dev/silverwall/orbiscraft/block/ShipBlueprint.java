@@ -202,13 +202,16 @@ public final class ShipBlueprint {
     public static ReplicaPlan prepareReplica(ServerLevel level, BlockPos sourceAnchorPos) {
         CaptureResult capture = captureFromAnchor(level, sourceAnchorPos);
         if (!capture.success()) {
-            return new ReplicaPlan(capture.failure(), 0, List.of());
+            return new ReplicaPlan(capture.failure(), 0, List.of(), List.of());
         }
 
         List<ReplicaBlock> blocks = capture.blueprint().blocks().stream()
                 .map(block -> new ReplicaBlock(block.relativePos(), block.state()))
                 .toList();
-        return new ReplicaPlan(Failure.NONE, blocks.size(), blocks);
+        List<UUID> entities = capture.blueprint().entities().stream()
+                .flatMap(entity -> entity.entityIds().stream())
+                .toList();
+        return new ReplicaPlan(Failure.NONE, blocks.size(), blocks, entities);
     }
 
     /**
@@ -517,9 +520,14 @@ public final class ShipBlueprint {
                     .map(entity -> entity.blockPosition().subtract(anchorPos).immutable())
                     .toList();
 
+            List<UUID> entityIds = tree.stream()
+                    .map(Entity::getUUID)
+                    .toList();
+
             result.add(new BlueprintEntity(
                     output.buildResult(),
                     relativePositions,
+                    entityIds,
                     tree.size()
             ));
         }
@@ -556,7 +564,12 @@ public final class ShipBlueprint {
     private record BlueprintBlock(BlockPos relativePos, BlockState state, CompoundTag blockEntityData) {
     }
 
-    private record BlueprintEntity(CompoundTag data, List<BlockPos> relativePositions, int entityCount) {
+    private record BlueprintEntity(
+            CompoundTag data,
+            List<BlockPos> relativePositions,
+            List<UUID> entityIds,
+            int entityCount
+    ) {
     }
 
     private record ShipBlueprintData(
@@ -654,7 +667,12 @@ public final class ShipBlueprint {
         }
     }
 
-    public record ReplicaPlan(Failure failure, int connectedBlocks, List<ReplicaBlock> blocks) {
+    public record ReplicaPlan(
+            Failure failure,
+            int connectedBlocks,
+            List<ReplicaBlock> blocks,
+            List<UUID> entities
+    ) {
         public boolean success() {
             return failure == Failure.NONE && !blocks.isEmpty();
         }
