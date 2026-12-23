@@ -240,7 +240,7 @@ ci.cancel();
     - **Corrección 0.15.9+26.4 (bloques de origen transparentes a la cámara):**
       - ~~Desactivar `isSuffocating` solo para las posiciones originales de la nave durante el ascenso, replicando el comportamiento del cristal sin cambiar los estados de bloque.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en 0.15.9+26.4.
       - ~~Desactivar `isViewBlocking` en esas mismas posiciones para evitar el overlay oscuro cuando la cámara atraviesa el techo invisible.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en 0.15.9+26.4.
-      - Mantener intactas las formas de colisión de la réplica móvil y restaurar el comportamiento normal de los bloques al cancelar o completar el ascenso.
+      - ~~Mantener intactas las formas de colisión de la réplica móvil y restaurar el comportamiento normal de los bloques al cancelar o completar el ascenso.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en 0.15.9+26.4.
       - Validación manual pendiente: atravesar con la cabeza la huella del techo original sin overlay ni asfixia, conservar la colisión del techo elevado y comprobar la restauración tras cancelar/aterrizar.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
