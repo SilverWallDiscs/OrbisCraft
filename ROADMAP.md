@@ -291,17 +291,18 @@ ci.cancel();
     - ~~Persistir el contador total y la racha de viajes completados; exponer viajes completados, racha y pasajeros pendientes en `/orbiscraft ship travel status`. Reiniciar la racha si un traslado falla.~~ Implementado.
     - ~~`./gradlew build` y CI aprobadas en push #470, pull request #471 y `main` CI #472 (Java 25); artefacto `orbiscraft-0.20.0-26.4` generado. Validación manual confirmada por el usuario el 23 de diciembre de 2026.~~
     - ~~Validación manual: reiniciar durante el temporizador y comprobar que continúa; interrumpir durante materialización en fases pre-commit y commit; verificar que pasajeros online/offline llegan una sola vez; completar diez viajes consecutivos y comprobar `consecutive successful trips: 10`.~~ Validado por el usuario el 23 de diciembre de 2026.
-  - **4.10 Ascenso orbital a Y=1500 (0.21.0+26.4):**
-    - ~~Ampliar los límites verticales del Overworld y de `orbiscraft:space` a 2048 bloques de altura, permitiendo construir y materializar naves hasta Y=1500 y conservando las propiedades ambientales del mundo.~~ Implementado.
-    - ~~Añadir `/orbiscraft ship ascent orbit <x> <y> <z>`: iniciar desde la posición actual un ascenso autoritativo de exactamente 1200 ticks (60 segundos) hacia Y=1500.~~ Implementado en 0.21.0+26.4.
-    - ~~Registrar `ascentCommand()` directamente bajo `/orbiscraft ship` para que la ruta documentada sea visible y ejecutable; conservar `/orbiscraft ship launch ascent ...` como alias compatible.~~ Corregido en 0.21.1+26.4; validación manual pendiente.
-    - ~~Reutilizar la réplica visual, curva de aceleración, propulsores, colisión móvil y transporte de jugadores/entidades durante el vuelo.~~ Implementado.
-    - ~~Al finalizar, materializar transaccionalmente la nave en el mismo X/Z con el anclaje exactamente en Y=1500; preservar inventarios, entidades y pasajeros y no retirar el origen hasta confirmar el destino.~~ Implementado mediante el journal de materialización existente.
-    - ~~Persistir duración, progreso y altura final para reanudar el ascenso tras reiniciar el servidor.~~ Integrado con ShipAscentSavedData.
-    - ~~`./gradlew build` y CI aprobadas en push #488, pull request #489 y `main` CI #490 (Java 25); artefacto `orbiscraft-0.21.0-26.4` generado.~~ Validación manual pendiente.
-    - Validación manual pendiente: comprobar ascenso completo de 1200 ticks; mantener jugadores/entidades sobre la nave; verificar anclaje final Y=1500; comprobar inventarios y ausencia de duplicados; reiniciar durante el ascenso y comprobar que reanuda el progreso.
+  - **4.10 Ascenso orbital y transferencia al Espacio (0.22.0+26.4):**
+    - ~~Mantener suficiente altura técnica en el Overworld para mover temporalmente la réplica y sus ocupantes durante el vuelo, pero bloquear cualquier colocación de bloques no aire en Y=1500 o superior.~~ Implementado mediante el control de `Level.setBlock`; el límite de construcción es independiente del volumen temporal de vuelo.
+    - ~~Registrar `/orbiscraft ship ascent orbit <x> <y> <z>` bajo `/orbiscraft ship`, iniciando únicamente desde el Overworld un ascenso autoritativo de exactamente 1200 ticks (60 segundos).~~ Implementado; se conserva el alias antiguo bajo `ship launch`.
+    - ~~Reutilizar durante los 1200 ticks la réplica visual, curva de aceleración, propulsores, colisión móvil y sincronización de pasajeros.~~ Implementado.
+    - ~~Ejecutar la cinemática A–E de viaje dimensional al mismo tiempo que el ascenso; al finalizar, preparar `orbiscraft:space` y materializar la nave de forma transaccional en el mismo X/Z y anclaje Y=1500. No materializar bloques en el Overworld.~~ Implementado mediante `ShipTravelSavedData` y el journal de materialización existente.
+    - ~~Trasladar jugadores y pasajeros a bordo con su posición relativa final, orientación, velocidad y vehículo; preservar pasajeros desconectados para reconexión y no duplicar vehículos ni bloques.~~ Implementado con un manifiesto inicial y una captura del deck virtual antes de preparar el commit.
+    - ~~Mantener visible la réplica completa aunque el anclaje de la plataforma quede muy lejos o fuera del frustum de cámara.~~ Implementado con renderizado off-screen del anclaje mientras la réplica orbital está activa y una distancia de 4096 bloques.
+    - ~~Persistir el indicador de transferencia orbital y el estado de preparación del aterrizaje; reanudar la subida/transferencia después de reiniciar y devolver a los ocupantes al origen si el traslado falla.~~ Implementado en `ShipAscentSavedData` y el journal de viaje.
+    - Build y CI de `0.22.0+26.4`: pendientes de validación automatizada en esta rama.
+    - Validación manual pendiente: probar el bloqueo de construcción en el Overworld, las cinco etapas cinematográficas, la transición dimensional y llegada en `orbiscraft:space` a Y=1500, renderizado durante todo el ascenso, y preservación de pasajeros/inventarios tras un reinicio.
 
-Para probar el ascenso orbital se usa el anclaje de la nave en el Overworld o en `orbiscraft:space`; el anclaje final queda en Y=1500. El mapa de destinos llega en la fase 5.
+El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al terminar, la estructura y sus ocupantes se trasladan a `orbiscraft:space` y el anclaje queda en Y=1500; en el Overworld no se pueden colocar bloques desde Y=1500. El mapa de destinos llega en la fase 5.
 
 **Listo cuando:** la nave y sus ocupantes llegan al destino sin pérdidas ni duplicados, y diez viajes seguidos dejan la nave idéntica.
 
@@ -350,4 +351,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego `0.21.0+26.4` el ascenso orbital de 1200 ticks hasta Y=1500, con animación, colisiones, ocupantes y materialización final sincronizados. La fase 4 y sus pruebas de viaje/recuperación quedaron confirmadas por el usuario el 23 de diciembre de 2026.
+Validar en juego `0.22.0+26.4` el ascenso orbital completo de 1200 ticks, el bloqueo de construcción en el Overworld desde Y=1500, las cinemáticas A–E, la transición a `orbiscraft:space`, la llegada en Y=1500 y el renderizado continuo de la réplica. La fase 4 y sus pruebas de viaje/recuperación quedaron confirmadas por el usuario el 23 de diciembre de 2026.
