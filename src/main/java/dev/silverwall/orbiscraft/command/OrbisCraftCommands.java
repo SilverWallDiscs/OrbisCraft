@@ -374,7 +374,7 @@ public final class OrbisCraftCommands {
                                         return 0;
                                     }
 
-                                    int recipients = ShipReplicaController.start(level, anchor, plan.blocks());
+                                    int recipients = ShipReplicaController.start(level, anchor, plan.blocks(), plan.entities());
                                     context.getSource().sendSuccess(() -> Component.translatable(
                                             "message.orbiscraft.ship.replica.started",
                                             plan.connectedBlocks(), recipients), false);
