@@ -620,8 +620,11 @@ public final class ShipBlueprint {
                                     RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
                                     return;
                                 }
-                                ShipTravelSavedData.get(server).markTransferCommitted(
+                                ShipTravelSavedData travelData = ShipTravelSavedData.get(server);
+                                travelData.markCrossDimensionTransferCommitted(
                                         server,
+                                        sourceLevel,
+                                        destinationLevel,
                                         journal.sourceDimension(),
                                         journal.sourceAnchor(),
                                         journal.destinationDimension(),
@@ -629,7 +632,9 @@ public final class ShipBlueprint {
                                         journal.blockCount(),
                                         journal.blockEntityCount(),
                                         journal.entityCount(),
-                                        List.of()
+                                        travelData.playerSnapshots(),
+                                        journal.sourceEntityIds(),
+                                        journal.destinationEntityIds()
                                 );
                                 journal.clear();
                                 server.getDataStorage().saveAndJoin();

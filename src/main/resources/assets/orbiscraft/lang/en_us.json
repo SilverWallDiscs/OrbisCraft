@@ -118,5 +118,7 @@
   "message.orbiscraft.ship.travel.clear_blocked": "Cannot clear the travel record while the ship transfer is being prepared or recovered.",
   "message.orbiscraft.ship.travel.preparing_final_destination": "The travel timer is complete. Preparing %1$s destination chunks...",
   "message.orbiscraft.ship.travel.destination_ready": "Destination chunks are ready. Validating the landing area and transferring the ship...",
-  "message.orbiscraft.ship.travel.transfer_loading_timeout": "Destination chunks did not finish loading within 60 seconds. The transfer was cancelled and the original ship was kept."
+  "message.orbiscraft.ship.travel.transfer_loading_timeout": "Destination chunks did not finish loading within 60 seconds. The transfer was cancelled and the original ship was kept.",
+  "message.orbiscraft.ship.travel.recovery_status": "Successful trips: %1$s | consecutive successful trips: %2$s | passengers awaiting reconnect: %3$s.",
+  "message.orbiscraft.ship.travel.pending_players": "Cannot start another trip yet: %1$s passenger(s) from the previous trip must reconnect and be delivered first."
 }

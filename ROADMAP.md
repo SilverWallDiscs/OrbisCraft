@@ -277,13 +277,20 @@ ci.cancel();
     - ~~Mostrar un fundido de transición mientras se materializa y guarda la nave en el destino, sin bloquear la vista con un estado permanente.~~ Implementado.
     - ~~Mostrar una pantalla de llegada solo a los jugadores trasladados y una pantalla de fallo a quienes permanecen en origen; sincronizar estados terminales sin afectar a otros jugadores en la dimensión destino.~~ Implementado.
     - ~~Conservar la cámara del jugador y restaurar la entidad de cámara si otra ruta la reemplaza; retirar la capa cinematográfica al llegar, fallar, limpiar o desconectar.~~ Implementado.
-    - ~~`./gradlew build` y CI aprobadas en push #433, pull request #434 y `main` CI #435 (Java 25); artefacto `orbiscraft-0.19.0-26.4` generado.~~ Validación manual del usuario pendiente.
+    - ~~`./gradlew build` y CI aprobadas en push #433, pull request #434 y `main` CI #435 (Java 25); artefacto `orbiscraft-0.19.0-26.4` generado. Validación manual confirmada por el usuario el 23 de diciembre de 2026.~~
   - **Corrección 0.19.1+26.4 — sustituir la pantalla vanilla de carga durante el cambio de dimensión:**
-    - Reemplazar únicamente el render visual de `LevelLoadingScreen` mientras OrbisCraft está en `MATERIALIZING` o el jugador trasladado está entrando en `ARRIVAL`.
-    - Mantener intactos el tick de la pantalla, `LevelLoadTracker` y el cierre vanilla al completar la carga de chunks; no cancelar ni alterar la carga del mundo.
-    - Conservar la pantalla de transición de OrbisCraft de forma continua, sin mostrar después la pantalla gráfica de carga de Minecraft.
-    - ~~`./gradlew build` y CI aprobadas en push #445 y pull request #446 (Java 25); build de `0.19.1+26.4` generada.~~ Validación manual del usuario pendiente.
-  - **4.9.4 Recuperación y estabilidad:** reanudar viajes al reiniciar sin duplicar bloques, inventarios, entidades ni jugadores; validar diez viajes consecutivos entre los dos destinos fijos.
+    - ~~Reemplazar únicamente el render visual de `LevelLoadingScreen` mientras OrbisCraft está en `MATERIALIZING` o el jugador trasladado está entrando en `ARRIVAL`.~~ Implementado.
+    - ~~Mantener intactos el tick de la pantalla, `LevelLoadTracker` y el cierre vanilla al completar la carga de chunks; no cancelar ni alterar la carga del mundo.~~ Implementado.
+    - ~~Conservar la pantalla de transición de OrbisCraft de forma continua, sin mostrar después la pantalla gráfica de carga de Minecraft.~~ Implementado y validado manualmente por el usuario el 23 de diciembre de 2026.
+    - ~~`./gradlew build` y CI aprobadas en push #447, pull request #448 y `main` CI #449 (Java 25); artefacto `orbiscraft-0.19.1-26.4` generado.~~
+  - **4.9.4 Recuperación y estabilidad (0.20.0+26.4):**
+    - ~~Persistir el manifiesto de ocupantes antes de iniciar cualquier escritura del destino: UUID, posición relativa, velocidad, orientación, estado de suelo/caída y vehículo.~~ Implementado en `ShipTravelSavedData`.
+    - ~~Tras reiniciar, resolver el journal de materialización idempotentemente: revertir copias pre-commit o terminar el commit durable; no volver a copiar ni duplicar bloques, bloques de entidad o entidades.~~ Integrado con el recovery write-ahead existente.
+    - ~~Reanudar la entrega de pasajeros desconectados cuando regresen; reconocer jugadores que ya estén en destino y no teletransportarlos dos veces; mantener pendientes a los pasajeros hasta restaurar su vehículo clonado.~~ Implementado.
+    - ~~Guardar el progreso del temporizador durante el apagado normal y reanudarlo con el tiempo de juego sin avanzar mientras el servidor está detenido.~~ Implementado.
+    - ~~Persistir el contador total y la racha de viajes completados; exponer viajes completados, racha y pasajeros pendientes en `/orbiscraft ship travel status`. Reiniciar la racha si un traslado falla.~~ Implementado.
+    - `./gradlew build` y CI de `0.20.0+26.4` pendientes; validación manual pendiente.
+    - Validación manual pendiente: reiniciar durante el temporizador y comprobar que continúa; interrumpir durante materialización en fases pre-commit y commit; verificar que pasajeros online/offline llegan una sola vez; completar diez viajes consecutivos y comprobar `consecutive successful trips: 10`.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
 

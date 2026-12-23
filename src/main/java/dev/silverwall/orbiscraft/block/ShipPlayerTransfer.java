@@ -171,7 +171,16 @@ public final class ShipPlayerTransfer {
         Map<UUID, ServerPlayer> movedPlayers = new LinkedHashMap<>();
         for (Snapshot snapshot : occupants) {
             ServerPlayer player = server.getPlayerList().getPlayer(snapshot.playerId());
-            if (player == null || player.level() != sourceLevel || !player.isAlive()) {
+            if (player == null || !player.isAlive()) {
+                continue;
+            }
+            if (player.level() == destinationLevel) {
+                // Idempotent recovery: this player may have crossed dimensions
+                // immediately before a crash. Do not teleport them a second time.
+                movedPlayers.put(snapshot.playerId(), player);
+                continue;
+            }
+            if (player.level() != sourceLevel) {
                 continue;
             }
 
@@ -234,21 +243,27 @@ public final class ShipPlayerTransfer {
             if (destinationVehicle == null || !destinationVehicle.isAlive()
                     || destinationVehicle.level() != destinationLevel) {
                 OrbisCraft.LOGGER.warn(
-                        "Ship player transfer: vehicle {} for player {} was not found at destination.",
+                        "Ship player transfer: vehicle {} for player {} was not found at destination; keeping the passenger pending.",
                         vehicleId,
                         snapshot.playerId()
                 );
+                movedPlayers.remove(snapshot.playerId());
                 continue;
             }
 
+            if (passenger.getVehicle() == destinationVehicle) {
+                restoredPassengers++;
+                continue;
+            }
             if (passenger.startRiding(destinationVehicle, true, true)) {
                 restoredPassengers++;
             } else {
                 OrbisCraft.LOGGER.warn(
-                        "Ship player transfer: could not restore passenger {} on vehicle {}.",
+                        "Ship player transfer: could not restore passenger {} on vehicle {}; keeping the passenger pending.",
                         snapshot.playerId(),
                         vehicleId
                 );
+                movedPlayers.remove(snapshot.playerId());
             }
         }
 
