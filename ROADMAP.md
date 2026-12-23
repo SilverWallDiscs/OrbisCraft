@@ -244,10 +244,10 @@ ci.cancel();
       - ~~Validación manual completada por el usuario, 23 de diciembre de 2026: atravesar techo y paredes originales sin pantalla negra ni asfixia; mantener colisión del casco elevado; restaurar el comportamiento al cancelar o completar el ascenso.~~
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
-  - El servidor guarda inicio y duración del trayecto y sincroniza el estado con todos los jugadores de la dimensión de origen; al reconectar o reiniciar se restaura el progreso guardado. Implementación en `0.16.0+26.4`; build y CI pendientes.
-  - Mostrar el destino y el tiempo restante en un HUD compartido, actualizado desde el reloj autoritativo del servidor. Implementación en `0.16.0+26.4`; build y CI pendientes.
-  - Animar el cielo sin mover la nave: la Tierra se aleja y baja de tamaño; la Luna desciende y crece hasta quedar debajo de la nave. Implementación en `0.16.0+26.4`; build y CI pendientes.
-  - Al completar o limpiar el viaje, retirar el HUD y restaurar las posiciones originales de los astros. Implementación en `0.16.0+26.4`; build y CI pendientes.
+  - ~~El servidor guarda inicio y duración del trayecto y sincroniza el estado con todos los jugadores de la dimensión de origen; al reconectar o reiniciar se restaura el progreso guardado.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
+  - ~~Mostrar el destino y el tiempo restante en un HUD compartido, actualizado desde el reloj autoritativo del servidor.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
+  - ~~Animar el cielo sin mover la nave: la Tierra se aleja y baja de tamaño; la Luna desciende y crece hasta quedar debajo de la nave.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
+  - ~~Al completar o limpiar el viaje, retirar el HUD y restaurar las posiciones originales de los astros.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
   - Validación manual pendiente: viaje de 60 segundos, sincronización multijugador, reconexión/reinicio a mitad del viaje, finalización y limpieza.
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
