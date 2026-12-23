@@ -3,7 +3,8 @@
   "package": "dev.silverwall.orbiscraft.mixin",
   "mixins": [
     "LevelMixin",
-    "ItemStackMixin"
+    "ItemStackMixin",
+    "ShipCollisionMixin"
   ],
   "client": [
     "SpaceSkyRendererMixin",

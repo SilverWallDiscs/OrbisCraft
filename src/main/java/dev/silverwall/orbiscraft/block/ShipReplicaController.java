@@ -41,7 +41,7 @@ public final class ShipReplicaController {
                 return;
             }
             if (recovery == ShipBlueprint.MaterializationRecovery.COMMITTED) {
-                stop(server);
+                stopAfterLanding(server);
                 handler.getPlayer().sendSystemMessage(Component.translatable(
                         "message.orbiscraft.ship.ascent.materialization_recovered"));
                 return;
@@ -49,6 +49,9 @@ public final class ShipReplicaController {
             restorePersistedAscent(server);
             ShipReplicaPayload payload = ACTIVE.get(server);
             if (payload != null) {
+                if (handler.getPlayer().level() instanceof ServerLevel playerLevel) {
+                    ShipCollisionManager.synchronizeJoiningPlayer(playerLevel, handler.getPlayer());
+                }
                 sendIfSupported(handler.getPlayer(), payload);
             }
         });
@@ -60,6 +63,7 @@ public final class ShipReplicaController {
             ASCENT_THRUSTERS.remove(server);
             NEXT_RECOVERY_ATTEMPT.remove(server);
             RECOVERY_CLOCK_REBASED.remove(server);
+            ShipCollisionManager.stopServer(server);
             // The durable journal is intentionally retained only while an ascent is active.
         });
     }
@@ -175,18 +179,36 @@ public final class ShipReplicaController {
         );
 
         ACTIVE.put(server, payload);
+        ShipCollisionManager.startServer(
+                server,
+                payload,
+                ShipAscentSavedData.get(server).elapsedTicks()
+        );
         ASCENT_THRUSTERS.put(server, thrusters.stream().map(BlockPos::immutable).toList());
         NEXT_RECOVERY_ATTEMPT.remove(server);
         return broadcast(server, payload);
     }
 
     public static boolean stop(MinecraftServer server) {
+        return stop(server, true);
+    }
+
+    private static boolean stopAfterLanding(MinecraftServer server) {
+        return stop(server, false);
+    }
+
+    private static boolean stop(MinecraftServer server, boolean returnPlayersToSource) {
         // Do not discard an in-flight write-ahead journal. Its recovery must
         // either finish the durable destination or roll back before stopping.
         if (ShipMaterializationSavedData.get(server).isActive()) {
             return false;
         }
         ShipReplicaPayload previous = ACTIVE.remove(server);
+        if (returnPlayersToSource) {
+            ShipCollisionManager.cancelServer(server);
+        } else {
+            ShipCollisionManager.stopServer(server);
+        }
         ASCENT_THRUSTERS.remove(server);
         NEXT_RECOVERY_ATTEMPT.remove(server);
 
@@ -234,7 +256,7 @@ public final class ShipReplicaController {
             return;
         }
         if (recovery == ShipBlueprint.MaterializationRecovery.COMMITTED) {
-            stop(server);
+            stopAfterLanding(server);
             server.getPlayerList().broadcastSystemMessage(
                     Component.translatable("message.orbiscraft.ship.ascent.materialization_recovered"),
                     false
@@ -273,6 +295,10 @@ public final class ShipReplicaController {
                 ? savedData.elapsedTicks()
                 : Math.max(0L, sourceLevel.getGameTime() - payload.ascentStartGameTime());
 
+        // Keep physical collision and standing players synchronized with the same
+        // eased progress used by the client-side visual replica.
+        ShipCollisionManager.updateServer(server, sourceLevel, elapsedTicks);
+
         if (elapsedTicks >= payload.ascentDurationTicks()) {
             ShipBlueprint.CopyResult moved = ShipBlueprint.moveVertically(
                     sourceLevel,
@@ -289,7 +315,11 @@ public final class ShipReplicaController {
                 return;
             }
 
-            stop(server);
+            if (moved.success()) {
+                stopAfterLanding(server);
+            } else {
+                stop(server);
+            }
             if (moved.success()) {
                 server.getPlayerList().broadcastSystemMessage(
                         Component.translatable(

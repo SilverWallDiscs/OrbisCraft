@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
 import dev.silverwall.orbiscraft.block.ShipAscentCurve;
+import dev.silverwall.orbiscraft.block.ShipCollisionManager;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -51,6 +52,7 @@ public final class ShipReplicaClient {
         ReplicaIndex previous = ACTIVE;
         ReplicaIndex next = payload == null || !payload.active() ? EMPTY : createIndex(payload);
         ACTIVE = next;
+        ShipCollisionManager.setClientPayload(next.payload());
         refreshSourceSections(minecraft, previous, next);
     }
 
