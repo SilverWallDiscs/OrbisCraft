@@ -297,7 +297,7 @@ ci.cancel();
     - Reutilizar la réplica visual, curva de aceleración, propulsores, colisión móvil y transporte de jugadores/entidades durante el vuelo.
     - Al finalizar, materializar transaccionalmente la nave en el mismo X/Z y con el anclaje exactamente en Y=1500; preservar inventarios, entidades y pasajeros y no retirar el origen hasta confirmar el destino.
     - Persistir duración, progreso y altura final para reanudar el ascenso tras reiniciar el servidor.
-    - `./gradlew build` y CI de `0.21.0+26.4` pendientes; validación manual pendiente.
+    - ~~`./gradlew build` y CI aprobadas en push #488, pull request #489 y `main` CI #490 (Java 25); artefacto `orbiscraft-0.21.0-26.4` generado.~~ Validación manual pendiente.
     - Validación manual pendiente: comprobar ascenso completo de 1200 ticks; mantener jugadores/entidades sobre la nave; verificar anclaje final Y=1500; comprobar inventarios y ausencia de duplicados; reiniciar durante el ascenso y comprobar que reanuda el progreso.
 
 Para probar el ascenso orbital se usa el anclaje de la nave en el Overworld o en `orbiscraft:space`; el anclaje final queda en Y=1500. El mapa de destinos llega en la fase 5.
