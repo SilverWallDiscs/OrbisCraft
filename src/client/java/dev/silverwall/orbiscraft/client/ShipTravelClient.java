@@ -58,6 +58,11 @@ public final class ShipTravelClient {
         );
     }
 
+    /** True while the current client world is the active trip's source dimension. */
+    public static boolean isActiveInCurrentDimension(Minecraft minecraft) {
+        return isVisibleInCurrentDimension(minecraft, state);
+    }
+
     /** Smooth progress between the once-per-second authoritative server snapshots. */
     public static float progress(Minecraft minecraft, float partialTick) {
         TravelState current = state;
