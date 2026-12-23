@@ -1,6 +1,7 @@
 package dev.silverwall.orbiscraft.client.render;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -41,6 +42,24 @@ public final class ShipReplicaClient {
     }
 
     public static void register() {
+        // Submit the replica once per level render, independent of the original
+        // launch-platform chunk. The player may leave that chunk far behind or
+        // the client may unload it while the payload remains active.
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+            ReplicaIndex index = ACTIVE;
+            ShipReplicaPayload payload = index.payload();
+            if (payload == null || !payload.active() || !payload.ascentActive()) {
+                return;
+            }
+            submit(
+                    payload.anchor(),
+                    payload.dimension(),
+                    context.poseStack(),
+                    context.submitNodeCollector(),
+                    context.levelState().cameraRenderState
+            );
+        });
+
         // Capture the local player's start-of-tick position, then resolve
         // swept collisions after vanilla physics (Create's post-tick pattern).
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
@@ -111,25 +130,6 @@ public final class ShipReplicaClient {
             BlockPos pos = payload.anchor().offset(block.relativePos());
             output.add(new SectionCoordinate(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4));
         }
-    }
-
-    /** True while a moving ship replica is active, even if its anchor is off-screen. */
-    public static boolean hasActiveReplica() {
-        ShipReplicaPayload payload = ACTIVE.payload();
-        return payload != null && payload.active() && payload.ascentActive();
-    }
-
-    /**
-     * Identifies the one off-screen launch-platform renderer that owns the
-     * globally submitted replica for the active ascent.
-     */
-    public static boolean shouldRenderReplicaFrom(BlockPos anchor, String dimension) {
-        ShipReplicaPayload payload = ACTIVE.payload();
-        return payload != null
-                && payload.active()
-                && payload.ascentActive()
-                && payload.anchor().equals(anchor)
-                && payload.dimension().equals(dimension);
     }
 
     public static boolean shouldHideSourceBlock(BlockPos pos) {
