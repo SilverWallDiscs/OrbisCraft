@@ -296,12 +296,20 @@ public final class SpaceSkyboxRenderer {
         Vector3f sourceCenter = new Vector3f(sourceDirection).mul(CELESTIAL_DISTANCE);
         Vector3f targetCenter = new Vector3f(direction).mul(CELESTIAL_DISTANCE);
         Quaternionf rotation = new Quaternionf().rotationTo(sourceDirection, direction);
+        float halfSpin = (float) Math.toRadians(spin) * 0.5F;
+        float sinHalfSpin = (float) Math.sin(halfSpin);
+        Quaternionf spinRotation = new Quaternionf(
+                sourceDirection.x * sinHalfSpin,
+                sourceDirection.y * sinHalfSpin,
+                sourceDirection.z * sinHalfSpin,
+                (float) Math.cos(halfSpin)
+        );
         float scale = size / body.halfSize();
 
         return transform
                 .translate(targetCenter.x, targetCenter.y, targetCenter.z)
                 .rotate(rotation)
-                .rotateZ((float) Math.toRadians(spin))
+                .rotate(spinRotation)
                 .scale(scale)
                 .translate(-sourceCenter.x, -sourceCenter.y, -sourceCenter.z);
     }
