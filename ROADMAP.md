@@ -255,6 +255,7 @@ ci.cancel();
   - ~~**Corrección de comandos 0.16.3+26.4:** reemplazar el argumento `StringArgumentType` por nodos literales `earth`, `moon` y `sun`; usar `DoubleArgument` serializable de Minecraft 26.4 para valores decimales; conservar todos los subcomandos y las firmas.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en la ejecución #306. El usuario confirmó el inicio y consultó `space info` el 23 de diciembre de 2026; quedan pendientes las pruebas de los demás subcomandos.
 
   - **Ajuste de órbita 0.16.4+26.4:** establecer los defaults exactos de Sol (yaw 22.48°, pitch -18.77°, size 4.80, spin 0°), Tierra (yaw 0°, pitch 90°, size 140, spin -87°) y Luna (yaw -38.40°, pitch -11.55°, size 12, spin 0°), tanto en el estado autoritativo del servidor como en el render inicial del cliente. Durante el viaje, mantener fijos la orientación y el giro de los tres cuerpos; animar únicamente el tamaño de la Tierra de 200 a 140 con la curva suave existente. Implementado; `./gradlew build` y CI aprobadas en la ejecución #314 (commit `c1deaf7b2b229300c2914f8eb5cffd7336ebc5cd`); validación manual pendiente.
+  - **Transición atmosférica 0.16.5+26.4:** iniciar el fundido del cielo espacial según la altura real Y del jugador/cámara: 0% en Y=450, 50% en Y=525 y 100% en Y=600. Mantener el cielo atmosférico de Minecraft debajo del skybox espacial translúcido; usar interpolación smoothstep y revertirla al descender. La dimensión `orbiscraft:space` permanece al 100%. Implementado; pendiente de `./gradlew build`, CI y validación manual.
 
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
@@ -309,7 +310,7 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego 0.16.4+26.4: en órbita, confirmar los tres valores predeterminados compartidos; iniciar un viaje de 1.200 ticks y comprobar que la Tierra empieza con size 200 y termina en size 140 sin cambiar yaw, pitch ni spin. Sol y Luna deben permanecer fijos. Probar HUD, sincronización multijugador, reconexión/reinicio y limpieza al finalizar.
+Validar en juego 0.16.5+26.4: comprobar que el cielo normal empieza a mezclarse con el espacial en Y=450, que en Y=525 la mezcla es 50/50 y que en Y=600 el cielo espacial está completo; descender y comprobar la transición inversa. Confirmar que la dimensión orbiscraft:space conserva el cielo espacial al 100%. Mantener las pruebas de órbita/viaje 0.16.4: defaults de Sol/Tierra/Luna, Tierra size 200→140, HUD, sincronización, reconexión y limpieza.
 
 
 Completar las pruebas de comandos de ajuste: `size`, `pos`, `by`, `here`, `spin`, `reset` e `info`; confirmar transición de 100 ticks, sincronización multijugador y que `reset` recupera los nuevos valores base.
