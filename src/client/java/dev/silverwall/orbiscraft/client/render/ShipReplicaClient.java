@@ -2,21 +2,30 @@ package dev.silverwall.orbiscraft.client.render;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * Holds the latest server snapshot and submits its baked block models from the
- * launch platform renderer. Every block shares one parent transform.
+ * Submits the visual-only replica of a ship.
+ *
+ * Normal block models, block-entity renderers (chests, signs, banners, etc.)
+ * and already-tracked source entities share the same group transform. No
+ * duplicate block entities or entities are inserted into the client world.
  */
 public final class ShipReplicaClient {
     private static volatile ShipReplicaPayload activeReplica;
@@ -37,10 +46,14 @@ public final class ShipReplicaClient {
             BlockPos anchor,
             String dimension,
             PoseStack poseStack,
-            SubmitNodeCollector collector
+            SubmitNodeCollector collector,
+            CameraRenderState camera
     ) {
         ShipReplicaPayload replica = activeReplica;
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientLevel level = minecraft.level;
         if (replica == null
+                || level == null
                 || !replica.dimension().equals(dimension)
                 || !replica.anchor().equals(anchor)
                 || replica.blocks().isEmpty()) {
@@ -55,10 +68,13 @@ public final class ShipReplicaClient {
         }
 
         // In 4.7.3 this shared transform becomes the animated ascent offset.
+        double replicaLift = maxY - minY + 2.0;
         poseStack.pushPose();
-        poseStack.translate(0.0, maxY - minY + 2.0, 0.0);
+        poseStack.translate(0.0, replicaLift, 0.0);
+
+        // Submit ordinary baked block models.
         for (ShipReplicaPayload.BlockEntry block : replica.blocks()) {
-            var model = Minecraft.getInstance().getModelManager()
+            var model = minecraft.getModelManager()
                     .getBlockStateModelSet()
                     .get(block.state());
             List<BlockStateModelPart> parts = new ArrayList<>();
@@ -84,6 +100,58 @@ public final class ShipReplicaClient {
             );
             poseStack.popPose();
         }
+
+        // Reuse the source block entities' extracted render states at the
+        // replica positions. Their inventories and live animation remain intact.
+        var blockEntityDispatcher = minecraft.getBlockEntityRenderDispatcher();
+        for (ShipReplicaPayload.BlockEntry block : replica.blocks()) {
+            BlockPos sourcePos = replica.anchor().offset(block.relativePos());
+            BlockEntity sourceBlockEntity = level.getBlockEntity(sourcePos);
+            if (sourceBlockEntity == null || sourceBlockEntity.isRemoved()) {
+                continue;
+            }
+
+            BlockEntityRenderState renderState = blockEntityDispatcher.tryExtractRenderState(
+                    sourceBlockEntity,
+                    0.0F,
+                    null,
+                    true
+            );
+            if (renderState == null) {
+                continue;
+            }
+
+            poseStack.pushPose();
+            poseStack.translate(
+                    block.relativePos().getX(),
+                    block.relativePos().getY(),
+                    block.relativePos().getZ()
+            );
+            blockEntityDispatcher.submit(renderState, poseStack, collector, camera);
+            poseStack.popPose();
+        }
+
+        // Render existing client-tracked ship entities as visual ghosts. The
+        // source entities remain the only live instances in the world.
+        var entityDispatcher = minecraft.getEntityRenderDispatcher();
+        for (UUID entityId : replica.entities()) {
+            Entity sourceEntity = level.getEntity(entityId);
+            if (sourceEntity == null || sourceEntity.isRemoved()) {
+                continue;
+            }
+
+            var renderState = entityDispatcher.extractEntity(sourceEntity, 0.0F);
+            entityDispatcher.submit(
+                    renderState,
+                    camera,
+                    sourceEntity.getX() - anchor.getX(),
+                    sourceEntity.getY() - anchor.getY(),
+                    sourceEntity.getZ() - anchor.getZ(),
+                    poseStack,
+                    collector
+            );
+        }
+
         poseStack.popPose();
     }
 }
