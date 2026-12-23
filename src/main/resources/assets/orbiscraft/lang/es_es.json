@@ -44,11 +44,11 @@
   "message.orbiscraft.ship.travel.empty": "No hay ningún viaje de nave guardado para recuperar.",
   "message.orbiscraft.ship.travel.status": "Registro de viaje: fase %1$s | origen %2$s en [%3$s] | destino %4$s en [%5$s] | transcurrido %6$s/%7$s segundos (%8$s%%).",
   "message.orbiscraft.ship.travel.resumed": "Viaje guardado recuperado: destino %1$s, transcurrido %2$s/%3$s segundos (%4$s%%).",
-  "message.orbiscraft.ship.travel.started": "Cinemática de viaje iniciada. Durará %1$s segundos y se reanudará después de reiniciar el servidor normalmente.",
+  "message.orbiscraft.ship.travel.started": "Viaje iniciado. La nave se trasladará de forma segura cuando termine el temporizador.",
   "message.orbiscraft.ship.travel.cleared": "Se borró el registro del viaje guardado.",
   "message.orbiscraft.ship.travel.no_anchor": "La posición de origen debe contener una Plataforma de lanzamiento.",
   "message.orbiscraft.ship.travel.already_active": "Ya hay un registro de viaje activo. Consulta su estado o bórralo primero.",
-  "message.orbiscraft.ship.travel.destination_clear": "Zona de aterrizaje despejada: se comprobaron %1$s bloques, %2$s bloques de entidad y %3$s entidades. No se forzó la carga de chunks.",
+  "message.orbiscraft.ship.travel.destination_clear": "Zona de aterrizaje despejada: se comprobaron %1$s bloques, %2$s bloques de entidad y %3$s entidades. El destino usa únicamente tickets temporales de carga.",
   "message.orbiscraft.ship.travel.no_seat": "La nave conectada debe contener un Asiento de piloto.",
   "message.orbiscraft.ship.travel.destination_unloaded": "Se canceló la comprobación: uno o más chunks del origen o del destino no están cargados. No se forzó la carga de chunks.",
   "message.orbiscraft.ship.travel.ship_too_large": "Se canceló la comprobación: la nave supera el límite de seguridad de 4.096 bloques conectados.",
@@ -97,5 +97,10 @@
   "message.orbiscraft.ship.ascent.status": "Despegue guardado: %1$s/%2$s segundos (%3$s%%) | origen %4$s en %5$s.",
   "message.orbiscraft.ship.ascent.materialization_recovered": "Se recuperó el traslado de la nave de forma segura y se liberó la ubicación de origen.",
   "hud.orbiscraft.ship.travel.destination": "VIAJE A %1$s",
-  "hud.orbiscraft.ship.travel.remaining": "TIEMPO RESTANTE: %1$s"
+  "hud.orbiscraft.ship.travel.remaining": "TIEMPO RESTANTE: %1$s",
+  "message.orbiscraft.ship.travel.same_dimension": "El origen y el destino deben ser dimensiones diferentes.",
+  "message.orbiscraft.ship.travel.materializing": "Terminó el temporizador. Preparando el destino y trasladando la nave...",
+  "message.orbiscraft.ship.travel.transfer_failed": "Se canceló el traslado; la nave original se conservó en su dimensión de origen. Motivo: %1$s",
+  "message.orbiscraft.ship.travel.transfer_complete": "Nave trasladada a %4$s: %1$s bloques, %2$s bloques de entidad y %3$s entidades no jugador. Por ahora, los jugadores permanecen en la dimensión de origen.",
+  "message.orbiscraft.ship.travel.transfer_generic_failure": "Un error inesperado interrumpió el traslado. La nave original se conservó."
 }
