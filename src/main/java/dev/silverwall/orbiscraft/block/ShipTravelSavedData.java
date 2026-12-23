@@ -1,8 +1,11 @@
 package dev.silverwall.orbiscraft.block;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import com.mojang.serialization.Codec;
@@ -11,6 +14,7 @@ import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.network.ShipTravelPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -21,6 +25,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -35,6 +40,39 @@ public final class ShipTravelSavedData extends SavedData {
     private static final TicketType LANDING_TRANSFER_TICKET =
             new TicketType(12000L, TicketType.FLAG_LOADING);
 
+    private static final Codec<UUID> UUID_CODEC = Codec.STRING.xmap(
+            UUID::fromString,
+            UUID::toString
+    );
+
+    private static final Codec<ShipPlayerTransfer.Snapshot> PLAYER_SNAPSHOT_CODEC =
+            RecordCodecBuilder.create(instance -> instance.group(
+                    UUID_CODEC.fieldOf("player_id").forGetter(ShipPlayerTransfer.Snapshot::playerId),
+                    Codec.DOUBLE.fieldOf("relative_x").forGetter(snapshot -> snapshot.relativePosition().x),
+                    Codec.DOUBLE.fieldOf("relative_y").forGetter(snapshot -> snapshot.relativePosition().y),
+                    Codec.DOUBLE.fieldOf("relative_z").forGetter(snapshot -> snapshot.relativePosition().z),
+                    Codec.DOUBLE.fieldOf("velocity_x").forGetter(snapshot -> snapshot.velocity().x),
+                    Codec.DOUBLE.fieldOf("velocity_y").forGetter(snapshot -> snapshot.velocity().y),
+                    Codec.DOUBLE.fieldOf("velocity_z").forGetter(snapshot -> snapshot.velocity().z),
+                    Codec.FLOAT.fieldOf("yaw").forGetter(ShipPlayerTransfer.Snapshot::yaw),
+                    Codec.FLOAT.fieldOf("pitch").forGetter(ShipPlayerTransfer.Snapshot::pitch),
+                    Codec.BOOL.fieldOf("on_ground").forGetter(ShipPlayerTransfer.Snapshot::onGround),
+                    Codec.DOUBLE.fieldOf("fall_distance").forGetter(ShipPlayerTransfer.Snapshot::fallDistance),
+                    Codec.STRING.optionalFieldOf("vehicle_id", "")
+                            .forGetter(snapshot -> snapshot.vehicleId() == null ? "" : snapshot.vehicleId().toString())
+            ).apply(instance, (playerId, rx, ry, rz, vx, vy, vz, yaw, pitch, onGround, fallDistance, vehicleId) ->
+                    new ShipPlayerTransfer.Snapshot(
+                            playerId,
+                            new Vec3(rx, ry, rz),
+                            new Vec3(vx, vy, vz),
+                            yaw,
+                            pitch,
+                            onGround,
+                            fallDistance,
+                            vehicleId.isBlank() ? null : UUID.fromString(vehicleId)
+                    )
+            ));
+
     private static final Codec<ShipTravelSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("has_record", false).forGetter(data -> data.hasRecord),
             Codec.BOOL.optionalFieldOf("active", false).forGetter(data -> data.active),
@@ -45,7 +83,16 @@ public final class ShipTravelSavedData extends SavedData {
             BlockPos.CODEC.optionalFieldOf("destination_anchor", BlockPos.ZERO).forGetter(data -> data.destinationAnchor),
             Codec.LONG.optionalFieldOf("start_game_time", 0L).forGetter(data -> data.startGameTime),
             Codec.LONG.optionalFieldOf("elapsed_ticks", 0L).forGetter(data -> data.elapsedTicks),
-            Codec.LONG.optionalFieldOf("duration_ticks", 0L).forGetter(data -> data.durationTicks)
+            Codec.LONG.optionalFieldOf("duration_ticks", 0L).forGetter(data -> data.durationTicks),
+            PLAYER_SNAPSHOT_CODEC.listOf().optionalFieldOf("player_snapshots", List.of())
+                    .forGetter(data -> data.playerSnapshots),
+            PLAYER_SNAPSHOT_CODEC.listOf().optionalFieldOf("pending_player_snapshots", List.of())
+                    .forGetter(data -> data.pendingPlayerSnapshots),
+            UUID_CODEC.listOf().optionalFieldOf("source_entity_ids", List.of())
+                    .forGetter(data -> data.sourceEntityIds),
+            UUID_CODEC.listOf().optionalFieldOf("destination_entity_ids", List.of())
+                    .forGetter(data -> data.destinationEntityIds),
+            Codec.LONG.optionalFieldOf("completed_trips", 0L).forGetter(data -> data.completedTrips)
     ).apply(instance, ShipTravelSavedData::new));
 
     private static final SavedDataType<ShipTravelSavedData> TYPE = new SavedDataType<>(
@@ -65,6 +112,13 @@ public final class ShipTravelSavedData extends SavedData {
     private long startGameTime;
     private long elapsedTicks;
     private long durationTicks;
+    private List<ShipPlayerTransfer.Snapshot> playerSnapshots = List.of();
+    private List<ShipPlayerTransfer.Snapshot> pendingPlayerSnapshots = List.of();
+    private List<UUID> sourceEntityIds = List.of();
+    private List<UUID> destinationEntityIds = List.of();
+    private long completedTrips;
+    private final Set<UUID> pendingTransfersInFlight = new HashSet<>();
+    private long lastPendingRetryTick = Long.MIN_VALUE;
     private long lastCheckpointSecond;
     private long lastBroadcastSecond = Long.MIN_VALUE;
     private boolean transferPending;
@@ -73,7 +127,8 @@ public final class ShipTravelSavedData extends SavedData {
     private List<ChunkPos> pendingTicketedChunks = List.of();
 
     public ShipTravelSavedData() {
-        this(false, false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO, 0L, 0L, 0L);
+        this(false, false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO,
+                0L, 0L, 0L, List.of(), List.of(), List.of(), List.of(), 0L);
     }
 
     private ShipTravelSavedData(
@@ -86,7 +141,12 @@ public final class ShipTravelSavedData extends SavedData {
             BlockPos destinationAnchor,
             long startGameTime,
             long elapsedTicks,
-            long durationTicks
+            long durationTicks,
+            List<ShipPlayerTransfer.Snapshot> playerSnapshots,
+            List<ShipPlayerTransfer.Snapshot> pendingPlayerSnapshots,
+            List<UUID> sourceEntityIds,
+            List<UUID> destinationEntityIds,
+            long completedTrips
     ) {
         this.hasRecord = hasRecord;
         this.active = active;
@@ -98,6 +158,11 @@ public final class ShipTravelSavedData extends SavedData {
         this.startGameTime = startGameTime;
         this.elapsedTicks = Math.max(0L, elapsedTicks);
         this.durationTicks = Math.max(0L, durationTicks);
+        this.playerSnapshots = List.copyOf(playerSnapshots);
+        this.pendingPlayerSnapshots = List.copyOf(pendingPlayerSnapshots);
+        this.sourceEntityIds = List.copyOf(sourceEntityIds);
+        this.destinationEntityIds = List.copyOf(destinationEntityIds);
+        this.completedTrips = Math.max(0L, completedTrips);
         this.lastCheckpointSecond = this.elapsedTicks / 20L;
     }
 
