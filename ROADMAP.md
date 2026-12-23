@@ -246,7 +246,7 @@ ci.cancel();
 - **4.8** Viaje de unos 60 segundos:
   - ~~El servidor guarda inicio y duración del trayecto y sincroniza el estado con todos los jugadores de la dimensión de origen; al reconectar o reiniciar se restaura el progreso guardado.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
   - ~~Mostrar el destino y el tiempo restante en un HUD compartido, actualizado desde el reloj autoritativo del servidor.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
-  - ~~Animar el cielo sin mover la nave: la Tierra se aleja y baja de tamaño; la Luna desciende y crece hasta quedar debajo de la nave.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
+  - ~~Animar el cielo sin mover la nave: la Tierra comienza grande debajo de la nave y se aleja descendiendo y reduciéndose; la Luna permanece fija durante todo el trayecto.~~ Implementado; ajuste visual `0.16.1+26.4`, con build y CI pendientes de esta corrección.
   - ~~Al completar o limpiar el viaje, retirar el HUD y restaurar las posiciones originales de los astros.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
   - Validación manual pendiente: viaje de 60 segundos, sincronización multijugador, reconexión/reinicio a mitad del viaje, finalización y limpieza.
   - Integración en `main`: commit `f29f9a9`; `./gradlew build` y CI aprobadas en la ejecución #271. La validación manual continúa pendiente.
