@@ -18,18 +18,24 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 
 /**
- * Controls the temporary visual-only ship replica and its synchronized ascent.
- * No source-world blocks, inventories, or entities are moved in this phase.
+ * Controls the visual ship replica and its synchronized ascent.
+ *
+ * An ascent record is persisted before the animation starts. Since the live
+ * ship is not modified until the final materialization tick, a restart can
+ * safely rebuild the replica from the original structure.
  */
 public final class ShipReplicaController {
     private static final Map<MinecraftServer, ShipReplicaPayload> ACTIVE = new WeakHashMap<>();
     private static final Map<MinecraftServer, List<BlockPos>> ASCENT_THRUSTERS = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Long> NEXT_RECOVERY_ATTEMPT = new WeakHashMap<>();
+    private static final long RECOVERY_RETRY_INTERVAL_TICKS = 20L;
 
     private ShipReplicaController() {
     }
 
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            restorePersistedAscent(server);
             ShipReplicaPayload payload = ACTIVE.get(server);
             if (payload != null) {
                 sendIfSupported(handler.getPlayer(), payload);
@@ -39,6 +45,8 @@ public final class ShipReplicaController {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ACTIVE.remove(server);
             ASCENT_THRUSTERS.remove(server);
+            NEXT_RECOVERY_ATTEMPT.remove(server);
+            // Deliberately do not clear ShipAscentSavedData: it is the restart journal.
         });
     }
 
@@ -64,14 +72,17 @@ public final class ShipReplicaController {
         );
 
         MinecraftServer server = sourceLevel.getServer();
+        if (ShipAscentSavedData.get(server).isActive()) {
+            return -1;
+        }
         ACTIVE.put(server, payload);
         ASCENT_THRUSTERS.remove(server);
         return broadcast(server, payload);
     }
 
     /**
-     * Starts one server-clocked visual ascent. All clients use the same source
-     * world game time, duration, and height, so the grouped replica stays in sync.
+     * Starts one server-clocked visual ascent and persists its restart journal
+     * before exposing the animation to clients.
      */
     public static int startAscent(
             ServerLevel sourceLevel,
@@ -80,14 +91,54 @@ public final class ShipReplicaController {
             List<UUID> capturedEntities,
             List<BlockPos> thrusters,
             int durationTicks,
-            int ascentHeight
+            int ascentHeight,
+            String shipFingerprint
     ) {
         MinecraftServer server = sourceLevel.getServer();
-        if (ACTIVE.containsKey(server) || capturedBlocks.isEmpty() || thrusters.isEmpty()
-                || durationTicks < 20 || ascentHeight <= 0) {
+        ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
+        if (ACTIVE.containsKey(server) || savedData.isActive()
+                || capturedBlocks.isEmpty() || thrusters.isEmpty()
+                || durationTicks < 20 || ascentHeight <= 0
+                || shipFingerprint == null || shipFingerprint.isBlank()) {
             return -1;
         }
 
+        long startGameTime = sourceLevel.getGameTime();
+        if (!savedData.begin(
+                sourceLevel.dimension().identifier().toString(),
+                sourceAnchor,
+                startGameTime,
+                durationTicks,
+                ascentHeight,
+                shipFingerprint
+        )) {
+            return -1;
+        }
+
+        return activateAscent(
+                server,
+                sourceLevel,
+                sourceAnchor,
+                capturedBlocks,
+                capturedEntities,
+                thrusters,
+                startGameTime,
+                durationTicks,
+                ascentHeight
+        );
+    }
+
+    private static int activateAscent(
+            MinecraftServer server,
+            ServerLevel sourceLevel,
+            BlockPos sourceAnchor,
+            List<ShipBlueprint.ReplicaBlock> capturedBlocks,
+            List<UUID> capturedEntities,
+            List<BlockPos> thrusters,
+            long startGameTime,
+            int durationTicks,
+            int ascentHeight
+    ) {
         List<ShipReplicaPayload.BlockEntry> entries = capturedBlocks.stream()
                 .map(block -> new ShipReplicaPayload.BlockEntry(block.relativePos(), block.state()))
                 .toList();
@@ -98,35 +149,45 @@ public final class ShipReplicaController {
                 entries,
                 capturedEntities,
                 true,
-                sourceLevel.getGameTime(),
+                startGameTime,
                 durationTicks,
                 ascentHeight
         );
 
         ACTIVE.put(server, payload);
         ASCENT_THRUSTERS.put(server, thrusters.stream().map(BlockPos::immutable).toList());
+        NEXT_RECOVERY_ATTEMPT.remove(server);
         return broadcast(server, payload);
     }
 
     public static boolean stop(MinecraftServer server) {
         ShipReplicaPayload previous = ACTIVE.remove(server);
         ASCENT_THRUSTERS.remove(server);
-        if (previous == null) {
+        NEXT_RECOVERY_ATTEMPT.remove(server);
+
+        ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
+        boolean hadSavedAscent = savedData.isActive();
+        String dimension = previous != null
+                ? previous.dimension()
+                : savedData.sourceDimension();
+        BlockPos anchor = previous != null ? previous.anchor() : savedData.sourceAnchor();
+        savedData.clear();
+
+        if (previous == null && !hadSavedAscent) {
             return false;
         }
 
-        ShipReplicaPayload stopped = new ShipReplicaPayload(
+        broadcast(server, new ShipReplicaPayload(
                 false,
-                previous.dimension(),
-                previous.anchor(),
+                dimension,
+                anchor,
                 List.of(),
                 List.of(),
                 false,
                 0L,
                 0,
                 0.0
-        );
-        broadcast(server, stopped);
+        ));
         return true;
     }
 
@@ -142,18 +203,16 @@ public final class ShipReplicaController {
 
     private static void tickAscent(MinecraftServer server) {
         ShipReplicaPayload payload = ACTIVE.get(server);
+        if (payload == null || !payload.ascentActive()) {
+            restorePersistedAscent(server);
+            payload = ACTIVE.get(server);
+        }
         List<BlockPos> thrusters = ASCENT_THRUSTERS.get(server);
         if (payload == null || !payload.ascentActive() || thrusters == null) {
             return;
         }
 
-        ServerLevel sourceLevel = null;
-        for (ServerLevel candidate : server.getAllLevels()) {
-            if (candidate.dimension().identifier().toString().equals(payload.dimension())) {
-                sourceLevel = candidate;
-                break;
-            }
-        }
+        ServerLevel sourceLevel = findLevel(server, payload.dimension());
         if (sourceLevel == null) {
             return;
         }
@@ -169,6 +228,14 @@ public final class ShipReplicaController {
                     payload.anchor(),
                     (int) Math.round(payload.ascentHeight())
             );
+
+            // Source chunks may have unloaded while no player was nearby. Keep
+            // the journal and retry instead of treating that as a failed move.
+            if (moved.failure() == ShipBlueprint.Failure.UNLOADED_CHUNK
+                    || moved.failure() == ShipBlueprint.Failure.SOURCE_UNLOADED_CHUNK) {
+                return;
+            }
+
             stop(server);
             if (moved.success()) {
                 server.getPlayerList().broadcastSystemMessage(
@@ -226,6 +293,137 @@ public final class ShipReplicaController {
             sourceLevel.sendParticles(ParticleTypes.SMOKE, x, y - 0.12, z,
                     3, 0.10, 0.12, 0.10, 0.008);
         }
+    }
+
+    /**
+     * Rebuilds the client snapshot only when the source structure still exactly
+     * matches the saved fingerprint and the final landing area remains valid.
+     * Unloaded chunks are retried later without being force-loaded.
+     */
+    private static boolean restorePersistedAscent(MinecraftServer server) {
+        ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
+        if (!savedData.isActive()) {
+            return false;
+        }
+
+        ShipReplicaPayload current = ACTIVE.get(server);
+        if (current != null && current.ascentActive()) {
+            return true;
+        }
+
+        long now = server.overworld().getGameTime();
+        Long nextAttempt = NEXT_RECOVERY_ATTEMPT.get(server);
+        if (nextAttempt != null && now < nextAttempt) {
+            return false;
+        }
+        NEXT_RECOVERY_ATTEMPT.put(server, now + RECOVERY_RETRY_INTERVAL_TICKS);
+
+        ServerLevel sourceLevel = findLevel(server, savedData.sourceDimension());
+        if (sourceLevel == null) {
+            return false;
+        }
+
+        ShipBlueprint.ReplicaPlan replicaPlan =
+                ShipBlueprint.prepareReplica(sourceLevel, savedData.sourceAnchor());
+        if (!replicaPlan.success()) {
+            if (isUnloaded(replicaPlan.failure())) {
+                return false;
+            }
+            abortRecoveredAscent(server, null);
+            return false;
+        }
+
+        if (!savedData.shipFingerprint().equals(replicaPlan.fingerprint())) {
+            abortRecoveredAscent(server, "message.orbiscraft.ship.ascent.recovery_changed");
+            return false;
+        }
+
+        ShipBlueprint.LaunchPlan launchPlan =
+                ShipBlueprint.prepareLaunch(sourceLevel, savedData.sourceAnchor());
+        if (!launchPlan.success()) {
+            if (isUnloaded(launchPlan.failure())) {
+                return false;
+            }
+            abortRecoveredAscent(server, null);
+            return false;
+        }
+
+        ShipBlueprint.Failure destinationFailure = ShipBlueprint.validateVerticalMove(
+                sourceLevel,
+                savedData.sourceAnchor(),
+                savedData.ascentHeight()
+        );
+        if (destinationFailure != ShipBlueprint.Failure.NONE) {
+            if (isUnloaded(destinationFailure)) {
+                return false;
+            }
+            String reasonKey = switch (destinationFailure) {
+                case TARGET_OCCUPIED -> "message.orbiscraft.ship.ascent.destination_occupied";
+                case TARGET_OUT_OF_BOUNDS, ENTITY_OUT_OF_BOUNDS ->
+                        "message.orbiscraft.ship.ascent.destination_out_of_bounds";
+                default -> "message.orbiscraft.ship.ascent.transfer_failed";
+            };
+            abortRecoveredAscent(server, reasonKey);
+            return false;
+        }
+
+        activateAscent(
+                server,
+                sourceLevel,
+                savedData.sourceAnchor(),
+                replicaPlan.blocks(),
+                replicaPlan.entities(),
+                launchPlan.thrusterPositions(),
+                savedData.startGameTime(),
+                savedData.durationTicks(),
+                savedData.ascentHeight()
+        );
+
+        long elapsed = Math.max(0L, sourceLevel.getGameTime() - savedData.startGameTime());
+        int progress = savedData.durationTicks() <= 0 ? 0
+                : (int) Math.min(100L, elapsed * 100L / savedData.durationTicks());
+        server.getPlayerList().broadcastSystemMessage(
+                Component.translatable(
+                        "message.orbiscraft.ship.ascent.recovery_resumed",
+                        elapsed / 20L,
+                        savedData.durationTicks() / 20L,
+                        progress
+                ),
+                false
+        );
+        return true;
+    }
+
+    private static void abortRecoveredAscent(MinecraftServer server, String reasonKey) {
+        stop(server);
+        if (reasonKey == null) {
+            server.getPlayerList().broadcastSystemMessage(
+                    Component.translatable("message.orbiscraft.ship.ascent.recovery_aborted"),
+                    false
+            );
+        } else {
+            server.getPlayerList().broadcastSystemMessage(
+                    Component.translatable(
+                            "message.orbiscraft.ship.ascent.recovery_aborted_reason",
+                            Component.translatable(reasonKey)
+                    ),
+                    false
+            );
+        }
+    }
+
+    private static boolean isUnloaded(ShipBlueprint.Failure failure) {
+        return failure == ShipBlueprint.Failure.UNLOADED_CHUNK
+                || failure == ShipBlueprint.Failure.SOURCE_UNLOADED_CHUNK;
+    }
+
+    private static ServerLevel findLevel(MinecraftServer server, String dimension) {
+        for (ServerLevel candidate : server.getAllLevels()) {
+            if (candidate.dimension().identifier().toString().equals(dimension)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private static boolean sendIfSupported(ServerPlayer player, ShipReplicaPayload payload) {

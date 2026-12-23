@@ -88,7 +88,10 @@
   "message.orbiscraft.ship.ascent.entity_failed": "No se pudo restaurar una entidad de la nave. Se conservó la nave original.",
   "message.orbiscraft.ship.ascent.transfer_failed": "No se pudo mover la nave con seguridad: %1$s. La nave original permanece en su posición de lanzamiento.",
   "message.orbiscraft.ship.ascent.completed": "Despegue completado: se movieron %1$s bloques, se restauraron %2$s bloques de entidad y se trasladaron %3$s entidades a la altura final.",
-
   "message.orbiscraft.ship.ascent.stopped": "Se detuvo el despegue cinematográfico y la nave original vuelve a ser visible.",
-  "message.orbiscraft.ship.ascent.not_active": "No hay ninguna réplica o despegue activo para detener."
+  "message.orbiscraft.ship.ascent.not_active": "No hay ninguna réplica o despegue activo para detener.",
+  "message.orbiscraft.ship.ascent.recovery_resumed": "Se reanudó el despegue guardado: %1$s/%2$s segundos transcurridos (%3$s%%). La nave original permanece intacta hasta aterrizar.",
+  "message.orbiscraft.ship.ascent.recovery_changed": "Se canceló el despegue guardado: la nave ya no coincide con la copia guardada. La nave de origen no se modificó.",
+  "message.orbiscraft.ship.ascent.recovery_aborted": "No se pudo reanudar el despegue guardado con seguridad. La nave original no se modificó.",
+  "message.orbiscraft.ship.ascent.recovery_aborted_reason": "Se canceló el despegue guardado porque no se pudo reanudar con seguridad: %1$s. La nave original no se modificó."
 }

@@ -88,7 +88,10 @@
   "message.orbiscraft.ship.ascent.entity_failed": "A ship entity could not be restored. The original ship was kept.",
   "message.orbiscraft.ship.ascent.transfer_failed": "The ship could not be moved safely: %1$s. The original ship remains at its launch position.",
   "message.orbiscraft.ship.ascent.completed": "Ascent complete: moved %1$s blocks, restored %2$s block entities and moved %3$s entities to the final altitude.",
-
   "message.orbiscraft.ship.ascent.stopped": "The cinematic ascent was stopped and the source ship is visible again.",
-  "message.orbiscraft.ship.ascent.not_active": "There is no active ship replica or ascent to stop."
+  "message.orbiscraft.ship.ascent.not_active": "There is no active ship replica or ascent to stop.",
+  "message.orbiscraft.ship.ascent.recovery_resumed": "Saved ascent resumed: %1$s/%2$s seconds elapsed (%3$s%%). The original ship is still intact until landing.",
+  "message.orbiscraft.ship.ascent.recovery_changed": "Saved ascent cancelled: the ship no longer matches its saved snapshot. The source ship was left untouched.",
+  "message.orbiscraft.ship.ascent.recovery_aborted": "Saved ascent could not be resumed safely. The original ship was left untouched.",
+  "message.orbiscraft.ship.ascent.recovery_aborted_reason": "Saved ascent cancelled because it could not be resumed safely: %1$s. The original ship was left untouched."
 }

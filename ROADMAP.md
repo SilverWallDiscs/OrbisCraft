@@ -186,7 +186,7 @@ ci.cancel();
     - ~~Eliminar los bloques y entidades de origen únicamente después de confirmar que toda la copia final se restauró correctamente.~~
     - ~~Si falla la colocación o la restauración, retirar la copia parcial y mantener/restaurar la nave de origen; `/stop` antes del final cancela sin moverla.~~
     - ~~**Corrección 0.14.5:** retirar bloques con `UPDATE_CLIENTS | UPDATE_SKIP_ALL_SIDEEFFECTS`, que suprime `BlockEntity.preRemoveSideEffects`, evita drops y omite las actualizaciones intermedias de forma; aplicar los mismos flags a colocación, rollback y restauración.~~ Implementada y CI aprobada; pendiente de validar en juego que cofres, hornos, otros almacenamientos y carteles se conservan.
-    - Validación manual pendiente: la nave aparece en la altura final y el origen queda vacío; cofres e inventarios conservan su contenido; bloques orientados/puertas mantienen estados; entidades se trasladan sin duplicados; destino ocupado y cancelación no dañan la nave.
+    - ~~Validación manual completada por el usuario: la nave aparece en la altura final y el origen queda vacío; cofres e inventarios conservan su contenido; bloques orientados/puertas mantienen estados; entidades se trasladan sin duplicados; destino ocupado y cancelación no dañan la nave.~~
     - Colisión física continua mientras la nave está en vuelo (plataforma móvil real, no solo réplica visual): pendiente de una entidad de estructura móvil.
   - **4.7.5 Recuperación**: reanudar o revertir el proceso tras reinicios sin duplicar la nave.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).

@@ -354,7 +354,7 @@ public final class ShipBlueprint {
     public static ReplicaPlan prepareReplica(ServerLevel level, BlockPos sourceAnchorPos) {
         CaptureResult capture = captureFromAnchor(level, sourceAnchorPos);
         if (!capture.success()) {
-            return new ReplicaPlan(capture.failure(), 0, List.of(), List.of());
+            return new ReplicaPlan(capture.failure(), 0, List.of(), List.of(), "");
         }
 
         List<ReplicaBlock> blocks = capture.blueprint().blocks().stream()
@@ -363,7 +363,13 @@ public final class ShipBlueprint {
         List<UUID> entities = capture.blueprint().entities().stream()
                 .flatMap(entity -> entity.entityIds().stream())
                 .toList();
-        return new ReplicaPlan(Failure.NONE, blocks.size(), blocks, entities);
+        return new ReplicaPlan(
+                Failure.NONE,
+                blocks.size(),
+                blocks,
+                entities,
+                fingerprint(capture.blueprint())
+        );
     }
 
     /**
@@ -687,6 +693,51 @@ public final class ShipBlueprint {
         return result;
     }
 
+    /**
+     * Stable snapshot identity used to decide whether a persisted ascent can be
+     * resumed after a restart. It includes block states, block-entity contents,
+     * and serialized non-player entity trees, not just the visible block layout.
+     */
+    private static String fingerprint(ShipBlueprintData blueprint) {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            List<BlueprintBlock> sortedBlocks = blueprint.blocks().stream()
+                    .sorted(Comparator
+                            .comparingInt((BlueprintBlock block) -> block.relativePos().getX())
+                            .thenComparingInt(block -> block.relativePos().getY())
+                            .thenComparingInt(block -> block.relativePos().getZ()))
+                    .toList();
+
+            for (BlueprintBlock block : sortedBlocks) {
+                updateFingerprint(digest, block.relativePos().toString());
+                updateFingerprint(digest, block.state().toString());
+                updateFingerprint(digest, block.blockEntityData() == null
+                        ? ""
+                        : block.blockEntityData().toString());
+            }
+
+            List<BlueprintEntity> sortedEntities = blueprint.entities().stream()
+                    .sorted(Comparator.comparing(entity -> entity.entityIds().isEmpty()
+                            ? ""
+                            : entity.entityIds().get(0).toString()))
+                    .toList();
+            for (BlueprintEntity entity : sortedEntities) {
+                updateFingerprint(digest, entity.data().toString());
+                updateFingerprint(digest, entity.relativePositions().toString());
+                updateFingerprint(digest, entity.entityIds().toString());
+            }
+
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
+    }
+
+    private static void updateFingerprint(java.security.MessageDigest digest, String value) {
+        digest.update(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        digest.update((byte) 0);
+    }
+
     private static void rollbackBlocks(ServerLevel level, List<BlockPos> placedBlocks) {
         for (int i = placedBlocks.size() - 1; i >= 0; i--) {
             level.setBlock(
@@ -845,7 +896,8 @@ public final class ShipBlueprint {
             Failure failure,
             int connectedBlocks,
             List<ReplicaBlock> blocks,
-            List<UUID> entities
+            List<UUID> entities,
+            String fingerprint
     ) {
         public boolean success() {
             return failure == Failure.NONE && !blocks.isEmpty();

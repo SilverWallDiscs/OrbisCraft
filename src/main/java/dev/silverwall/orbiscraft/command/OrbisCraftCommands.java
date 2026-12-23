@@ -472,7 +472,8 @@ public final class OrbisCraftCommands {
                                                             replicaPlan.entities(),
                                                             launchPlan.thrusterPositions(),
                                                             durationTicks,
-                                                            height
+                                                            height,
+                                                            replicaPlan.fingerprint()
                                                     );
                                                     if (recipients < 0) {
                                                         context.getSource().sendFailure(Component.translatable(
