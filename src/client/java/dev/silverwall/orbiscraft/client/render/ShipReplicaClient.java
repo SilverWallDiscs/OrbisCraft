@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -108,6 +109,14 @@ public final class ShipReplicaClient {
             BlockPos sourcePos = replica.anchor().offset(block.relativePos());
             BlockEntity sourceBlockEntity = level.getBlockEntity(sourcePos);
             if (sourceBlockEntity == null || sourceBlockEntity.isRemoved()) {
+                continue;
+            }
+
+            // The launch-platform renderer is the entry point that submits the
+            // complete ship replica. Rendering it again from inside that same
+            // replica would recursively submit the entire ship until stack overflow.
+            // Its ordinary block model has already been submitted above.
+            if (sourceBlockEntity instanceof LaunchPlatformBlockEntity) {
                 continue;
             }
 
