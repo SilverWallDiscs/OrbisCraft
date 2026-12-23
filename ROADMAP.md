@@ -277,7 +277,7 @@ ci.cancel();
     - ~~Mostrar un fundido de transición mientras se materializa y guarda la nave en el destino, sin bloquear la vista con un estado permanente.~~ Implementado.
     - ~~Mostrar una pantalla de llegada solo a los jugadores trasladados y una pantalla de fallo a quienes permanecen en origen; sincronizar estados terminales sin afectar a otros jugadores en la dimensión destino.~~ Implementado.
     - ~~Conservar la cámara del jugador y restaurar la entidad de cámara si otra ruta la reemplaza; retirar la capa cinematográfica al llegar, fallar, limpiar o desconectar.~~ Implementado.
-    - Build y CI de `0.19.0+26.4` pendientes de aprobación; validación manual del usuario pendiente.
+    - ~~`./gradlew build` y CI aprobadas en push #430 (Java 25); artefacto `orbiscraft-0.19.0-26.4` generado.~~ Validación manual del usuario pendiente.
   - **4.9.4 Recuperación y estabilidad:** reanudar viajes al reiniciar sin duplicar bloques, inventarios, entidades ni jugadores; validar diez viajes consecutivos entre los dos destinos fijos.
 
 Para probar esta fase basta con dos destinos fijos: el planeta inicial y una luna. El mapa completo llega en la fase 5.
