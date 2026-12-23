@@ -16,6 +16,7 @@ import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.client.ShipTravelClient;
+import dev.silverwall.orbiscraft.client.SpaceMoveClient;
 import dev.silverwall.orbiscraft.registry.ModDimensions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
@@ -226,13 +227,11 @@ public final class SpaceSkyboxRenderer {
         renderPass.setVertexBuffer(0, vertexBuffer.slice());
         renderPass.setIndexBuffer(indexBuffer, indexType);
         Minecraft minecraft = Minecraft.getInstance();
-        float travelProgress = ShipTravelClient.progress(
-                minecraft,
-                minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false)
-        );
+        float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float travelProgress = ShipTravelClient.progress(minecraft, partialTick);
         for (int body = 0; body < CELESTIAL_BODY_COUNT; body++) {
             TextureHandle texture = CELESTIAL_TEXTURES[body];
-            Matrix4f bodyModelView = celestialModelView(skyModelView, body, travelProgress);
+            Matrix4f bodyModelView = celestialModelView(skyModelView, body, travelProgress, partialTick);
             GpuBufferSlice bodyTransforms = RenderSystem.getDynamicUniforms().writeTransform(
                     bodyModelView,
                     WHITE,
@@ -253,32 +252,74 @@ public final class SpaceSkyboxRenderer {
      * Earth moves: it starts large below the ship and gradually drops out of
      * view while receding. The Moon and Sun remain fixed throughout the journey.
      */
-    private static Matrix4f celestialModelView(Matrix4f skyModelView, int bodyIndex, float progress) {
+    /**
+     * Applies the live server-controlled pose to a celestial billboard. The
+     * travel cinematic is an extra Earth-only offset layered over the chosen
+     * base pose; normal command tuning remains visible outside that journey.
+     */
+    private static Matrix4f celestialModelView(
+            Matrix4f skyModelView,
+            int bodyIndex,
+            float travelProgress,
+            float partialTick
+    ) {
+        CelestialBody body = CELESTIAL_BODIES[bodyIndex];
         Matrix4f transform = new Matrix4f(skyModelView);
-        if (bodyIndex != 1 || progress <= 0.0F) {
-            return transform;
+        SpaceMoveClient.Pose configured = SpaceMoveClient.pose(body.name(), partialTick);
+
+        float yaw;
+        float pitch;
+        float size;
+        float spin;
+        if (configured == null) {
+            Vector3f bakedDirection = new Vector3f(body.direction()).normalize();
+            yaw = (float) Math.toDegrees(Math.atan2(-bakedDirection.x, bakedDirection.z));
+            pitch = (float) Math.toDegrees(Math.asin(-bakedDirection.y));
+            size = body.halfSize();
+            spin = 0.0F;
+        } else {
+            yaw = configured.yaw();
+            pitch = configured.pitch();
+            size = configured.size();
+            spin = configured.spin();
         }
 
-        float easedProgress = progress * progress * (3.0F - 2.0F * progress);
-        CelestialBody earth = CELESTIAL_BODIES[bodyIndex];
-        Vector3f sourceDirection = new Vector3f(earth.direction()).normalize();
-        Vector3f targetDirection = new Vector3f(-0.08F, -0.995F, 0.04F).normalize();
-        Vector3f direction = new Vector3f(
-                sourceDirection.x + (targetDirection.x - sourceDirection.x) * easedProgress,
-                sourceDirection.y + (targetDirection.y - sourceDirection.y) * easedProgress,
-                sourceDirection.z + (targetDirection.z - sourceDirection.z) * easedProgress
-        ).normalize();
+        Vector3f sourceDirection = new Vector3f(body.direction()).normalize();
+        Vector3f direction = directionFromYawPitch(yaw, pitch);
 
-        float scale = 1.0F - 0.90F * easedProgress;
+        if (bodyIndex == 1 && travelProgress > 0.0F) {
+            float easedProgress = travelProgress * travelProgress * (3.0F - 2.0F * travelProgress);
+            Vector3f travelTarget = new Vector3f(-0.08F, -0.995F, 0.04F).normalize();
+            direction = new Vector3f(
+                    direction.x + (travelTarget.x - direction.x) * easedProgress,
+                    direction.y + (travelTarget.y - direction.y) * easedProgress,
+                    direction.z + (travelTarget.z - direction.z) * easedProgress
+            ).normalize();
+            size *= 1.0F - 0.90F * easedProgress;
+        }
+
         Vector3f sourceCenter = new Vector3f(sourceDirection).mul(CELESTIAL_DISTANCE);
         Vector3f targetCenter = new Vector3f(direction).mul(CELESTIAL_DISTANCE);
         Quaternionf rotation = new Quaternionf().rotationTo(sourceDirection, direction);
+        float scale = size / body.halfSize();
 
         return transform
                 .translate(targetCenter.x, targetCenter.y, targetCenter.z)
                 .rotate(rotation)
+                .rotateZ((float) Math.toRadians(spin))
                 .scale(scale)
                 .translate(-sourceCenter.x, -sourceCenter.y, -sourceCenter.z);
+    }
+
+    private static Vector3f directionFromYawPitch(float yawDegrees, float pitchDegrees) {
+        float yaw = (float) Math.toRadians(yawDegrees);
+        float pitch = (float) Math.toRadians(pitchDegrees);
+        float horizontal = (float) Math.cos(pitch);
+        return new Vector3f(
+                -(float) Math.sin(yaw) * horizontal,
+                -(float) Math.sin(pitch),
+                (float) Math.cos(yaw) * horizontal
+        ).normalize();
     }
 
     public static void close() {
