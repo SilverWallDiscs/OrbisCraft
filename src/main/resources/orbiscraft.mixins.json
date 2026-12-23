@@ -4,7 +4,8 @@
   "mixins": [
     "LevelMixin",
     "ItemStackMixin",
-    "ShipCollisionMixin"
+    "ShipCollisionMixin",
+    "ShipSourceCollisionMixin"
   ],
   "client": [
     "SpaceSkyRendererMixin",
