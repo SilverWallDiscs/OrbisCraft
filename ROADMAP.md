@@ -249,6 +249,7 @@ ci.cancel();
   - ~~Animar el cielo sin mover la nave: la Tierra se aleja y baja de tamaño; la Luna desciende y crece hasta quedar debajo de la nave.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
   - ~~Al completar o limpiar el viaje, retirar el HUD y restaurar las posiciones originales de los astros.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
   - Validación manual pendiente: viaje de 60 segundos, sincronización multijugador, reconexión/reinicio a mitad del viaje, finalización y limpieza.
+  - Integración en `main`: commit `f29f9a9`; `./gradlew build` y CI aprobadas en la ejecución #271. La validación manual continúa pendiente.
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
 El código de cambio de dimensión anterior es un esquema todavía no integrado. Primero hay que probar la transferencia segura a los dos destinos fijos antes de añadir las cinemáticas.
