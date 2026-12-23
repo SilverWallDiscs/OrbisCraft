@@ -126,9 +126,16 @@ public final class SpaceSkyboxRenderer {
      * Called from LevelRenderer.addSkyPass, before the sky RenderPass is opened.
      * Geometry uploads, index-buffer resizing and lazy texture lookups happen here.
      */
+    /** Returns true in the space dimension or during a trip in its source dimension. */
+    public static boolean shouldRenderInCurrentLevel(Minecraft minecraft) {
+        return minecraft.level != null
+                && (minecraft.level.dimension().equals(ModDimensions.SPACE)
+                || ShipTravelClient.isActiveInCurrentDimension(minecraft));
+    }
+
     public static void prepareBeforeSkyPass() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || !minecraft.level.dimension().equals(ModDimensions.SPACE)) {
+        if (!shouldRenderInCurrentLevel(minecraft)) {
             return;
         }
 
