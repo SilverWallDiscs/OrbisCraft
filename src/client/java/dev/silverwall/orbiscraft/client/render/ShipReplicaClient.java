@@ -1,5 +1,6 @@
 package dev.silverwall.orbiscraft.client.render;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -40,6 +41,11 @@ public final class ShipReplicaClient {
     }
 
     public static void register() {
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (client.player != null && client.level != null && !client.isPaused()) {
+                ShipCollisionManager.carryClientPlayer(client.player, client.level);
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(ShipReplicaPayload.TYPE, (payload, context) ->
                 Minecraft.getInstance().execute(() -> applyReplica(Minecraft.getInstance(), payload))
         );

@@ -29,6 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class ShipCollisionManager {
     private static final Map<MinecraftServer, ServerShip> SERVER_SHIPS = new WeakHashMap<>();
     private static volatile ShipReplicaPayload CLIENT_SHIP;
+    private static double lastClientLift;
 
     private ShipCollisionManager() {
     }
@@ -67,6 +68,48 @@ public final class ShipCollisionManager {
         CLIENT_SHIP = payload != null && payload.active() && payload.ascentActive()
                 ? payload
                 : null;
+        lastClientLift = CLIENT_SHIP == null ? 0.0
+                : -1.0; // se inicializa en el primer tick del cliente
+    }
+
+    /**
+     * Carries the local player. Player movement is owned by the client, so this
+     * must run there, before the player's physics tick.
+     */
+    public static void carryClientPlayer(Entity player, Level level) {
+        ShipReplicaPayload payload = CLIENT_SHIP;
+        if (payload == null
+                || !payload.dimension().equals(level.dimension().identifier().toString())) {
+            return;
+        }
+        double lift = liftAt(payload, level.getGameTime() - payload.ascentStartGameTime());
+        double previous = lastClientLift < 0.0 ? lift : lastClientLift;
+        lastClientLift = lift;
+        double delta = lift - previous;
+        if (Math.abs(delta) <= 1.0E-9 || player.getVehicle() != null || player.isSpectator()) {
+            return;
+        }
+
+        AABB box = player.getBoundingBox();
+        for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
+            var pos = payload.anchor().offset(block.relativePos());
+            VoxelShape shape = block.state().getCollisionShape(level, pos, CollisionContext.of(player));
+            if (shape.isEmpty()) {
+                continue;
+            }
+            AABB surface = shape.bounds().move(pos.getX(), pos.getY() + previous, pos.getZ());
+            double gap = box.minY - surface.maxY;
+            if (gap >= -0.6 && gap <= 2.5
+                    && surface.maxX > box.minX && surface.minX < box.maxX
+                    && surface.maxZ > box.minZ && surface.minZ < box.maxZ) {
+                player.setPos(player.getX(), player.getY() + delta, player.getZ());
+                var velocity = player.getDeltaMovement();
+                if (velocity.y < 0.0 && gap <= 0.05) {
+                    player.setDeltaMovement(velocity.x, 0.0, velocity.z);
+                }
+                return;
+            }
+        }
     }
 
     /**
@@ -87,10 +130,7 @@ public final class ShipCollisionManager {
 
         ShipReplicaPayload payload = active.payload();
         double nextLift = liftAt(payload, elapsedTicks);
-        double delta = nextLift - active.lift();
-        if (delta > 1.0E-6) {
-            carrySupportedPlayers(level, payload, active.lift(), delta, true);
-        }
+        // Players are carried by their own client (see carryClientPlayer).
         SERVER_SHIPS.put(server, new ServerShip(payload, nextLift));
     }
 
