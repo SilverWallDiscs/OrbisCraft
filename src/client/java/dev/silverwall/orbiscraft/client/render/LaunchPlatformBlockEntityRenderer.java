@@ -3,7 +3,6 @@ package dev.silverwall.orbiscraft.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silverwall.orbiscraft.block.LaunchPlatformBlockEntity;
-import dev.silverwall.orbiscraft.client.render.ShipReplicaClient;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -28,29 +27,6 @@ public final class LaunchPlatformBlockEntityRenderer
     private static final float RAIL_WIDTH = 0.055F;
 
     public LaunchPlatformBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
-    }
-
-    /**
-     * The anchor stays at the launch site while the replica moves vertically.
-     * Keep its render state globally visible so camera distance and frustum
-     * culling cannot make the ship disappear during the orbital climb.
-     */
-    @Override
-    public boolean shouldRenderOffScreen() {
-        return ShipReplicaClient.hasActiveReplica();
-    }
-
-    @Override
-    public int getViewDistance() {
-        return ShipReplicaClient.hasActiveReplica() ? 4096 : 64;
-    }
-
-    @Override
-    public boolean shouldRender(LaunchPlatformBlockEntity blockEntity, Vec3 cameraPosition) {
-        return ShipReplicaClient.shouldRenderReplicaFrom(
-                blockEntity.getBlockPos(),
-                levelDimension(blockEntity)
-        ) || BlockEntityRenderer.super.shouldRender(blockEntity, cameraPosition);
     }
 
     @Override
@@ -97,8 +73,6 @@ public final class LaunchPlatformBlockEntityRenderer
             SubmitNodeCollector collector,
             CameraRenderState camera
     ) {
-        ShipReplicaClient.submit(state.anchorPos, state.dimension, poseStack, collector, camera);
-
         if (!state.northEdge && !state.eastEdge && !state.southEdge && !state.westEdge) {
             return;
         }
