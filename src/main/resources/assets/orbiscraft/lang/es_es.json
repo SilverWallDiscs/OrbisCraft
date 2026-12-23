@@ -78,5 +78,9 @@
   "message.orbiscraft.ship.replica.started": "Se creó una réplica visual de %1$s bloques conectados. Se muestra sobre la nave original; la nave real no fue modificada. Clientes alcanzados: %2$s.",
   "message.orbiscraft.ship.replica.stopped": "Se eliminó la réplica temporal de la nave.",
   "message.orbiscraft.ship.replica.not_active": "No hay ninguna réplica activa para eliminar.",
-  "message.orbiscraft.ship.replica.invalid": "No se pudo capturar la nave conectada para crear la réplica visual."
+  "message.orbiscraft.ship.replica.invalid": "No se pudo capturar la nave conectada para crear la réplica visual.",
+  "message.orbiscraft.ship.ascent.already_active": "Ya hay una réplica o un despegue activo. Detenlo antes de iniciar otro.",
+  "message.orbiscraft.ship.ascent.started": "Despegue suave iniciado: %1$s bloques, %2$s propulsores, %3$s segundos y una altura de %4$s bloques. La nave original y sus inventarios permanecen intactos. Clientes compatibles: %5$s.",
+  "message.orbiscraft.ship.ascent.stopped": "Se detuvo el despegue cinematográfico y la nave original vuelve a ser visible.",
+  "message.orbiscraft.ship.ascent.not_active": "No hay ninguna réplica o despegue activo para detener."
 }

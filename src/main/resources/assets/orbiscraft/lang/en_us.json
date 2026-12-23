@@ -78,5 +78,9 @@
   "message.orbiscraft.ship.replica.started": "Visual ship replica created for %1$s connected blocks. It is shown above the source ship; the real ship was not modified. Clients reached: %2$s.",
   "message.orbiscraft.ship.replica.stopped": "The temporary ship replica was removed.",
   "message.orbiscraft.ship.replica.not_active": "There is no active ship replica to remove.",
-  "message.orbiscraft.ship.replica.invalid": "The connected ship could not be captured for a visual replica."
+  "message.orbiscraft.ship.replica.invalid": "The connected ship could not be captured for a visual replica.",
+  "message.orbiscraft.ship.ascent.already_active": "A ship replica or ascent is already active. Stop it before starting another ascent.",
+  "message.orbiscraft.ship.ascent.started": "Smooth ascent started: %1$s blocks, %2$s thrusters, %3$s seconds, rising %4$s blocks. The source ship and its inventories stay untouched. Compatible clients: %5$s.",
+  "message.orbiscraft.ship.ascent.stopped": "The cinematic ascent was stopped and the source ship is visible again.",
+  "message.orbiscraft.ship.ascent.not_active": "There is no active ship replica or ascent to stop."
 }

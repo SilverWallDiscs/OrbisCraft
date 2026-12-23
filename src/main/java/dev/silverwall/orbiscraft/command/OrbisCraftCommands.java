@@ -230,6 +230,7 @@ public final class OrbisCraftCommands {
                                         )
                                         .then(Commands.literal("launch")
                                                 .then(replicaCommand())
+                                                .then(ascentCommand())
                                                 .then(Commands.literal("status")
                                                         .executes(context -> {
                                                             ServerPlayer player = context.getSource().getPlayerOrException();
@@ -396,6 +397,101 @@ public final class OrbisCraftCommands {
                                     stopped
                                             ? "message.orbiscraft.ship.replica.stopped"
                                             : "message.orbiscraft.ship.replica.not_active"), false);
+                            return stopped ? 1 : 0;
+                        })
+                );
+    }
+
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> ascentCommand() {
+        return Commands.literal("ascent")
+                .then(Commands.literal("start")
+                        .then(Commands.argument("anchor", BlockPosArgument.blockPos())
+                                .then(Commands.argument("durationTicks", IntegerArgument.integer(20, 2400))
+                                        .then(Commands.argument("height", IntegerArgument.integer(16, 256))
+                                                .executes(context -> {
+                                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                                    MinecraftServer server = context.getSource().getServer();
+                                                    if (!isOperator(player, server)) {
+                                                        context.getSource().sendFailure(Component.translatable(
+                                                                "message.orbiscraft.ship.travel.permission"));
+                                                        return 0;
+                                                    }
+
+                                                    ServerLevel level = context.getSource().getLevel();
+                                                    BlockPos anchor = BlockPosArgument.getBlockPos(context, "anchor");
+                                                    int durationTicks = IntegerArgument.getInteger(context, "durationTicks");
+                                                    int height = IntegerArgument.getInteger(context, "height");
+
+                                                    ShipBlueprint.ReplicaPlan replicaPlan =
+                                                            ShipBlueprint.prepareReplica(level, anchor);
+                                                    if (!replicaPlan.success()) {
+                                                        context.getSource().sendFailure(Component.translatable(
+                                                                "message.orbiscraft.ship.replica.invalid"));
+                                                        return 0;
+                                                    }
+
+                                                    ShipBlueprint.LaunchPlan launchPlan =
+                                                            ShipBlueprint.prepareLaunch(level, anchor);
+                                                    if (!launchPlan.success()) {
+                                                        String key = switch (launchPlan.failure()) {
+                                                            case NO_ANCHOR -> "message.orbiscraft.ship.launch.no_anchor";
+                                                            case NO_PILOT_SEAT -> "message.orbiscraft.ship.launch.no_seat";
+                                                            case SOURCE_UNLOADED_CHUNK, UNLOADED_CHUNK ->
+                                                                    "message.orbiscraft.ship.launch.unloaded";
+                                                            case TOO_LARGE -> "message.orbiscraft.ship.launch.too_large";
+                                                            case TOO_MANY_ENTITIES ->
+                                                                    "message.orbiscraft.ship.launch.too_many_entities";
+                                                            case NO_THRUSTERS -> "message.orbiscraft.ship.launch.no_thrusters";
+                                                            default -> "message.orbiscraft.ship.launch.invalid";
+                                                        };
+                                                        context.getSource().sendFailure(Component.translatable(key));
+                                                        return 0;
+                                                    }
+
+                                                    int recipients = ShipReplicaController.startAscent(
+                                                            level,
+                                                            anchor,
+                                                            replicaPlan.blocks(),
+                                                            replicaPlan.entities(),
+                                                            launchPlan.thrusterPositions(),
+                                                            durationTicks,
+                                                            height
+                                                    );
+                                                    if (recipients < 0) {
+                                                        context.getSource().sendFailure(Component.translatable(
+                                                                "message.orbiscraft.ship.ascent.already_active"));
+                                                        return 0;
+                                                    }
+
+                                                    context.getSource().sendSuccess(() -> Component.translatable(
+                                                            "message.orbiscraft.ship.ascent.started",
+                                                            replicaPlan.connectedBlocks(),
+                                                            launchPlan.thrusterPositions().size(),
+                                                            durationTicks / 20,
+                                                            height,
+                                                            recipients
+                                                    ), false);
+                                                    return 1;
+                                                })
+                                        )
+                                )
+                        )
+                )
+                .then(Commands.literal("stop")
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            MinecraftServer server = context.getSource().getServer();
+                            if (!isOperator(player, server)) {
+                                context.getSource().sendFailure(Component.translatable(
+                                        "message.orbiscraft.ship.travel.permission"));
+                                return 0;
+                            }
+                            boolean stopped = ShipReplicaController.stop(server);
+                            context.getSource().sendSuccess(() -> Component.translatable(
+                                    stopped
+                                            ? "message.orbiscraft.ship.ascent.stopped"
+                                            : "message.orbiscraft.ship.ascent.not_active"), false);
                             return stopped ? 1 : 0;
                         })
                 );

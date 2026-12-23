@@ -7,7 +7,9 @@
   ],
   "client": [
     "SpaceSkyRendererMixin",
-    "SpaceLevelRendererMixin"
+    "SpaceLevelRendererMixin",
+    "ShipLevelExtractorMixin",
+    "ShipSectionCompilerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

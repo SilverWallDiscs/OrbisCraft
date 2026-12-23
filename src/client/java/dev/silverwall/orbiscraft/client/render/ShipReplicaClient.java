@@ -1,7 +1,9 @@
 package dev.silverwall.orbiscraft.client.render;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -24,23 +26,97 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 /**
  * Submits the visual-only replica of a ship.
  *
- * Normal block models, block-entity renderers (chests, signs, banners, etc.)
- * and already-tracked source entities share the same group transform. No
- * duplicate block entities or entities are inserted into the client world.
+ * Ordinary block models, block-entity renderers, and tracked entities share
+ * one smooth group transform. During ascent, source geometry is hidden so the
+ * viewer sees one ship rising rather than a second ship being teleported.
  */
 public final class ShipReplicaClient {
-    private static volatile ShipReplicaPayload activeReplica;
+    private static final ReplicaIndex EMPTY = new ReplicaIndex(null, Set.of(), Set.of());
+    private static volatile ReplicaIndex ACTIVE = EMPTY;
 
     private ShipReplicaClient() {
     }
 
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(ShipReplicaPayload.TYPE, (payload, context) ->
-                Minecraft.getInstance().execute(() ->
-                        activeReplica = payload.active() ? payload : null
-                )
+                Minecraft.getInstance().execute(() -> applyReplica(Minecraft.getInstance(), payload))
         );
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> activeReplica = null);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                applyReplica(client, null)
+        );
+    }
+
+    private static void applyReplica(Minecraft minecraft, ShipReplicaPayload payload) {
+        ReplicaIndex previous = ACTIVE;
+        ReplicaIndex next = payload == null || !payload.active() ? EMPTY : createIndex(payload);
+        ACTIVE = next;
+        refreshSourceSections(minecraft, previous, next);
+    }
+
+    private static ReplicaIndex createIndex(ShipReplicaPayload payload) {
+        Set<Long> blocks = new HashSet<>();
+        for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
+            blocks.add(payload.anchor().offset(block.relativePos()).asLong());
+        }
+        return new ReplicaIndex(payload, Set.copyOf(blocks), Set.copyOf(payload.entities()));
+    }
+
+    private static void refreshSourceSections(
+            Minecraft minecraft,
+            ReplicaIndex previous,
+            ReplicaIndex next
+    ) {
+        ClientLevel level = minecraft.level;
+        if (level == null) {
+            return;
+        }
+
+        String currentDimension = level.dimension().identifier().toString();
+        Set<SectionCoordinate> sections = new HashSet<>();
+        collectSections(previous, currentDimension, sections);
+        collectSections(next, currentDimension, sections);
+        for (SectionCoordinate section : sections) {
+            level.setSectionDirtyWithNeighbors(section.x(), section.y(), section.z());
+        }
+    }
+
+    private static void collectSections(
+            ReplicaIndex index,
+            String currentDimension,
+            Set<SectionCoordinate> output
+    ) {
+        ShipReplicaPayload payload = index.payload();
+        if (payload == null || !payload.dimension().equals(currentDimension)) {
+            return;
+        }
+        for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
+            BlockPos pos = payload.anchor().offset(block.relativePos());
+            output.add(new SectionCoordinate(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4));
+        }
+    }
+
+    public static boolean shouldHideSourceBlock(BlockPos pos) {
+        ReplicaIndex index = ACTIVE;
+        return isAscentInCurrentDimension(index) && index.blockPositions().contains(pos.asLong());
+    }
+
+    public static boolean shouldHideSourceBlockEntity(BlockEntity blockEntity) {
+        return !(blockEntity instanceof LaunchPlatformBlockEntity)
+                && shouldHideSourceBlock(blockEntity.getBlockPos());
+    }
+
+    public static boolean shouldHideSourceEntity(Entity entity) {
+        ReplicaIndex index = ACTIVE;
+        return isAscentInCurrentDimension(index) && index.entityIds().contains(entity.getUUID());
+    }
+
+    private static boolean isAscentInCurrentDimension(ReplicaIndex index) {
+        ShipReplicaPayload payload = index.payload();
+        if (payload == null || !payload.ascentActive()) {
+            return false;
+        }
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && payload.dimension().equals(level.dimension().identifier().toString());
     }
 
     public static void submit(
@@ -50,7 +126,8 @@ public final class ShipReplicaClient {
             SubmitNodeCollector collector,
             CameraRenderState camera
     ) {
-        ShipReplicaPayload replica = activeReplica;
+        ReplicaIndex index = ACTIVE;
+        ShipReplicaPayload replica = index.payload();
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         if (replica == null
@@ -61,15 +138,24 @@ public final class ShipReplicaClient {
             return;
         }
 
-        int minY = Integer.MAX_VALUE;
-        int maxY = Integer.MIN_VALUE;
-        for (ShipReplicaPayload.BlockEntry block : replica.blocks()) {
-            minY = Math.min(minY, block.relativePos().getY());
-            maxY = Math.max(maxY, block.relativePos().getY());
+        double replicaLift;
+        if (replica.ascentActive()) {
+            double partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            double elapsedTicks = level.getGameTime() - replica.ascentStartGameTime() + partialTick;
+            double progress = Math.max(0.0, Math.min(1.0,
+                    elapsedTicks / replica.ascentDurationTicks()));
+            double easedProgress = progress * progress * (3.0 - 2.0 * progress);
+            replicaLift = replica.ascentHeight() * easedProgress;
+        } else {
+            int minY = Integer.MAX_VALUE;
+            int maxY = Integer.MIN_VALUE;
+            for (ShipReplicaPayload.BlockEntry block : replica.blocks()) {
+                minY = Math.min(minY, block.relativePos().getY());
+                maxY = Math.max(maxY, block.relativePos().getY());
+            }
+            replicaLift = maxY - minY + 2.0;
         }
 
-        // In 4.7.3 this shared transform becomes the animated ascent offset.
-        double replicaLift = maxY - minY + 2.0;
         poseStack.pushPose();
         poseStack.translate(0.0, replicaLift, 0.0);
 
@@ -102,21 +188,13 @@ public final class ShipReplicaClient {
             poseStack.popPose();
         }
 
-        // Reuse the source block entities' extracted render states at the
-        // replica positions. Their inventories and live animation remain intact.
+        // Reuse source block entities' render states at the moving replica positions.
         var blockEntityDispatcher = minecraft.getBlockEntityRenderDispatcher();
         for (ShipReplicaPayload.BlockEntry block : replica.blocks()) {
             BlockPos sourcePos = replica.anchor().offset(block.relativePos());
             BlockEntity sourceBlockEntity = level.getBlockEntity(sourcePos);
-            if (sourceBlockEntity == null || sourceBlockEntity.isRemoved()) {
-                continue;
-            }
-
-            // The launch-platform renderer is the entry point that submits the
-            // complete ship replica. Rendering it again from inside that same
-            // replica would recursively submit the entire ship until stack overflow.
-            // Its ordinary block model has already been submitted above.
-            if (sourceBlockEntity instanceof LaunchPlatformBlockEntity) {
+            if (sourceBlockEntity == null || sourceBlockEntity.isRemoved()
+                    || sourceBlockEntity instanceof LaunchPlatformBlockEntity) {
                 continue;
             }
 
@@ -125,9 +203,6 @@ public final class ShipReplicaClient {
                 continue;
             }
 
-            // The dispatcher requires this flag to exactly match the renderer's
-            // own off-screen policy. Chests are not globally rendered; passing
-            // true unconditionally causes tryExtractRenderState to discard them.
             boolean globallyRendered = blockEntityRenderer.shouldRenderOffScreen();
             BlockEntityRenderState renderState = blockEntityDispatcher.tryExtractRenderState(
                     sourceBlockEntity,
@@ -149,8 +224,7 @@ public final class ShipReplicaClient {
             poseStack.popPose();
         }
 
-        // Render existing client-tracked ship entities as visual ghosts. The
-        // source entities remain the only live instances in the world.
+        // Render tracked ship entities as visual ghosts. The real instances stay in the source world.
         var entityDispatcher = minecraft.getEntityRenderDispatcher();
         for (UUID entityId : replica.entities()) {
             Entity sourceEntity = level.getEntity(entityId);
@@ -171,5 +245,15 @@ public final class ShipReplicaClient {
         }
 
         poseStack.popPose();
+    }
+
+    private record ReplicaIndex(
+            ShipReplicaPayload payload,
+            Set<Long> blockPositions,
+            Set<UUID> entityIds
+    ) {
+    }
+
+    private record SectionCoordinate(int x, int y, int z) {
     }
 }
