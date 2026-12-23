@@ -354,7 +354,9 @@ public final class ShipBlueprint {
                 if (!completeMaterialization(sourceLevel, destinationLevel, journal)) {
                     return MaterializationRecovery.WAITING;
                 }
-                return MaterializationRecovery.COMMITTED;
+                return sourceLevel == destinationLevel
+                        ? MaterializationRecovery.COMMITTED
+                        : MaterializationRecovery.CROSS_DIMENSION_COMMITTED;
             }
 
             // COPY and CLONING are safe to undo: source blocks and source entities remain intact.
@@ -819,7 +821,8 @@ public final class ShipBlueprint {
         NONE,
         WAITING,
         ROLLED_BACK,
-        COMMITTED
+        COMMITTED,
+        CROSS_DIMENSION_COMMITTED
     }
 
     private static CopyExecution copyCaptured(
