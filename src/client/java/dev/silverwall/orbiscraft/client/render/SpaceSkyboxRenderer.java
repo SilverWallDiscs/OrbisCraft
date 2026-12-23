@@ -15,6 +15,7 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.client.ShipTravelClient;
 import dev.silverwall.orbiscraft.registry.ModDimensions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
@@ -22,6 +23,7 @@ import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -214,17 +216,70 @@ public final class SpaceSkyboxRenderer {
         renderPass.setPipeline(RenderSystem.getCompiledPipeline(CELESTIAL_PIPELINE, renderPass.activeSubpass()));
         renderPass.setUniform("Globals", RenderSystem.getGlobalSettingsUniform());
         renderPass.setUniform("Projection", RenderSystem.getProjectionMatrixBuffer());
-        renderPass.setUniform("DynamicTransforms", dynamicTransforms);
         renderPass.setVertexBuffer(0, vertexBuffer.slice());
         renderPass.setIndexBuffer(indexBuffer, indexType);
+        Minecraft minecraft = Minecraft.getInstance();
+        float travelProgress = ShipTravelClient.progress(
+                minecraft,
+                minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false)
+        );
         for (int body = 0; body < CELESTIAL_BODY_COUNT; body++) {
             TextureHandle texture = CELESTIAL_TEXTURES[body];
+            Matrix4f bodyModelView = celestialModelView(skyModelView, body, travelProgress);
+            GpuBufferSlice bodyTransforms = RenderSystem.getDynamicUniforms().writeTransform(
+                    bodyModelView,
+                    WHITE,
+                    ZERO,
+                    IDENTITY_TEXTURE
+            );
+            renderPass.setUniform("DynamicTransforms", bodyTransforms);
             renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
             int firstIndex = (FACE_COUNT + body) * INDICES_PER_QUAD;
             renderPass.drawIndexed(INDICES_PER_QUAD, 1, firstIndex, 0, 0);
         }
 
         return true;
+    }
+
+    /**
+     * Moves the Earth away and brings the Moon down toward the ship without
+     * changing the underlying sky mesh. Each billboard receives its own
+     * camera-relative transform, driven by the synchronized trip progress.
+     */
+    private static Matrix4f celestialModelView(Matrix4f skyModelView, int bodyIndex, float progress) {
+        Matrix4f transform = new Matrix4f(skyModelView);
+        if (bodyIndex == 0 || progress <= 0.0F) {
+            return transform;
+        }
+
+        CelestialBody body = CELESTIAL_BODIES[bodyIndex];
+        Vector3f sourceDirection = new Vector3f(body.direction()).normalize();
+        Vector3f targetDirection;
+        float scale;
+        if (bodyIndex == 1) {
+            // Earth drops below and recedes into the distance.
+            targetDirection = new Vector3f(-0.32F, -0.91F, 0.24F).normalize();
+            scale = 1.0F - 0.88F * progress;
+        } else {
+            // The Moon grows as it settles into the lower center of the view.
+            targetDirection = new Vector3f(0.02F, -0.985F, 0.17F).normalize();
+            scale = 1.0F + 2.15F * progress;
+        }
+
+        Vector3f direction = new Vector3f(
+                sourceDirection.x + (targetDirection.x - sourceDirection.x) * progress,
+                sourceDirection.y + (targetDirection.y - sourceDirection.y) * progress,
+                sourceDirection.z + (targetDirection.z - sourceDirection.z) * progress
+        ).normalize();
+        Vector3f sourceCenter = new Vector3f(sourceDirection).mul(CELESTIAL_DISTANCE);
+        Vector3f targetCenter = new Vector3f(direction).mul(CELESTIAL_DISTANCE);
+        Quaternionf rotation = new Quaternionf().rotationTo(sourceDirection, direction);
+
+        return transform
+                .translate(targetCenter)
+                .rotate(rotation)
+                .scale(scale)
+                .translate(-sourceCenter.x, -sourceCenter.y, -sourceCenter.z);
     }
 
     public static void close() {
