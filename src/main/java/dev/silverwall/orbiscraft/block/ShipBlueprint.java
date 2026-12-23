@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
+import java.util.WeakHashMap;
 import java.util.Set;
 import java.util.UUID;
 
@@ -17,6 +18,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -36,6 +38,10 @@ import net.minecraft.world.phys.AABB;
 public final class ShipBlueprint {
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final int MAX_COPIED_ENTITIES = 512;
+    private static final TicketType MATERIALIZATION_RECOVERY_TICKET =
+            new TicketType(12000L, TicketType.FLAG_LOADING);
+    private static final Map<MinecraftServer, RecoveryTicketState> RECOVERY_TICKETS =
+            new WeakHashMap<>();
     // Avoid spilling container contents or running intermediate shape updates
     // that detach signs and other attached blocks during an atomic structure move.
     private static final int SHIP_TRANSFER_BLOCK_UPDATE_FLAGS =
@@ -98,6 +104,7 @@ public final class ShipBlueprint {
         List<BlockPos> relativePositions = blueprint.blocks().stream()
                 .map(BlueprintBlock::relativePos)
                 .toList();
+        List<BlockPos> relativeEntityPositions = collectRelativeEntityPositions(blueprint);
         List<String> stateKeys = blueprint.blocks().stream()
                 .map(block -> block.state().toString())
                 .toList();
@@ -113,9 +120,11 @@ public final class ShipBlueprint {
 
         if (!journal.begin(
                 level.dimension().identifier().toString(),
+                level.dimension().identifier().toString(),
                 sourceAnchor,
                 destinationAnchor,
                 relativePositions,
+                relativeEntityPositions,
                 stateKeys,
                 sourceEntityIds,
                 blockFingerprint(blueprint),
@@ -222,6 +231,7 @@ public final class ShipBlueprint {
         List<BlockPos> relativePositions = blueprint.blocks().stream()
                 .map(BlueprintBlock::relativePos)
                 .toList();
+        List<BlockPos> relativeEntityPositions = collectRelativeEntityPositions(blueprint);
         List<String> stateKeys = blueprint.blocks().stream()
                 .map(block -> block.state().toString())
                 .toList();
@@ -241,6 +251,7 @@ public final class ShipBlueprint {
                 sourceAnchor,
                 destinationAnchor,
                 relativePositions,
+                relativeEntityPositions,
                 stateKeys,
                 sourceEntityIds,
                 blockFingerprint(blueprint),
@@ -328,28 +339,35 @@ public final class ShipBlueprint {
             return MaterializationRecovery.WAITING;
         }
 
-        for (BlockPos relative : journal.relativePositions()) {
-            if (!sourceLevel.hasChunkAt(journal.sourceAnchor().offset(relative))
-                    || !destinationLevel.hasChunkAt(journal.destinationAnchor().offset(relative))) {
-                return MaterializationRecovery.WAITING;
-            }
-        }
-
-        if ("COMMITTING_SOURCE_REMOVAL".equals(journal.phase())) {
-            if (!completeMaterialization(sourceLevel, destinationLevel, journal)) {
-                return MaterializationRecovery.WAITING;
-            }
-            return MaterializationRecovery.COMMITTED;
-        }
-
-        // COPY and CLONING are safe to undo: source blocks and source entities remain intact.
-        if (!rollbackMaterialization(destinationLevel, journal)) {
+        RecoveryTicketState tickets = ensureRecoveryTickets(
+                server,
+                sourceLevel,
+                destinationLevel,
+                journal
+        );
+        if (!allJournalChunksLoaded(sourceLevel, destinationLevel, journal)) {
             return MaterializationRecovery.WAITING;
         }
-        destinationLevel.getChunkSource().save(true);
-        journal.clear();
-        server.getDataStorage().saveAndJoin();
-        return MaterializationRecovery.ROLLED_BACK;
+
+        try {
+            if ("COMMITTING_SOURCE_REMOVAL".equals(journal.phase())) {
+                if (!completeMaterialization(sourceLevel, destinationLevel, journal)) {
+                    return MaterializationRecovery.WAITING;
+                }
+                return MaterializationRecovery.COMMITTED;
+            }
+
+            // COPY and CLONING are safe to undo: source blocks and source entities remain intact.
+            if (!rollbackMaterialization(destinationLevel, journal)) {
+                return MaterializationRecovery.WAITING;
+            }
+            destinationLevel.getChunkSource().save(true);
+            journal.clear();
+            server.getDataStorage().saveAndJoin();
+            return MaterializationRecovery.ROLLED_BACK;
+        } finally {
+            releaseRecoveryTickets(server, tickets);
+        }
     }
 
     private static BlockCopyExecution copyBlocksCaptured(
@@ -526,6 +544,171 @@ public final class ShipBlueprint {
             }
         }
         return true;
+    }
+
+    private static List<BlockPos> collectRelativeEntityPositions(ShipBlueprintData blueprint) {
+        return blueprint.entities().stream()
+                .flatMap(entity -> entity.relativePositions().stream())
+                .map(BlockPos::immutable)
+                .toList();
+    }
+
+    private static RecoveryTicketState ensureRecoveryTickets(
+            MinecraftServer server,
+            ServerLevel sourceLevel,
+            ServerLevel destinationLevel,
+            ShipMaterializationSavedData journal
+    ) {
+        RecoveryTicketState current = RECOVERY_TICKETS.get(server);
+        if (current != null && current.matches(sourceLevel, destinationLevel, journal)) {
+            return current;
+        }
+        if (current != null) {
+            current.release();
+            RECOVERY_TICKETS.remove(server);
+        }
+
+        Set<ChunkPos> sourceChunks = new HashSet<>();
+        Set<ChunkPos> destinationChunks = new HashSet<>();
+        for (BlockPos relative : journal.relativePositions()) {
+            addChunk(sourceChunks, journal.sourceAnchor().offset(relative));
+            addChunk(destinationChunks, journal.destinationAnchor().offset(relative));
+        }
+        for (BlockPos relative : journal.relativeEntityPositions()) {
+            addChunk(sourceChunks, journal.sourceAnchor().offset(relative));
+            addChunk(destinationChunks, journal.destinationAnchor().offset(relative));
+        }
+
+        if (sourceLevel == destinationLevel) {
+            sourceChunks.addAll(destinationChunks);
+            destinationChunks = Set.of();
+        }
+
+        RecoveryTicketState created = new RecoveryTicketState(
+                sourceLevel,
+                destinationLevel,
+                sourceChunks,
+                destinationChunks,
+                journal.sourceAnchor(),
+                journal.destinationAnchor(),
+                journal.relativePositions(),
+                journal.relativeEntityPositions()
+        );
+        created.acquire();
+        RECOVERY_TICKETS.put(server, created);
+        return created;
+    }
+
+    private static void addChunk(Set<ChunkPos> chunks, BlockPos pos) {
+        chunks.add(new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4));
+    }
+
+    private static boolean allJournalChunksLoaded(
+            ServerLevel sourceLevel,
+            ServerLevel destinationLevel,
+            ShipMaterializationSavedData journal
+    ) {
+        for (BlockPos relative : journal.relativePositions()) {
+            if (!sourceLevel.hasChunkAt(journal.sourceAnchor().offset(relative))
+                    || !destinationLevel.hasChunkAt(journal.destinationAnchor().offset(relative))) {
+                return false;
+            }
+        }
+        for (BlockPos relative : journal.relativeEntityPositions()) {
+            if (!sourceLevel.hasChunkAt(journal.sourceAnchor().offset(relative))
+                    || !destinationLevel.hasChunkAt(journal.destinationAnchor().offset(relative))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void releaseRecoveryTickets(
+            MinecraftServer server,
+            RecoveryTicketState tickets
+    ) {
+        if (tickets != null) {
+            tickets.release();
+        }
+        RECOVERY_TICKETS.remove(server);
+    }
+
+    private static final class RecoveryTicketState {
+        private final ServerLevel sourceLevel;
+        private final ServerLevel destinationLevel;
+        private final Set<ChunkPos> sourceChunks;
+        private final Set<ChunkPos> destinationChunks;
+        private final BlockPos sourceAnchor;
+        private final BlockPos destinationAnchor;
+        private final List<BlockPos> relativePositions;
+        private final List<BlockPos> relativeEntityPositions;
+
+        private RecoveryTicketState(
+                ServerLevel sourceLevel,
+                ServerLevel destinationLevel,
+                Set<ChunkPos> sourceChunks,
+                Set<ChunkPos> destinationChunks,
+                BlockPos sourceAnchor,
+                BlockPos destinationAnchor,
+                List<BlockPos> relativePositions,
+                List<BlockPos> relativeEntityPositions
+        ) {
+            this.sourceLevel = sourceLevel;
+            this.destinationLevel = destinationLevel;
+            this.sourceChunks = Set.copyOf(sourceChunks);
+            this.destinationChunks = Set.copyOf(destinationChunks);
+            this.sourceAnchor = sourceAnchor.immutable();
+            this.destinationAnchor = destinationAnchor.immutable();
+            this.relativePositions = List.copyOf(relativePositions);
+            this.relativeEntityPositions = List.copyOf(relativeEntityPositions);
+        }
+
+        private boolean matches(
+                ServerLevel source,
+                ServerLevel destination,
+                ShipMaterializationSavedData journal
+        ) {
+            return sourceLevel == source
+                    && destinationLevel == destination
+                    && sourceAnchor.equals(journal.sourceAnchor())
+                    && destinationAnchor.equals(journal.destinationAnchor())
+                    && relativePositions.equals(journal.relativePositions())
+                    && relativeEntityPositions.equals(journal.relativeEntityPositions());
+        }
+
+        private void acquire() {
+            for (ChunkPos chunk : sourceChunks) {
+                sourceLevel.getChunkSource().addTicketAndLoadWithRadius(
+                        MATERIALIZATION_RECOVERY_TICKET,
+                        chunk,
+                        0
+                );
+            }
+            for (ChunkPos chunk : destinationChunks) {
+                destinationLevel.getChunkSource().addTicketAndLoadWithRadius(
+                        MATERIALIZATION_RECOVERY_TICKET,
+                        chunk,
+                        0
+                );
+            }
+        }
+
+        private void release() {
+            for (ChunkPos chunk : sourceChunks) {
+                sourceLevel.getChunkSource().removeTicketWithRadius(
+                        MATERIALIZATION_RECOVERY_TICKET,
+                        chunk,
+                        0
+                );
+            }
+            for (ChunkPos chunk : destinationChunks) {
+                destinationLevel.getChunkSource().removeTicketWithRadius(
+                        MATERIALIZATION_RECOVERY_TICKET,
+                        chunk,
+                        0
+                );
+            }
+        }
     }
 
     private static boolean completeMaterialization(
