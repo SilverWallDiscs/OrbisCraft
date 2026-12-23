@@ -19,6 +19,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -225,15 +228,7 @@ public final class ShipReplicaClient {
                     block.relativePos().getY(),
                     block.relativePos().getZ()
             );
-            collector.submitBlockModel(
-                    poseStack,
-                    RenderTypes.solidMovingBlock(),
-                    parts,
-                    new int[] {-1},
-                    0x00F000F0,
-                    0,
-                    0
-            );
+            submitBlockModelByMaterialLayer(poseStack, collector, parts);
             poseStack.popPose();
         }
 
@@ -295,6 +290,99 @@ public final class ShipReplicaClient {
         }
 
         poseStack.popPose();
+    }
+
+    /**
+     * Preserve the material layer baked into every model quad. A single
+     * solid-moving-block submission makes glass and crystal faces opaque;
+     * submit each quad through the matching moving-block layer instead.
+     */
+    private static void submitBlockModelByMaterialLayer(
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            List<BlockStateModelPart> parts
+    ) {
+        for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+            List<BlockStateModelPart> layerParts = new ArrayList<>();
+            for (BlockStateModelPart part : parts) {
+                LayerFilteredBlockStateModelPart filtered =
+                        new LayerFilteredBlockStateModelPart(part, layer);
+                if (filtered.hasQuads()) {
+                    layerParts.add(filtered);
+                }
+            }
+            if (layerParts.isEmpty()) {
+                continue;
+            }
+
+            switch (layer) {
+                case SOLID -> collector.submitBlockModel(
+                        poseStack, RenderTypes.solidMovingBlock(), layerParts,
+                        new int[] {-1}, 0x00F000F0, 0, 0
+                );
+                case CUTOUT -> collector.submitBlockModel(
+                        poseStack, RenderTypes.cutoutMovingBlock(), layerParts,
+                        new int[] {-1}, 0x00F000F0, 0, 0
+                );
+                case TRANSLUCENT -> collector.submitBlockModel(
+                        poseStack, RenderTypes.translucentMovingBlock(), layerParts,
+                        new int[] {-1}, 0x00F000F0, 0, 0
+                );
+            }
+        }
+    }
+
+    /**
+     * A read-only view of one baked model part containing only quads assigned
+     * to a specific chunk render layer. The original AO and particle material
+     * stay intact, while material flags are recomputed from the filtered quads.
+     */
+    private record LayerFilteredBlockStateModelPart(
+            BlockStateModelPart delegate,
+            ChunkSectionLayer layer
+    ) implements BlockStateModelPart {
+        @Override
+        public List<BakedQuad> getQuads(net.minecraft.core.Direction direction) {
+            return delegate.getQuads(direction).stream()
+                    .filter(quad -> quad.materialInfo().layer() == layer)
+                    .toList();
+        }
+
+        @Override
+        public boolean useAmbientOcclusion() {
+            return delegate.useAmbientOcclusion();
+        }
+
+        @Override
+        public Material.Baked particleMaterial() {
+            return delegate.particleMaterial();
+        }
+
+        @Override
+        public int materialFlags() {
+            int flags = 0;
+            for (BakedQuad quad : getQuads(null)) {
+                flags |= quad.materialInfo().flags();
+            }
+            for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.values()) {
+                for (BakedQuad quad : getQuads(direction)) {
+                    flags |= quad.materialInfo().flags();
+                }
+            }
+            return flags;
+        }
+
+        private boolean hasQuads() {
+            if (!getQuads(null).isEmpty()) {
+                return true;
+            }
+            for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.values()) {
+                if (!getQuads(direction).isEmpty()) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     private record ReplicaIndex(
