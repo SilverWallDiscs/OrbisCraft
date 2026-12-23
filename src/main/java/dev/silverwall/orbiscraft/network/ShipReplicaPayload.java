@@ -2,6 +2,7 @@ package dev.silverwall.orbiscraft.network;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.core.BlockPos;
@@ -13,19 +14,23 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Server-to-client immutable snapshot of a ship's connected block states.
- * The registry stream codec preserves each block's complete state properties.
+ * Server-to-client visual snapshot for a connected ship.
+ * Entity UUIDs refer to the real source entities; clients render them at the
+ * replica offset without spawning or duplicating them.
  */
 public record ShipReplicaPayload(
         boolean active,
         String dimension,
         BlockPos anchor,
-        List<BlockEntry> blocks
+        List<BlockEntry> blocks,
+        List<UUID> entities
 ) implements CustomPacketPayload {
     private static final int MAX_BLOCKS = 4_096;
+    private static final int MAX_ENTITIES = 512;
 
+    // A new channel id prevents older clients from decoding the extended packet.
     public static final Type<ShipReplicaPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath("orbiscraft", "ship_replica")
+            Identifier.fromNamespaceAndPath("orbiscraft", "ship_replica_v2")
     );
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ShipReplicaPayload> CODEC =
@@ -35,8 +40,12 @@ public record ShipReplicaPayload(
         dimension = dimension == null ? "" : dimension;
         anchor = anchor == null ? BlockPos.ZERO : anchor.immutable();
         blocks = List.copyOf(blocks == null ? List.of() : blocks);
+        entities = List.copyOf(entities == null ? List.of() : entities);
         if (blocks.size() > MAX_BLOCKS) {
             throw new IllegalArgumentException("Ship replica exceeds " + MAX_BLOCKS + " blocks");
+        }
+        if (entities.size() > MAX_ENTITIES) {
+            throw new IllegalArgumentException("Ship replica exceeds " + MAX_ENTITIES + " entities");
         }
     }
 
@@ -48,6 +57,12 @@ public record ShipReplicaPayload(
         for (BlockEntry block : payload.blocks()) {
             buffer.writeBlockPos(block.relativePos());
             Block.BLOCK_STATE_REGISTRY_STREAM_CODEC.encode(buffer, block.state());
+        }
+
+        buffer.writeVarInt(payload.entities().size());
+        for (UUID entityId : payload.entities()) {
+            buffer.writeLong(entityId.getMostSignificantBits());
+            buffer.writeLong(entityId.getLeastSignificantBits());
         }
     }
 
@@ -66,7 +81,17 @@ public record ShipReplicaPayload(
             BlockState state = Block.BLOCK_STATE_REGISTRY_STREAM_CODEC.decode(buffer);
             blocks.add(new BlockEntry(relativePos, state));
         }
-        return new ShipReplicaPayload(active, dimension, anchor, blocks);
+
+        int entityCount = buffer.readVarInt();
+        if (entityCount < 0 || entityCount > MAX_ENTITIES) {
+            throw new IllegalArgumentException("Invalid ship replica entity count: " + entityCount);
+        }
+        List<UUID> entities = new ArrayList<>(entityCount);
+        for (int index = 0; index < entityCount; index++) {
+            entities.add(new UUID(buffer.readLong(), buffer.readLong()));
+        }
+
+        return new ShipReplicaPayload(active, dimension, anchor, blocks, entities);
     }
 
     public static void register() {
