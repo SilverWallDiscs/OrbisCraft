@@ -30,6 +30,29 @@ public final class LaunchPlatformBlockEntityRenderer
     public LaunchPlatformBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
 
+    /**
+     * The anchor stays at the launch site while the replica moves vertically.
+     * Keep its render state globally visible so camera distance and frustum
+     * culling cannot make the ship disappear during the orbital climb.
+     */
+    @Override
+    public boolean shouldRenderOffScreen() {
+        return ShipReplicaClient.hasActiveReplica();
+    }
+
+    @Override
+    public int getViewDistance() {
+        return ShipReplicaClient.hasActiveReplica() ? 4096 : 64;
+    }
+
+    @Override
+    public boolean shouldRender(LaunchPlatformBlockEntity blockEntity, Vec3 cameraPosition) {
+        return ShipReplicaClient.shouldRenderReplicaFrom(
+                blockEntity.getBlockPos(),
+                levelDimension(blockEntity)
+        ) || BlockEntityRenderer.super.shouldRender(blockEntity, cameraPosition);
+    }
+
     @Override
     public LaunchPlatformRenderState createRenderState() {
         return new LaunchPlatformRenderState();
