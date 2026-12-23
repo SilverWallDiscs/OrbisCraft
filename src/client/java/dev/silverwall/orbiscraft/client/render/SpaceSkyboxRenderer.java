@@ -252,6 +252,7 @@ public final class SpaceSkyboxRenderer {
             return transform;
         }
 
+        float easedProgress = progress * progress * (3.0F - 2.0F * progress);
         CelestialBody body = CELESTIAL_BODIES[bodyIndex];
         Vector3f sourceDirection = new Vector3f(body.direction()).normalize();
         Vector3f targetDirection;
@@ -259,24 +260,24 @@ public final class SpaceSkyboxRenderer {
         if (bodyIndex == 1) {
             // Earth drops below and recedes into the distance.
             targetDirection = new Vector3f(-0.32F, -0.91F, 0.24F).normalize();
-            scale = 1.0F - 0.88F * progress;
+            scale = 1.0F - 0.88F * easedProgress;
         } else {
             // The Moon grows as it settles into the lower center of the view.
             targetDirection = new Vector3f(0.02F, -0.985F, 0.17F).normalize();
-            scale = 1.0F + 2.15F * progress;
+            scale = 1.0F + 2.15F * easedProgress;
         }
 
         Vector3f direction = new Vector3f(
-                sourceDirection.x + (targetDirection.x - sourceDirection.x) * progress,
-                sourceDirection.y + (targetDirection.y - sourceDirection.y) * progress,
-                sourceDirection.z + (targetDirection.z - sourceDirection.z) * progress
+                sourceDirection.x + (targetDirection.x - sourceDirection.x) * easedProgress,
+                sourceDirection.y + (targetDirection.y - sourceDirection.y) * easedProgress,
+                sourceDirection.z + (targetDirection.z - sourceDirection.z) * easedProgress
         ).normalize();
         Vector3f sourceCenter = new Vector3f(sourceDirection).mul(CELESTIAL_DISTANCE);
         Vector3f targetCenter = new Vector3f(direction).mul(CELESTIAL_DISTANCE);
         Quaternionf rotation = new Quaternionf().rotationTo(sourceDirection, direction);
 
         return transform
-                .translate(targetCenter)
+                .translate(targetCenter.x, targetCenter.y, targetCenter.z)
                 .rotate(rotation)
                 .scale(scale)
                 .translate(-sourceCenter.x, -sourceCenter.y, -sourceCenter.z);
