@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
 
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.22.2+26.4";
+    public static final String VERSION = "0.22.3+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -40,8 +40,8 @@ public final class OrbisCraft implements ModInitializer {
         ShipPlayerMotionPayload.register();
         SpaceMovePayload.register();
         SpaceCelestialManager.register();
-        // The ascent controller must capture and persist the final deck passenger
-        // manifest before ShipTravelSavedData advances to MATERIALIZING on each tick.
+        // ShipTravelSavedData owns the durable launch-time passenger manifest. The
+        // ascent controller preserves it through landing even if passengers fall off.
         ShipReplicaController.register();
         ShipTravelSavedData.register();
         PlayerAirSystem.register();
