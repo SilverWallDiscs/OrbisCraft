@@ -74,7 +74,7 @@ public final class LaunchPlatformBlockEntityRenderer
             SubmitNodeCollector collector,
             CameraRenderState camera
     ) {
-        ShipReplicaClient.submit(state.anchorPos, state.dimension, poseStack, collector);
+        ShipReplicaClient.submit(state.anchorPos, state.dimension, poseStack, collector, camera);
 
         if (!state.northEdge && !state.eastEdge && !state.southEdge && !state.westEdge) {
             return;
