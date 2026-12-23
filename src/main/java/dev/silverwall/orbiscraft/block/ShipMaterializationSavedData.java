@@ -34,6 +34,8 @@ public final class ShipMaterializationSavedData extends SavedData {
                     BlockPos.CODEC.optionalFieldOf("destination_anchor", BlockPos.ZERO).forGetter(data -> data.destinationAnchor),
                     BlockPos.CODEC.listOf().optionalFieldOf("relative_positions", List.<BlockPos>of())
                             .forGetter(data -> data.relativePositions),
+                    BlockPos.CODEC.listOf().optionalFieldOf("relative_entity_positions", List.<BlockPos>of())
+                            .forGetter(data -> data.relativeEntityPositions),
                     Codec.STRING.listOf().optionalFieldOf("state_keys", List.<String>of())
                             .forGetter(data -> data.stateKeys),
                     UUID_LIST_CODEC.optionalFieldOf("source_entity_ids", List.<UUID>of())
@@ -60,6 +62,7 @@ public final class ShipMaterializationSavedData extends SavedData {
     private BlockPos sourceAnchor;
     private BlockPos destinationAnchor;
     private List<BlockPos> relativePositions;
+    private List<BlockPos> relativeEntityPositions;
     private List<String> stateKeys;
     private List<UUID> sourceEntityIds;
     private List<UUID> destinationEntityIds;
@@ -68,7 +71,7 @@ public final class ShipMaterializationSavedData extends SavedData {
     private int entityCount;
 
     public ShipMaterializationSavedData() {
-        this(false, "IDLE", "", "", BlockPos.ZERO, BlockPos.ZERO, List.of(), List.of(),
+        this(false, "IDLE", "", "", BlockPos.ZERO, BlockPos.ZERO, List.of(), List.of(), List.of(),
                 List.of(), List.of(), "", 0, 0);
     }
 
@@ -80,6 +83,7 @@ public final class ShipMaterializationSavedData extends SavedData {
             BlockPos sourceAnchor,
             BlockPos destinationAnchor,
             List<BlockPos> relativePositions,
+            List<BlockPos> relativeEntityPositions,
             List<String> stateKeys,
             List<UUID> sourceEntityIds,
             List<UUID> destinationEntityIds,
@@ -94,6 +98,7 @@ public final class ShipMaterializationSavedData extends SavedData {
         this.sourceAnchor = sourceAnchor.immutable();
         this.destinationAnchor = destinationAnchor.immutable();
         this.relativePositions = relativePositions.stream().map(BlockPos::immutable).toList();
+        this.relativeEntityPositions = relativeEntityPositions.stream().map(BlockPos::immutable).toList();
         this.stateKeys = List.copyOf(stateKeys);
         this.sourceEntityIds = List.copyOf(sourceEntityIds);
         this.destinationEntityIds = List.copyOf(destinationEntityIds);
@@ -118,7 +123,7 @@ public final class ShipMaterializationSavedData extends SavedData {
             int entityCount
     ) {
         return begin(sourceDimension, sourceDimension, sourceAnchor, destinationAnchor,
-                relativePositions, stateKeys, sourceEntityIds, blockFingerprint, blockEntityCount, entityCount);
+                relativePositions, List.of(), stateKeys, sourceEntityIds, blockFingerprint, blockEntityCount, entityCount);
     }
 
     public boolean begin(
@@ -127,6 +132,24 @@ public final class ShipMaterializationSavedData extends SavedData {
             BlockPos sourceAnchor,
             BlockPos destinationAnchor,
             List<BlockPos> relativePositions,
+            List<String> stateKeys,
+            List<UUID> sourceEntityIds,
+            String blockFingerprint,
+            int blockEntityCount,
+            int entityCount
+    ) {
+        return begin(sourceDimension, destinationDimension, sourceAnchor, destinationAnchor,
+                relativePositions, List.of(), stateKeys, sourceEntityIds, blockFingerprint,
+                blockEntityCount, entityCount);
+    }
+
+    public boolean begin(
+            String sourceDimension,
+            String destinationDimension,
+            BlockPos sourceAnchor,
+            BlockPos destinationAnchor,
+            List<BlockPos> relativePositions,
+            List<BlockPos> relativeEntityPositions,
             List<String> stateKeys,
             List<UUID> sourceEntityIds,
             String blockFingerprint,
@@ -147,6 +170,7 @@ public final class ShipMaterializationSavedData extends SavedData {
         this.sourceAnchor = sourceAnchor.immutable();
         this.destinationAnchor = destinationAnchor.immutable();
         this.relativePositions = relativePositions.stream().map(BlockPos::immutable).toList();
+        this.relativeEntityPositions = relativeEntityPositions.stream().map(BlockPos::immutable).toList();
         this.stateKeys = List.copyOf(stateKeys);
         this.sourceEntityIds = List.copyOf(sourceEntityIds);
         this.destinationEntityIds = List.of();
@@ -182,6 +206,7 @@ public final class ShipMaterializationSavedData extends SavedData {
         sourceAnchor = BlockPos.ZERO;
         destinationAnchor = BlockPos.ZERO;
         relativePositions = List.of();
+        relativeEntityPositions = List.of();
         stateKeys = List.of();
         sourceEntityIds = List.of();
         destinationEntityIds = List.of();
@@ -198,6 +223,7 @@ public final class ShipMaterializationSavedData extends SavedData {
     public BlockPos sourceAnchor() { return sourceAnchor; }
     public BlockPos destinationAnchor() { return destinationAnchor; }
     public List<BlockPos> relativePositions() { return relativePositions; }
+    public List<BlockPos> relativeEntityPositions() { return relativeEntityPositions; }
     public List<String> stateKeys() { return stateKeys; }
     public List<UUID> sourceEntityIds() { return sourceEntityIds; }
     public List<UUID> destinationEntityIds() { return destinationEntityIds; }
