@@ -170,6 +170,7 @@ public final class ShipReplicaClient {
         if (replica == null
                 || level == null
                 || !replica.dimension().equals(dimension)
+                || !replica.dimension().equals(level.dimension().identifier().toString())
                 || !replica.anchor().equals(anchor)
                 || replica.blocks().isEmpty()) {
             return;
