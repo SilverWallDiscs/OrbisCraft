@@ -44,7 +44,7 @@
   "message.orbiscraft.ship.travel.empty": "No hay ningún viaje de nave guardado para recuperar.",
   "message.orbiscraft.ship.travel.status": "Registro de viaje: fase %1$s | origen %2$s en [%3$s] | destino %4$s en [%5$s] | transcurrido %6$s/%7$s segundos (%8$s%%).",
   "message.orbiscraft.ship.travel.resumed": "Viaje guardado recuperado: destino %1$s, transcurrido %2$s/%3$s segundos (%4$s%%).",
-  "message.orbiscraft.ship.travel.started": "Simulación de viaje guardada. Durará %1$s segundos y se reanudará después de reiniciar el servidor normalmente.",
+  "message.orbiscraft.ship.travel.started": "Cinemática de viaje iniciada. Durará %1$s segundos y se reanudará después de reiniciar el servidor normalmente.",
   "message.orbiscraft.ship.travel.cleared": "Se borró el registro del viaje guardado.",
   "message.orbiscraft.ship.travel.no_anchor": "La posición de origen debe contener una Plataforma de lanzamiento.",
   "message.orbiscraft.ship.travel.already_active": "Ya hay un registro de viaje activo. Consulta su estado o bórralo primero.",
