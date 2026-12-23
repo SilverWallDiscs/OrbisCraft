@@ -10,8 +10,13 @@ import java.util.List;
 import java.util.WeakHashMap;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.mixin.EntityStorageAccessor;
+import dev.silverwall.orbiscraft.mixin.ChunkMapAccessor;
+import dev.silverwall.orbiscraft.mixin.PersistentEntitySectionManagerAccessor;
+import dev.silverwall.orbiscraft.mixin.ServerChunkCacheAccessor;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,6 +29,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.entity.EntityPersistentStorage;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -43,6 +49,10 @@ public final class ShipBlueprint {
             new TicketType(12000L, TicketType.FLAG_LOADING);
     private static final Map<MinecraftServer, RecoveryTicketState> RECOVERY_TICKETS =
             new WeakHashMap<>();
+    private static final Map<MinecraftServer, Boolean> ASYNC_RECOVERY_PENDING = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Boolean> ASYNC_TRANSFER_PENDING = new WeakHashMap<>();
+    private static final Map<MinecraftServer, MaterializationRecovery> COMPLETED_RECOVERIES = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Long> RECOVERY_RETRY_AT = new WeakHashMap<>();
     // Avoid spilling container contents or running intermediate shape updates
     // that detach signs and other attached blocks during an atomic structure move.
     private static final int SHIP_TRANSFER_BLOCK_UPDATE_FLAGS =
@@ -198,7 +208,7 @@ public final class ShipBlueprint {
      * materialization journal as a vertical landing. The destination is fully
      * written and flushed before any original block or entity is removed.
      */
-    public static CopyResult moveAcrossDimensions(
+    public static CompletableFuture<CopyResult> moveAcrossDimensions(
             ServerLevel sourceLevel,
             BlockPos sourceAnchor,
             ServerLevel destinationLevel,
@@ -213,13 +223,13 @@ public final class ShipBlueprint {
                 destinationAnchor
         );
         if (sourceLevel == destinationLevel) {
-            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            return CompletableFuture.completedFuture(CopyResult.failure(Failure.PLACEMENT_FAILED));
         }
 
         CaptureResult capture = captureFromAnchor(sourceLevel, sourceAnchor);
         if (!capture.success()) {
             OrbisCraft.LOGGER.warn("Ship transfer transaction: source capture failed: {}", capture.failure());
-            return CopyResult.failure(capture.failure());
+            return CompletableFuture.completedFuture(CopyResult.failure(capture.failure()));
         }
 
         ShipBlueprintData blueprint = capture.blueprint();
@@ -241,19 +251,21 @@ public final class ShipBlueprint {
                 destinationFailure
         );
         if (destinationFailure != Failure.NONE) {
-            return CopyResult.failure(destinationFailure);
+            return CompletableFuture.completedFuture(CopyResult.failure(destinationFailure));
         }
 
         MinecraftServer server = sourceLevel.getServer();
         ShipMaterializationSavedData journal = ShipMaterializationSavedData.get(server);
         if (journal.isActive()) {
-            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            return CompletableFuture.completedFuture(CopyResult.failure(Failure.PLACEMENT_FAILED));
         }
 
         List<BlockPos> relativePositions = blueprint.blocks().stream()
                 .map(BlueprintBlock::relativePos)
                 .toList();
         List<BlockPos> relativeEntityPositions = collectRelativeEntityPositions(blueprint);
+        Set<ChunkPos> sourceChunkPositions = collectBlockChunkPositions(sourceAnchor, relativePositions);
+        Set<ChunkPos> destinationChunkPositions = collectBlockChunkPositions(destinationAnchor, relativePositions);
         List<String> stateKeys = blueprint.blocks().stream()
                 .map(block -> block.state().toString())
                 .toList();
@@ -280,7 +292,7 @@ public final class ShipBlueprint {
                 copiedBlockEntities,
                 copiedEntities
         )) {
-            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            return CompletableFuture.completedFuture(CopyResult.failure(Failure.PLACEMENT_FAILED));
         }
 
         // Store the recovery point before the first destination write.
@@ -301,13 +313,9 @@ public final class ShipBlueprint {
         if (!blockCopy.result().success()) {
             OrbisCraft.LOGGER.error("Ship transfer transaction: destination block copy failed: {}",
                     blockCopy.result().failure());
-            if (!rollbackMaterialization(destinationLevel, journal)) {
-                return CopyResult.failure(Failure.PLACEMENT_FAILED);
-            }
-            journal.clear();
-            destinationLevel.getChunkSource().save(true);
-            server.getDataStorage().saveAndJoin();
-            return blockCopy.result();
+            return rollbackAndPersistAsync(
+                    server, destinationLevel, journal, destinationChunkPositions, blockCopy.result()
+            );
         }
 
         OrbisCraft.LOGGER.info(
@@ -342,13 +350,9 @@ public final class ShipBlueprint {
         if (!entityCopy.result().success()) {
             OrbisCraft.LOGGER.error("Ship transfer transaction: entity copy failed: {}",
                     entityCopy.result().failure());
-            if (!rollbackMaterialization(destinationLevel, journal)) {
-                return CopyResult.failure(Failure.PLACEMENT_FAILED);
-            }
-            journal.clear();
-            destinationLevel.getChunkSource().save(true);
-            server.getDataStorage().saveAndJoin();
-            return entityCopy.result();
+            return rollbackAndPersistAsync(
+                    server, destinationLevel, journal, destinationChunkPositions, entityCopy.result()
+            );
         }
 
         OrbisCraft.LOGGER.info(
@@ -357,42 +361,196 @@ public final class ShipBlueprint {
                 (System.nanoTime() - entityCopyStartedAt) / 1_000_000L
         );
 
-        // Persist the complete destination only once, after both block entities
-        // and cloned entity trees are present. This avoids a redundant full chunk save.
+        CompletableFuture<CopyResult> transfer = new CompletableFuture<>();
+        ASYNC_TRANSFER_PENDING.put(server, true);
+        OrbisCraft.LOGGER.info(
+                "Ship transfer transaction: scheduling non-blocking destination chunk and entity writes."
+        );
         long destinationSaveStartedAt = System.nanoTime();
-        OrbisCraft.LOGGER.info("Ship transfer transaction: flushing destination chunks.");
-        destinationLevel.getChunkSource().save(true);
-        OrbisCraft.LOGGER.info(
-                "Ship transfer transaction: destination chunks flushed in {} ms.",
-                (System.nanoTime() - destinationSaveStartedAt) / 1_000_000L
-        );
+        flushLevelAsync(destinationLevel, destinationChunkPositions).whenComplete((ignored, destinationError) ->
+                server.execute(() -> {
+                    try {
+                        if (destinationError != null) {
+                            OrbisCraft.LOGGER.error(
+                                    "Ship transfer transaction: asynchronous destination save failed after {} ms; rolling back while the source is still intact.",
+                                    (System.nanoTime() - destinationSaveStartedAt) / 1_000_000L,
+                                    destinationError
+                            );
+                            rollbackAndPersistAsync(
+                                    server,
+                                    destinationLevel,
+                                    journal,
+                                    destinationChunkPositions,
+                                    CopyResult.failure(Failure.PLACEMENT_FAILED)
+                            ).whenComplete((rollbackResult, rollbackError) -> {
+                                if (rollbackError != null) {
+                                    transfer.completeExceptionally(rollbackError);
+                                } else {
+                                    transfer.complete(rollbackResult);
+                                }
+                            });
+                            return;
+                        }
 
-        journal.markCommitting();
-        OrbisCraft.LOGGER.info("Ship transfer transaction: persisting commit marker.");
-        persistenceStartedAt = System.nanoTime();
-        server.getDataStorage().saveAndJoin();
-        OrbisCraft.LOGGER.info(
-                "Ship transfer transaction: commit marker persisted in {} ms.",
-                (System.nanoTime() - persistenceStartedAt) / 1_000_000L
-        );
+                        OrbisCraft.LOGGER.info(
+                                "Ship transfer transaction: destination chunk and entity writes completed in {} ms.",
+                                (System.nanoTime() - destinationSaveStartedAt) / 1_000_000L
+                        );
 
-        if (!completeMaterialization(sourceLevel, destinationLevel, journal)) {
-            OrbisCraft.LOGGER.error("Ship transfer transaction: destination verification or source removal did not complete.");
-            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+                        // The journal may permit source removal only after the destination
+                        // region files and the entity region files have both reached disk.
+                        journal.markCommitting();
+                        OrbisCraft.LOGGER.info("Ship transfer transaction: persisting commit marker.");
+                        long commitJournalStartedAt = System.nanoTime();
+                        server.getDataStorage().saveAndJoin();
+                        OrbisCraft.LOGGER.info(
+                                "Ship transfer transaction: commit marker persisted in {} ms.",
+                                (System.nanoTime() - commitJournalStartedAt) / 1_000_000L
+                        );
+
+                        if (!verifyAndRemoveSource(sourceLevel, destinationLevel, journal)) {
+                            OrbisCraft.LOGGER.error(
+                                    "Ship transfer transaction: destination verification or source removal failed; journal retained for recovery."
+                            );
+                            transfer.complete(CopyResult.failure(Failure.PLACEMENT_FAILED));
+                            return;
+                        }
+
+                        long sourceSaveStartedAt = System.nanoTime();
+                        OrbisCraft.LOGGER.info(
+                                "Ship transfer transaction: scheduling non-blocking source chunk and entity writes."
+                        );
+                        flushLevelAsync(sourceLevel, sourceChunkPositions).whenComplete((sourceIgnored, sourceError) ->
+                                server.execute(() -> {
+                                    if (sourceError != null) {
+                                        OrbisCraft.LOGGER.error(
+                                                "Ship transfer transaction: asynchronous source save failed; commit journal retained for restart recovery.",
+                                                sourceError
+                                        );
+                                        ASYNC_TRANSFER_PENDING.remove(server);
+                                        transfer.complete(CopyResult.failure(Failure.PLACEMENT_FAILED));
+                                        return;
+                                    }
+                                    OrbisCraft.LOGGER.info(
+                                            "Ship transfer transaction: source chunk and entity writes completed in {} ms.",
+                                            (System.nanoTime() - sourceSaveStartedAt) / 1_000_000L
+                                    );
+                                    ASYNC_TRANSFER_PENDING.remove(server);
+                                    transfer.complete(CopyResult.success(
+                                            relativePositions.size(),
+                                            copiedBlockEntities,
+                                            copiedEntities
+                                    ));
+                                }));
+                    } catch (RuntimeException exception) {
+                        OrbisCraft.LOGGER.error(
+                                "Ship transfer transaction: failed while advancing the asynchronous commit.",
+                                exception
+                        );
+                        ASYNC_TRANSFER_PENDING.remove(server);
+                        transfer.complete(CopyResult.failure(Failure.PLACEMENT_FAILED));
+                    }
+                }));
+        return transfer;
+    }
+
+    /**
+     * Schedules current chunk and persistent-entity snapshots on the server
+     * thread, then returns a future completed by the underlying region writers.
+     * No server thread waits for storage I/O.
+     */
+    private static CompletableFuture<Void> flushLevelAsync(
+            ServerLevel level,
+            Set<ChunkPos> changedBlockChunks
+    ) {
+        try {
+            var chunkMap = ((ServerChunkCacheAccessor) (Object) level.getChunkSource())
+                    .orbiscraft$getChunkMap();
+            ChunkMapAccessor chunkMapInvoker = (ChunkMapAccessor) (Object) chunkMap;
+
+            // Queue only the chunks that the transaction changed. save(true) and
+            // save(false) iterate the entire accessible chunk set of the dimension.
+            for (ChunkPos pos : changedBlockChunks) {
+                var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
+                if (chunk == null) {
+                    throw new IllegalStateException(
+                            "A ship-transfer chunk became unavailable before it could be saved: " + pos
+                    );
+                }
+                boolean scheduled = chunkMapInvoker.orbiscraft$saveChunk(chunk);
+                if (!scheduled && chunk.isUnsaved()) {
+                    throw new IllegalStateException(
+                            "Minecraft refused to schedule a dirty ship-transfer chunk: " + pos
+                    );
+                }
+            }
+
+            level.getEntityManager().autoSave();
+            EntityPersistentStorage<Entity> persistentEntityStorage =
+                    ((PersistentEntitySectionManagerAccessor) (Object) level.getEntityManager())
+                            .orbiscraft$getPermanentStorage();
+            var entityStorage = ((EntityStorageAccessor) (Object) persistentEntityStorage)
+                    .orbiscraft$getSimpleRegionStorage();
+
+            return CompletableFuture.allOf(
+                    chunkMap.synchronize(true),
+                    entityStorage.synchronize(true)
+            );
+        } catch (RuntimeException exception) {
+            return CompletableFuture.failedFuture(exception);
+        }
+    }
+
+    private static Set<ChunkPos> collectBlockChunkPositions(
+            BlockPos anchor,
+            List<BlockPos> relativePositions
+    ) {
+        Set<ChunkPos> result = new HashSet<>();
+        for (BlockPos relative : relativePositions) {
+            BlockPos absolute = anchor.offset(relative);
+            result.add(new ChunkPos(absolute.getX() >> 4, absolute.getZ() >> 4));
+        }
+        return Set.copyOf(result);
+    }
+
+    private static Set<ChunkPos> journalBlockChunkPositions(
+            BlockPos anchor,
+            ShipMaterializationSavedData journal
+    ) {
+        return collectBlockChunkPositions(anchor, journal.relativePositions());
+    }
+
+    private static CompletableFuture<CopyResult> rollbackAndPersistAsync(
+            MinecraftServer server,
+            ServerLevel destinationLevel,
+            ShipMaterializationSavedData journal,
+            Set<ChunkPos> destinationChunkPositions,
+            CopyResult originalResult
+    ) {
+        if (!rollbackMaterialization(destinationLevel, journal)) {
+            ASYNC_TRANSFER_PENDING.remove(server);
+            return CompletableFuture.completedFuture(CopyResult.failure(Failure.PLACEMENT_FAILED));
         }
 
-        OrbisCraft.LOGGER.info(
-                "Ship transfer transaction: committed {} blocks, {} block entities and {} entities in {} ms.",
-                relativePositions.size(),
-                copiedBlockEntities,
-                copiedEntities,
-                (System.nanoTime() - transferStartedAt) / 1_000_000L
-        );
-        return CopyResult.success(
-                relativePositions.size(),
-                copiedBlockEntities,
-                copiedEntities
-        );
+        ASYNC_TRANSFER_PENDING.put(server, true);
+        CompletableFuture<CopyResult> rollback = new CompletableFuture<>();
+        flushLevelAsync(destinationLevel, destinationChunkPositions).whenComplete((ignored, error) ->
+                server.execute(() -> {
+                    if (error != null) {
+                        OrbisCraft.LOGGER.error(
+                                "Ship transfer rollback could not be persisted; recovery journal retained.",
+                                error
+                        );
+                        ASYNC_TRANSFER_PENDING.remove(server);
+                        rollback.complete(CopyResult.failure(Failure.PLACEMENT_FAILED));
+                        return;
+                    }
+                    journal.clear();
+                    server.getDataStorage().saveAndJoin();
+                    ASYNC_TRANSFER_PENDING.remove(server);
+                    rollback.complete(originalResult);
+                }));
+        return rollback;
     }
 
     /**
@@ -401,9 +559,24 @@ public final class ShipBlueprint {
      * The commit phase is completed idempotently only after the destination is verified.
      */
     public static MaterializationRecovery recoverMaterialization(MinecraftServer server) {
+        MaterializationRecovery completed = COMPLETED_RECOVERIES.remove(server);
+        if (completed != null) {
+            return completed;
+        }
+
         ShipMaterializationSavedData journal = ShipMaterializationSavedData.get(server);
         if (!journal.isActive()) {
             return MaterializationRecovery.NONE;
+        }
+        if (ASYNC_RECOVERY_PENDING.containsKey(server)) {
+            return MaterializationRecovery.WAITING;
+        }
+        if (ASYNC_TRANSFER_PENDING.containsKey(server)) {
+            return MaterializationRecovery.WAITING;
+        }
+        Long retryAt = RECOVERY_RETRY_AT.get(server);
+        if (retryAt != null && server.overworld().getGameTime() < retryAt) {
+            return MaterializationRecovery.WAITING;
         }
 
         ServerLevel sourceLevel = findLevel(server, journal.sourceDimension());
@@ -425,14 +598,108 @@ public final class ShipBlueprint {
             return MaterializationRecovery.WAITING;
         }
 
+        if (sourceLevel != destinationLevel) {
+            boolean committing = "COMMITTING_SOURCE_REMOVAL".equals(journal.phase());
+            if (committing) {
+                if (!verifyAndRemoveSource(sourceLevel, destinationLevel, journal)) {
+                    releaseRecoveryTickets(server, tickets);
+                    return MaterializationRecovery.WAITING;
+                }
+                OrbisCraft.LOGGER.info(
+                        "Ship transfer recovery: source removal is verified; scheduling asynchronous source persistence."
+                );
+                ASYNC_RECOVERY_PENDING.put(server, true);
+                flushLevelAsync(sourceLevel, journalBlockChunkPositions(journal.sourceAnchor(), journal)).whenComplete((ignored, error) ->
+                        server.execute(() -> {
+                            try {
+                                if (error != null) {
+                                    OrbisCraft.LOGGER.error(
+                                            "Ship transfer recovery: source persistence failed; commit journal retained.",
+                                            error
+                                    );
+                                    RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
+                                    return;
+                                }
+                                ShipTravelSavedData.get(server).markTransferCommitted(
+                                        server,
+                                        journal.sourceDimension(),
+                                        journal.sourceAnchor(),
+                                        journal.destinationDimension(),
+                                        journal.destinationAnchor(),
+                                        journal.blockCount(),
+                                        journal.blockEntityCount(),
+                                        journal.entityCount()
+                                );
+                                journal.clear();
+                                server.getDataStorage().saveAndJoin();
+                                COMPLETED_RECOVERIES.put(
+                                        server,
+                                        MaterializationRecovery.CROSS_DIMENSION_COMMITTED
+                                );
+                                RECOVERY_RETRY_AT.remove(server);
+                                OrbisCraft.LOGGER.info(
+                                        "Ship transfer recovery: cross-dimension commit persisted successfully."
+                                );
+                            } catch (RuntimeException exception) {
+                                OrbisCraft.LOGGER.error(
+                                        "Ship transfer recovery: could not finalize the committed transfer.",
+                                        exception
+                                );
+                                RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
+                            } finally {
+                                ASYNC_RECOVERY_PENDING.remove(server);
+                                releaseRecoveryTickets(server, tickets);
+                            }
+                        }));
+            } else {
+                // COPY/CLONING are safe to undo because the original ship still exists.
+                if (!rollbackMaterialization(destinationLevel, journal)) {
+                    releaseRecoveryTickets(server, tickets);
+                    return MaterializationRecovery.WAITING;
+                }
+                OrbisCraft.LOGGER.info(
+                        "Ship transfer recovery: rolled back the incomplete destination copy; scheduling asynchronous persistence."
+                );
+                ASYNC_RECOVERY_PENDING.put(server, true);
+                flushLevelAsync(destinationLevel, journalBlockChunkPositions(journal.destinationAnchor(), journal)).whenComplete((ignored, error) ->
+                        server.execute(() -> {
+                            try {
+                                if (error != null) {
+                                    OrbisCraft.LOGGER.error(
+                                            "Ship transfer recovery: rollback persistence failed; recovery journal retained.",
+                                            error
+                                    );
+                                    RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
+                                    return;
+                                }
+                                journal.clear();
+                                server.getDataStorage().saveAndJoin();
+                                COMPLETED_RECOVERIES.put(server, MaterializationRecovery.ROLLED_BACK);
+                                RECOVERY_RETRY_AT.remove(server);
+                                OrbisCraft.LOGGER.info(
+                                        "Ship transfer recovery: incomplete copy safely rolled back and persisted."
+                                );
+                            } catch (RuntimeException exception) {
+                                OrbisCraft.LOGGER.error(
+                                        "Ship transfer recovery: could not clear the rolled-back journal.",
+                                        exception
+                                );
+                                RECOVERY_RETRY_AT.put(server, server.overworld().getGameTime() + 20L);
+                            } finally {
+                                ASYNC_RECOVERY_PENDING.remove(server);
+                                releaseRecoveryTickets(server, tickets);
+                            }
+                        }));
+            }
+            return MaterializationRecovery.WAITING;
+        }
+
         try {
             if ("COMMITTING_SOURCE_REMOVAL".equals(journal.phase())) {
                 if (!completeMaterialization(sourceLevel, destinationLevel, journal)) {
                     return MaterializationRecovery.WAITING;
                 }
-                return sourceLevel == destinationLevel
-                        ? MaterializationRecovery.COMMITTED
-                        : MaterializationRecovery.CROSS_DIMENSION_COMMITTED;
+                return MaterializationRecovery.COMMITTED;
             }
 
             // COPY and CLONING are safe to undo: source blocks and source entities remain intact.
@@ -789,7 +1056,12 @@ public final class ShipBlueprint {
         }
     }
 
-    private static boolean completeMaterialization(
+    /**
+     * Verifies the fully persisted destination and removes only the matching
+     * original ship. Persistence of the source is deliberately handled by the
+     * caller so cross-dimension transfers can wait asynchronously.
+     */
+    private static boolean verifyAndRemoveSource(
             ServerLevel sourceLevel,
             ServerLevel destinationLevel,
             ShipMaterializationSavedData journal
@@ -823,6 +1095,10 @@ public final class ShipBlueprint {
         // A missing cloned entity must never cause deletion of the only remaining original.
         for (UUID cloneId : journal.destinationEntityIds()) {
             if (destinationLevel.getEntity(cloneId) == null) {
+                OrbisCraft.LOGGER.error(
+                        "Ship transfer commit: destination entity {} is missing; original ship retained.",
+                        cloneId
+                );
                 return false;
             }
         }
@@ -856,6 +1132,22 @@ public final class ShipBlueprint {
             if (original != null) {
                 original.discard();
             }
+        }
+        OrbisCraft.LOGGER.info(
+                "Ship transfer commit: removed the original ship from {} at {}.",
+                sourceLevel.dimension().identifier(),
+                journal.sourceAnchor()
+        );
+        return true;
+    }
+
+    private static boolean completeMaterialization(
+            ServerLevel sourceLevel,
+            ServerLevel destinationLevel,
+            ShipMaterializationSavedData journal
+    ) {
+        if (!verifyAndRemoveSource(sourceLevel, destinationLevel, journal)) {
+            return false;
         }
 
         long sourceSaveStartedAt = System.nanoTime();
