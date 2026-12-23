@@ -191,7 +191,21 @@ public final class ShipReplicaClient {
             replicaLift = maxY - minY + 2.0;
         }
 
+        if (camera == null || camera.pos == null) {
+            return;
+        }
+
         poseStack.pushPose();
+
+        // COLLECT_SUBMITS exposes a fresh world-level PoseStack, unlike a
+        // BlockEntityRenderer's stack which is already translated to its
+        // block position relative to the camera. Match vanilla/Create's
+        // render-origin convention before applying the ship-local transform.
+        poseStack.translate(
+                anchor.getX() - camera.pos.x,
+                anchor.getY() - camera.pos.y,
+                anchor.getZ() - camera.pos.z
+        );
         poseStack.translate(0.0, replicaLift, 0.0);
 
         // Submit ordinary baked block models.
