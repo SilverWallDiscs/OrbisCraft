@@ -300,7 +300,7 @@ ci.cancel();
     - ~~Mantener visible la réplica completa aunque el chunk del anclaje se descargue del cliente o quede fuera del frustum.~~ Corregido en 0.22.1+26.4 mediante `LevelRenderEvents.COLLECT_SUBMITS`: la réplica se envía desde el payload global de renderizado y no depende del `BlockEntityRenderer` de origen.
     - ~~Persistir el indicador de transferencia orbital y el estado de preparación del aterrizaje; reanudar la subida/transferencia después de reiniciar y devolver a los ocupantes al origen si el traslado falla.~~ Implementado en `ShipAscentSavedData` y el journal de viaje.
     - `0.22.0+26.4`: `./gradlew build` y CI aprobadas en push #524, PR #525 y `main` CI #526 (Java 25); artefacto `orbiscraft-0.22.0-26.4` generado desde el commit `789cf939`.
-    - `0.22.1+26.4`: build y CI de la corrección de renderizado global pendientes de aprobación.
+    - ~~`0.22.1+26.4`: `./gradlew build` y CI aprobadas en push #536 y PR #537 (Java 25); artefacto `orbiscraft-0.22.1-26.4` generado.~~
     - Validación manual pendiente: probar el bloqueo de construcción en el Overworld, las cinco etapas cinematográficas, la transición dimensional y llegada en `orbiscraft:space` a Y=1500, renderizado durante todo el ascenso, y preservación de pasajeros/inventarios tras un reinicio.
 
 El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al terminar, la estructura y sus ocupantes se trasladan a `orbiscraft:space` y el anclaje queda en Y=1500; en el Overworld no se pueden colocar bloques desde Y=1500. El mapa de destinos llega en la fase 5.
