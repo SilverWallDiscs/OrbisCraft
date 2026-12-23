@@ -10,7 +10,8 @@
     "EntityMotionSyncInvoker",
     "ServerChunkCacheAccessor",
     "PersistentEntitySectionManagerAccessor",
-    "EntityStorageAccessor"
+    "EntityStorageAccessor",
+    "ChunkMapAccessor"
   ],
   "client": [
     "SpaceSkyRendererMixin",
