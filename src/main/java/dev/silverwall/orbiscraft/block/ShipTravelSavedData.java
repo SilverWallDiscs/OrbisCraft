@@ -308,6 +308,10 @@ public final class ShipTravelSavedData extends SavedData {
                                 return;
                             }
 
+                            // The 60-second timeout protects only chunk acquisition.
+                            // Once chunks are ready, the durable async write barriers may
+                            // legitimately take longer without being mistaken for a load stall.
+                            transferStartedNanos = 0L;
                             OrbisCraft.LOGGER.info("Ship transfer: validating the prepared landing area.");
                             ShipBlueprint.DestinationCheck destinationCheck =
                                     ShipBlueprint.validateDestination(
