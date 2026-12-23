@@ -44,7 +44,7 @@
   "message.orbiscraft.ship.travel.empty": "There is no saved ship travel to resume.",
   "message.orbiscraft.ship.travel.status": "Travel record: phase %1$s | source %2$s at [%3$s] | destination %4$s at [%5$s] | elapsed %6$s/%7$s seconds (%8$s%%).",
   "message.orbiscraft.ship.travel.resumed": "Saved ship travel restored: destination %1$s, elapsed %2$s/%3$s seconds (%4$s%%).",
-  "message.orbiscraft.ship.travel.started": "Travel simulation saved. It will run for %1$s seconds and resume after a normal server restart.",
+  "message.orbiscraft.ship.travel.started": "Travel cinematic started. It will run for %1$s seconds and resume after a normal server restart.",
   "message.orbiscraft.ship.travel.cleared": "Saved ship travel record cleared.",
   "message.orbiscraft.ship.travel.no_anchor": "The source position must contain a Launch Platform block.",
   "message.orbiscraft.ship.travel.already_active": "A ship travel record is already active. Check its status or clear it first.",
