@@ -67,6 +67,7 @@ public final class ShipTravelSavedData extends SavedData {
     private long lastCheckpointSecond;
     private long lastBroadcastSecond = Long.MIN_VALUE;
     private boolean transferPending;
+    private long transferStartedNanos;
 
     public ShipTravelSavedData() {
         this(false, false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO, 0L, 0L, 0L);
@@ -209,7 +210,17 @@ public final class ShipTravelSavedData extends SavedData {
         if ("MATERIALIZING".equals(phase)) {
             // ShipReplicaController owns write-ahead recovery and resolves any
             // interrupted copy before this travel record attempts another one.
-            if (ShipMaterializationSavedData.get(server).isActive() || transferPending) {
+            if (ShipMaterializationSavedData.get(server).isActive()) {
+                return;
+            }
+            if (transferPending) {
+                // Destination chunk loading is asynchronous. If it never finishes,
+                // fail closed and leave the source ship untouched.
+                if (transferStartedNanos > 0L
+                        && System.nanoTime() - transferStartedNanos > 60_000_000_000L) {
+                    failTransfer(server, Component.translatable(
+                            "message.orbiscraft.ship.travel.transfer_loading_timeout"));
+                }
                 return;
             }
             startMaterialization(server);
@@ -225,11 +236,22 @@ public final class ShipTravelSavedData extends SavedData {
             return;
         }
 
+        long preflightStartedNanos = System.nanoTime();
+        OrbisCraft.LOGGER.info(
+                "Ship transfer: rebuilding the source snapshot for {} -> {} at {} -> {}.",
+                sourceDimension, destinationDimension, sourceAnchor, destinationAnchor
+        );
         ShipBlueprint.DestinationPlan plan = ShipBlueprint.prepareDestination(
                 sourceLevel,
                 sourceAnchor,
                 destinationLevel,
                 destinationAnchor
+        );
+        OrbisCraft.LOGGER.info(
+                "Ship transfer: source snapshot/preflight finished in {} ms (success={}, chunks={}).",
+                (System.nanoTime() - preflightStartedNanos) / 1_000_000L,
+                plan.success(),
+                plan.requiredChunks().size()
         );
         if (!plan.success()) {
             failTransfer(server, destinationFailureMessage(plan.failure()));
@@ -237,8 +259,20 @@ public final class ShipTravelSavedData extends SavedData {
         }
 
         transferPending = true;
+        transferStartedNanos = System.nanoTime();
         List<ChunkPos> ticketedChunks = plan.requiredChunks();
         List<CompletableFuture<?>> loading = new ArrayList<>(ticketedChunks.size());
+        OrbisCraft.LOGGER.info(
+                "Ship transfer: requesting {} destination chunks using temporary tickets.",
+                ticketedChunks.size()
+        );
+        server.getPlayerList().broadcastSystemMessage(
+                Component.translatable(
+                        "message.orbiscraft.ship.travel.preparing_final_destination",
+                        ticketedChunks.size()
+                ),
+                false
+        );
         for (ChunkPos chunkPos : ticketedChunks) {
             loading.add(destinationLevel.getChunkSource().addTicketAndLoadWithRadius(
                     LANDING_TRANSFER_TICKET,
@@ -248,68 +282,86 @@ public final class ShipTravelSavedData extends SavedData {
         }
 
         CompletableFuture.allOf(loading.toArray(CompletableFuture[]::new))
-                .whenComplete((ignored, error) -> server.execute(() -> {
-                    try {
-                        if (!hasRecord || !active || !"MATERIALIZING".equals(phase)) {
-                            return;
-                        }
-                        if (error != null) {
-                            failTransfer(server, Component.translatable(
-                                    "message.orbiscraft.ship.travel.destination_loading_failed"));
-                            return;
-                        }
+                .whenComplete((ignored, error) -> {
+                    long chunkLoadMillis = (System.nanoTime() - transferStartedNanos) / 1_000_000L;
+                    server.execute(() -> {
+                        try {
+                            OrbisCraft.LOGGER.info(
+                                    "Ship transfer: destination chunk preparation finished in {} ms (error={}).",
+                                    chunkLoadMillis,
+                                    error == null ? "none" : error.toString()
+                            );
+                            if (!hasRecord || !active || !"MATERIALIZING".equals(phase)) {
+                                return;
+                            }
+                            if (error != null) {
+                                failTransfer(server, Component.translatable(
+                                        "message.orbiscraft.ship.travel.destination_loading_failed"));
+                                return;
+                            }
 
-                        ShipBlueprint.DestinationCheck destinationCheck =
-                                ShipBlueprint.validateDestination(
-                                        plan,
-                                        destinationLevel,
-                                        destinationAnchor
-                                );
-                        if (!destinationCheck.success()) {
-                            failTransfer(server, destinationFailureMessage(destinationCheck.failure()));
-                            return;
-                        }
+                            OrbisCraft.LOGGER.info("Ship transfer: validating the prepared landing area.");
+                            ShipBlueprint.DestinationCheck destinationCheck =
+                                    ShipBlueprint.validateDestination(
+                                            plan,
+                                            destinationLevel,
+                                            destinationAnchor
+                                    );
+                            if (!destinationCheck.success()) {
+                                failTransfer(server, destinationFailureMessage(destinationCheck.failure()));
+                                return;
+                            }
 
-                        ShipBlueprint.CopyResult result = ShipBlueprint.moveAcrossDimensions(
-                                sourceLevel,
-                                sourceAnchor,
-                                destinationLevel,
-                                destinationAnchor
-                        );
-                        if (!result.success()
-                                && !ShipMaterializationSavedData.get(server).isActive()) {
-                            failTransfer(server, destinationFailureMessage(result.failure()));
-                        } else if (result.success() && active) {
-                            // Normally completed from inside the transaction before its
-                            // journal is cleared. Keep this fallback for a future refactor.
-                            markTransferCommitted(
-                                    server,
-                                    sourceDimension,
+                            server.getPlayerList().broadcastSystemMessage(
+                                    Component.translatable("message.orbiscraft.ship.travel.destination_ready"),
+                                    false
+                            );
+                            OrbisCraft.LOGGER.info(
+                                    "Ship transfer: landing validation passed; starting transaction for {} blocks, {} block entities and {} entities.",
+                                    destinationCheck.checkedBlocks(),
+                                    destinationCheck.checkedBlockEntities(),
+                                    destinationCheck.checkedEntities()
+                            );
+                            ShipBlueprint.CopyResult result = ShipBlueprint.moveAcrossDimensions(
+                                    sourceLevel,
                                     sourceAnchor,
-                                    destinationDimension,
-                                    destinationAnchor,
-                                    result.copiedBlocks(),
-                                    result.copiedBlockEntities(),
-                                    result.copiedEntities()
+                                    destinationLevel,
+                                    destinationAnchor
                             );
+                            if (!result.success()
+                                    && !ShipMaterializationSavedData.get(server).isActive()) {
+                                failTransfer(server, destinationFailureMessage(result.failure()));
+                            } else if (result.success() && active) {
+                                markTransferCommitted(
+                                        server,
+                                        sourceDimension,
+                                        sourceAnchor,
+                                        destinationDimension,
+                                        destinationAnchor,
+                                        result.copiedBlocks(),
+                                        result.copiedBlockEntities(),
+                                        result.copiedEntities()
+                                );
+                            }
+                        } catch (RuntimeException exception) {
+                            OrbisCraft.LOGGER.error("Could not materialize the ship in its destination dimension", exception);
+                            if (!ShipMaterializationSavedData.get(server).isActive()) {
+                                failTransfer(server, Component.translatable(
+                                        "message.orbiscraft.ship.travel.transfer_generic_failure"));
+                            }
+                        } finally {
+                            for (ChunkPos chunkPos : ticketedChunks) {
+                                destinationLevel.getChunkSource().removeTicketWithRadius(
+                                        LANDING_TRANSFER_TICKET,
+                                        chunkPos,
+                                        0
+                                );
+                            }
+                            transferPending = false;
+                            transferStartedNanos = 0L;
                         }
-                    } catch (RuntimeException exception) {
-                        OrbisCraft.LOGGER.error("Could not materialize the ship in its destination dimension", exception);
-                        if (!ShipMaterializationSavedData.get(server).isActive()) {
-                            failTransfer(server, Component.translatable(
-                                    "message.orbiscraft.ship.travel.transfer_generic_failure"));
-                        }
-                    } finally {
-                        for (ChunkPos chunkPos : ticketedChunks) {
-                            destinationLevel.getChunkSource().removeTicketWithRadius(
-                                    LANDING_TRANSFER_TICKET,
-                                    chunkPos,
-                                    0
-                            );
-                        }
-                        transferPending = false;
-                    }
-                }));
+                    });
+                });
     }
 
     private void failTransfer(MinecraftServer server, Component reason) {
@@ -319,6 +371,7 @@ public final class ShipTravelSavedData extends SavedData {
         active = false;
         phase = "FAILED";
         transferPending = false;
+        transferStartedNanos = 0L;
         setDirty();
         server.getDataStorage().saveAndJoin();
         syncNow(server);
@@ -355,7 +408,6 @@ public final class ShipTravelSavedData extends SavedData {
         phase = "COMPLETE";
         transferPending = false;
         setDirty();
-        server.getDataStorage().saveAndJoin();
         syncNow(server);
         server.getPlayerList().broadcastSystemMessage(
                 Component.translatable(
