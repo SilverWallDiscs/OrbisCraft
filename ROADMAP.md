@@ -252,7 +252,7 @@ ci.cancel();
   - Integración en `main`: commit `f29f9a9`; `./gradlew build` y CI aprobadas en la ejecución #271. La validación manual continúa pendiente.
   - **Corrección visual 0.16.1+26.4:** la Tierra inicia abajo y al doble de tamaño; durante el viaje desciende y se reduce. La Luna y el Sol permanecen fijos. Validación manual pendiente.
   - ~~**Herramientas de ajuste del cielo (0.16.2+26.4):** comandos `space move` y `space info`.~~ Implementado en 0.16.2, pero la primera prueba de inicio del usuario detectó argumentos no serializables en el registro del árbol de comandos.
-  - ~~**Corrección de comandos 0.16.3+26.4:** reemplazar el argumento `StringArgumentType` por nodos literales `earth`, `moon` y `sun`; usar `DoubleArgument` serializable de Minecraft 26.4 para valores decimales; conservar todos los subcomandos y las firmas.~~ Implementado; build y CI pendientes de esta corrección. Validación de inicio y pruebas manuales pendientes.
+  - ~~**Corrección de comandos 0.16.3+26.4:** reemplazar el argumento `StringArgumentType` por nodos literales `earth`, `moon` y `sun`; usar `DoubleArgument` serializable de Minecraft 26.4 para valores decimales; conservar todos los subcomandos y las firmas.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en la ejecución #306. Validación de inicio y pruebas manuales pendientes.
 
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
