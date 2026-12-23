@@ -131,10 +131,6 @@ public final class ShipTravelClient {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
-            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xFF050913);
-            return;
-        }
 
         // Fully cover the vanilla panorama/portal background and its progress map.
         graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xFF050913);
