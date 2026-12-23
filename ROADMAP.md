@@ -236,17 +236,19 @@ ci.cancel();
       - ~~Procesar en servidor las entidades cercanas al casco después de su tick, con respuesta de contacto, deslizamiento, suelo y reinicio de caída.~~ Implementado; build y CI aprobadas en 0.15.8+26.4.
       - ~~Transportar los árboles de entidades capturados como pasajeros de la nave; restaurar sus posiciones de origen antes de materialización y guardado, y persistir UUID/estado para recuperación.~~ Implementado; build y CI aprobadas en 0.15.8+26.4.
       - ~~Ajustar el render de entidades capturadas para no aplicar dos veces la elevación cuando la entidad real ya acompaña la nave.~~ Implementado; build y CI aprobadas en 0.15.8+26.4.
-      - Validación del usuario: la solución de física de la rama `arreglo-fisicas`, ya integrada en `main`, corrige el acompañamiento del jugador y de las entidades durante el ascenso. Pendientes: colisión fina del casco, saltos, cancelación y aterrizaje sin pérdidas ni duplicados.
+      - ~~Validación del usuario, 23 de diciembre de 2026: la solución de la rama `arreglo-fisicas` mantiene al jugador y a las entidades sobre la nave durante el ascenso; las pruebas de pared/techo, cancelación y aterrizaje tampoco dejaron entidades, bloques ni inventarios duplicados.~~ Pendiente para una pasada posterior: pruebas exhaustivas de saltos, superficies parciales y recorrido multijugador.
     - **Corrección 0.15.9+26.4 (bloques de origen transparentes a la cámara):**
       - ~~Desactivar `isSuffocating` solo para las posiciones originales de la nave durante el ascenso, replicando el comportamiento del cristal sin cambiar los estados de bloque.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en 0.15.9+26.4.
       - ~~Desactivar `isViewBlocking` en esas mismas posiciones para evitar el overlay oscuro cuando la cámara atraviesa el techo invisible.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en 0.15.9+26.4.
       - ~~Mantener intactas las formas de colisión de la réplica móvil y restaurar el comportamiento normal de los bloques al cancelar o completar el ascenso.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en 0.15.9+26.4.
-      - Validación manual pendiente: atravesar con la cabeza la huella del techo original sin overlay ni asfixia, conservar la colisión del techo elevado y comprobar la restauración tras cancelar/aterrizar.
+      - ~~Validación manual completada por el usuario, 23 de diciembre de 2026: atravesar techo y paredes originales sin pantalla negra ni asfixia; mantener colisión del casco elevado; restaurar el comportamiento al cancelar o completar el ascenso.~~
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
-  - La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.
-  - Mostrar destino y tiempo restante.
-  - El servidor guarda inicio y duración, para que todos vean lo mismo y se retome al volver a entrar.
+  - ~~El servidor guarda inicio y duración del trayecto y sincroniza el estado con todos los jugadores de la dimensión de origen; al reconectar o reiniciar se restaura el progreso guardado.~~ Implementado; build y CI aprobadas en 0.16.0+26.4.
+  - ~~Mostrar el destino y el tiempo restante en un HUD compartido, actualizado desde el reloj autoritativo del servidor.~~ Implementado; build y CI aprobadas en 0.16.0+26.4.
+  - ~~Animar el cielo sin mover la nave: la Tierra se aleja y baja de tamaño; la Luna desciende y crece hasta quedar debajo de la nave.~~ Implementado; build y CI aprobadas en 0.16.0+26.4.
+  - ~~Al completar o limpiar el viaje, retirar el HUD y restaurar las posiciones originales de los astros.~~ Implementado; build y CI aprobadas en 0.16.0+26.4.
+  - Validación manual pendiente: viaje de 60 segundos, sincronización multijugador, reconexión/reinicio a mitad del viaje, finalización y limpieza.
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
 El código de cambio de dimensión anterior es un esquema todavía no integrado. Primero hay que probar la transferencia segura a los dos destinos fijos antes de añadir las cinemáticas.
@@ -300,4 +302,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego 0.15.9+26.4: subirse a la cubierta durante la pausa de ignición y seguir ascendiendo sin caer ni jittering; comprobar colisión con paredes/techo; llevar mobs y otras entidades capturadas sobre la nave; caminar/saltar fuera y volver a la cubierta; cancelar y aterrizar verificando que entidades, bloques e inventarios quedan una sola vez en su lugar.
+Validar en juego 0.16.0+26.4: iniciar un viaje de 1.200 ticks, observar HUD y movimiento de Tierra/Luna; comprobar sincronización para otro jugador; reconectar y reiniciar a mitad del trayecto; confirmar que al completar o limpiar el viaje desaparece el HUD y el cielo vuelve a su posición inicial.
