@@ -624,9 +624,9 @@ public final class OrbisCraftCommands {
      * Starts the fixed orbital route: animate the connected ship for 1,200
      * server ticks and materialize its complete structure at anchor Y=1500.
      *
-     * The route runs only in the tall OrbisCraft space dimension so neither
-     * the live players nor the moving collision body can cross vanilla's
-     * overworld build-height ceiling during the flight.
+     * The Overworld and OrbisCraft space dimension both use the extended
+     * vertical build range so the moving ship collision body and its occupants
+     * can safely travel to the final Y coordinate without crossing a world limit.
      */
     private static int startOrbitalAscent(CommandSourceStack source, BlockPos anchor) {
         ServerPlayer player = source.getPlayer();
