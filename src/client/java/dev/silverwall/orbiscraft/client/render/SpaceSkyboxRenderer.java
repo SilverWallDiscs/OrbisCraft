@@ -52,9 +52,9 @@ public final class SpaceSkyboxRenderer {
      * The billboards are centered around the camera and keep a fixed sky direction.
      */
     private static final CelestialBody[] CELESTIAL_BODIES = {
-            new CelestialBody("sun", celestialTexture("sun"), new Vector3f(-0.36F, 0.32F, 0.87F), 4.8F),
-            new CelestialBody("earth", celestialTexture("earth"), new Vector3f(0.05F, -0.40F, 0.91F), 11.2F),
-            new CelestialBody("moon", celestialTexture("moon"), new Vector3f(0.82F, 0.18F, 0.50F), 2.8F)
+            new CelestialBody("sun", celestialTexture("sun"), 22.48F, -18.77F, 4.80F, 0.00F),
+            new CelestialBody("earth", celestialTexture("earth"), 0.00F, 90.00F, 140.00F, -87.00F),
+            new CelestialBody("moon", celestialTexture("moon"), -38.40F, -11.55F, 12.00F, 0.00F)
     };
 
     /*
@@ -228,10 +228,13 @@ public final class SpaceSkyboxRenderer {
         renderPass.setIndexBuffer(indexBuffer, indexType);
         Minecraft minecraft = Minecraft.getInstance();
         float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        boolean travelActive = ShipTravelClient.isActiveInCurrentDimension(minecraft);
         float travelProgress = ShipTravelClient.progress(minecraft, partialTick);
         for (int body = 0; body < CELESTIAL_BODY_COUNT; body++) {
             TextureHandle texture = CELESTIAL_TEXTURES[body];
-            Matrix4f bodyModelView = celestialModelView(skyModelView, body, travelProgress, partialTick);
+            Matrix4f bodyModelView = celestialModelView(
+                    skyModelView, body, travelActive, travelProgress, partialTick
+            );
             GpuBufferSlice bodyTransforms = RenderSystem.getDynamicUniforms().writeTransform(
                     bodyModelView,
                     WHITE,
@@ -248,13 +251,14 @@ public final class SpaceSkyboxRenderer {
     }
 
     /**
-     * Applies the live server-controlled pose to a celestial billboard. The
-     * travel cinematic is an extra Earth-only offset layered over the chosen
-     * base pose; normal command tuning remains visible outside that journey.
+     * Applies the live server-controlled pose to a celestial billboard. During
+     * travel, only Earth's size is animated from 200 to its orbital default;
+     * its direction and spin remain fixed, as do the Sun and Moon.
      */
     private static Matrix4f celestialModelView(
             Matrix4f skyModelView,
             int bodyIndex,
+            boolean travelActive,
             float travelProgress,
             float partialTick
     ) {
@@ -267,11 +271,10 @@ public final class SpaceSkyboxRenderer {
         float size;
         float spin;
         if (configured == null) {
-            Vector3f bakedDirection = new Vector3f(body.direction()).normalize();
-            yaw = (float) Math.toDegrees(Math.atan2(-bakedDirection.x, bakedDirection.z));
-            pitch = (float) Math.toDegrees(Math.asin(-bakedDirection.y));
+            yaw = body.yaw();
+            pitch = body.pitch();
             size = body.halfSize();
-            spin = 0.0F;
+            spin = body.spin();
         } else {
             yaw = configured.yaw();
             pitch = configured.pitch();
@@ -279,18 +282,12 @@ public final class SpaceSkyboxRenderer {
             spin = configured.spin();
         }
 
-        Vector3f sourceDirection = new Vector3f(body.direction()).normalize();
+        Vector3f sourceDirection = directionFromYawPitch(body.yaw(), body.pitch());
         Vector3f direction = directionFromYawPitch(yaw, pitch);
 
-        if (bodyIndex == 1 && travelProgress > 0.0F) {
+        if (bodyIndex == 1 && travelActive) {
             float easedProgress = travelProgress * travelProgress * (3.0F - 2.0F * travelProgress);
-            Vector3f travelTarget = new Vector3f(-0.08F, -0.995F, 0.04F).normalize();
-            direction = new Vector3f(
-                    direction.x + (travelTarget.x - direction.x) * easedProgress,
-                    direction.y + (travelTarget.y - direction.y) * easedProgress,
-                    direction.z + (travelTarget.z - direction.z) * easedProgress
-            ).normalize();
-            size *= 1.0F - 0.90F * easedProgress;
+            size = 200.0F + (body.halfSize() - 200.0F) * easedProgress;
         }
 
         Vector3f sourceCenter = new Vector3f(sourceDirection).mul(CELESTIAL_DISTANCE);
@@ -426,7 +423,7 @@ public final class SpaceSkyboxRenderer {
     }
 
     private static void writeCelestialQuad(VertexConsumer buffer, CelestialBody body) {
-        Vector3f direction = new Vector3f(body.direction()).normalize();
+        Vector3f direction = directionFromYawPitch(body.yaw(), body.pitch());
         Vector3f referenceUp = Math.abs(direction.y) > 0.95F
                 ? new Vector3f(0.0F, 0.0F, 1.0F)
                 : new Vector3f(0.0F, 1.0F, 0.0F);
@@ -478,6 +475,13 @@ public final class SpaceSkyboxRenderer {
         );
     }
 
-    private record CelestialBody(String name, Identifier texture, Vector3f direction, float halfSize) {
+    private record CelestialBody(
+            String name,
+            Identifier texture,
+            float yaw,
+            float pitch,
+            float halfSize,
+            float spin
+    ) {
     }
 }
