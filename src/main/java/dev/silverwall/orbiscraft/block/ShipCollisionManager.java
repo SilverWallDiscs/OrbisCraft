@@ -89,7 +89,7 @@ public final class ShipCollisionManager {
         double nextLift = liftAt(payload, elapsedTicks);
         double delta = nextLift - active.lift();
         if (delta > 1.0E-6) {
-            carrySupportedPlayers(level, payload, active.lift(), delta, false);
+            carrySupportedPlayers(level, payload, active.lift(), delta, true);
         }
         SERVER_SHIPS.put(server, new ServerShip(payload, nextLift));
     }
@@ -145,7 +145,7 @@ public final class ShipCollisionManager {
 
             AABB localBounds = shape.bounds();
             double candidateLift = playerBox.minY - (pos.getY() + localBounds.maxY);
-            if (candidateLift < -0.14 || candidateLift > maxLift + 0.14) {
+            if (candidateLift < -0.30 || candidateLift > maxLift + 0.30) {
                 continue;
             }
             double clampedLift = Math.max(0.0, Math.min(maxLift, candidateLift));
@@ -154,7 +154,7 @@ public final class ShipCollisionManager {
                     pos.getY() + clampedLift,
                     pos.getZ()
             );
-            if (Math.abs(surface.maxY - playerBox.minY) <= 0.14
+            if (Math.abs(surface.maxY - playerBox.minY) <= 0.30
                     && surface.maxX > playerBox.minX + 0.015
                     && surface.minX < playerBox.maxX - 0.015
                     && surface.maxZ > playerBox.minZ + 0.015
@@ -325,34 +325,38 @@ public final class ShipCollisionManager {
             return;
         }
 
+        // Include the full ship footprint and enough vertical room for a player
+        // standing inside the cabin or jumping from the deck.
         AABB searchBounds = new AABB(
                 minX - 0.25,
-                minY + previousLift - 0.25,
+                minY + previousLift - 0.30,
                 minZ - 0.25,
                 maxX + 1.25,
-                maxY + previousLift + 2.5,
+                maxY + previousLift + 3.5,
                 maxZ + 1.25
         );
-        List<Entity> players = level.getEntities(
-                (Entity) null,
-                searchBounds,
-                entity -> entity instanceof ServerPlayer
-                        && entity.getVehicle() == null
-                        && (includeJumping || entity.getDeltaMovement().y <= 0.05)
-        );
 
-        for (Entity candidate : players) {
-            if (!(candidate instanceof ServerPlayer player)) {
+        // Use the server's authoritative player list rather than the generic
+        // entity-section query. This guarantees that connected players are
+        // considered even when their entity section changes during the ascent.
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+            if (player.level() != level || player.getVehicle() != null) {
                 continue;
             }
-            AABB playerBox = player.getBoundingBox();
-            boolean supported = includeJumping && playerBox.intersects(searchBounds);
 
+            AABB playerBox = player.getBoundingBox();
+            if (!playerBox.intersects(searchBounds)) {
+                continue;
+            }
+
+            boolean ridingShip = false;
+            double maxGapAboveDeck = includeJumping ? 2.5 : 0.30;
             for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
                 var pos = payload.anchor().offset(block.relativePos());
                 if (!level.hasChunkAt(pos)) {
                     continue;
                 }
+
                 VoxelShape shape = block.state().getCollisionShape(
                         level,
                         pos,
@@ -367,20 +371,26 @@ public final class ShipCollisionManager {
                         pos.getY() + previousLift,
                         pos.getZ()
                 );
-                if (Math.abs(surface.maxY - playerBox.minY) <= 0.14
-                        && surface.maxX > playerBox.minX + 0.015
+                double gapAboveSurface = playerBox.minY - surface.maxY;
+                if (gapAboveSurface < -0.30 || gapAboveSurface > maxGapAboveDeck) {
+                    continue;
+                }
+
+                if (surface.maxX > playerBox.minX + 0.015
                         && surface.minX < playerBox.maxX - 0.015
                         && surface.maxZ > playerBox.minZ + 0.015
                         && surface.minZ < playerBox.maxZ - 0.015) {
-                    supported = true;
+                    ridingShip = true;
                     break;
                 }
             }
 
-            if (supported) {
+            if (ridingShip) {
                 player.setPos(player.getX(), player.getY() + liftDelta, player.getZ());
                 var velocity = player.getDeltaMovement();
-                if (includeJumping || velocity.y < 0.0) {
+                // Preserve an intentional jump; only cancel downward drift that
+                // could leave the player one tick behind the moving collision deck.
+                if (velocity.y < 0.0) {
                     player.setDeltaMovement(velocity.x, 0.0, velocity.z);
                 }
             }
