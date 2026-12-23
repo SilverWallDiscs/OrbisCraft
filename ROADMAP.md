@@ -248,8 +248,9 @@ ci.cancel();
   - ~~Mostrar el destino y el tiempo restante en un HUD compartido, actualizado desde el reloj autoritativo del servidor.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
   - ~~Animar el cielo sin mover la nave: la Tierra comienza grande debajo de la nave y se aleja descendiendo y reduciéndose; la Luna permanece fija durante todo el trayecto.~~ Implementado; ajuste visual `0.16.1+26.4`, con build y CI pendientes de esta corrección.
   - ~~Al completar o limpiar el viaje, retirar el HUD y restaurar las posiciones originales de los astros.~~ Implementado; `./gradlew build` y CI de la implementación aprobadas en `0.16.0+26.4`.
-  - Validación manual pendiente: viaje de 60 segundos, sincronización multijugador, reconexión/reinicio a mitad del viaje, finalización y limpieza.
+  - Validación manual pendiente: viaje de 60 segundos; confirmar que la Tierra empieza grande y debajo de la nave, que se aleja y se reduce, que la Luna y el Sol no se mueven, y que HUD/sincronización/reconexión/finalización siguen funcionando.
   - Integración en `main`: commit `f29f9a9`; `./gradlew build` y CI aprobadas en la ejecución #271. La validación manual continúa pendiente.
+  - **Corrección visual 0.16.1+26.4:** la Tierra inicia abajo y al doble de tamaño; durante el viaje desciende y se reduce. La Luna y el Sol permanecen fijos. Validación manual pendiente.
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
 El código de cambio de dimensión anterior es un esquema todavía no integrado. Primero hay que probar la transferencia segura a los dos destinos fijos antes de añadir las cinemáticas.
@@ -303,4 +304,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego 0.16.0+26.4: iniciar un viaje de 1.200 ticks, observar HUD y movimiento de Tierra/Luna; comprobar sincronización para otro jugador; reconectar y reiniciar a mitad del trayecto; confirmar que al completar o limpiar el viaje desaparece el HUD y el cielo vuelve a su posición inicial.
+Validar en juego 0.16.1+26.4: iniciar un viaje de 1.200 ticks; comprobar que la Tierra aparece grande debajo de la nave y luego se aleja/reduce, mientras la Luna permanece exactamente en su posición; probar HUD, sincronización multijugador, reconexión/reinicio y limpieza al finalizar.
