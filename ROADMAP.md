@@ -251,7 +251,7 @@ ci.cancel();
   - Validación manual pendiente: viaje de 60 segundos; confirmar que la Tierra empieza grande y debajo de la nave, que se aleja y se reduce, que la Luna y el Sol no se mueven, y que HUD/sincronización/reconexión/finalización siguen funcionando.
   - Integración en `main`: commit `f29f9a9`; `./gradlew build` y CI aprobadas en la ejecución #271. La validación manual continúa pendiente.
   - **Corrección visual 0.16.1+26.4:** la Tierra inicia abajo y al doble de tamaño; durante el viaje desciende y se reduce. La Luna y el Sol permanecen fijos. Validación manual pendiente.
-  - **Herramientas de ajuste del cielo (0.16.2+26.4):** comandos de operador para animar tamaño, posición yaw/pitch absoluta o relativa, apuntar al lugar mirado, girar la textura y restaurar valores originales; sincronizar ajustes entre jugadores y mostrar los valores actuales con `space info`. La configuración es temporal y vuelve a valores base al iniciar el servidor. Build y CI pendientes.
+  - ~~**Herramientas de ajuste del cielo (0.16.2+26.4):** comandos de operador `space move` para animar tamaño, posición yaw/pitch absoluta o relativa, apuntar al lugar mirado, girar la textura y restaurar valores originales; sincronizar ajustes entre jugadores y mostrar valores actuales con `space info`. La configuración es temporal y vuelve a valores base al iniciar el servidor.~~ Implementado; `./gradlew build` y CI aprobadas en la ejecución #293. Validación manual pendiente.
 
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
