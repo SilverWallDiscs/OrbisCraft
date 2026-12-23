@@ -2,6 +2,7 @@ package dev.silverwall.orbiscraft.block;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
@@ -36,7 +37,8 @@ public final class ShipReplicaController {
     public static int start(
             ServerLevel sourceLevel,
             BlockPos sourceAnchor,
-            List<ShipBlueprint.ReplicaBlock> capturedBlocks
+            List<ShipBlueprint.ReplicaBlock> capturedBlocks,
+            List<UUID> capturedEntities
     ) {
         List<ShipReplicaPayload.BlockEntry> entries = capturedBlocks.stream()
                 .map(block -> new ShipReplicaPayload.BlockEntry(block.relativePos(), block.state()))
@@ -45,7 +47,8 @@ public final class ShipReplicaController {
                 true,
                 sourceLevel.dimension().identifier().toString(),
                 sourceAnchor,
-                entries
+                entries,
+                capturedEntities
         );
 
         MinecraftServer server = sourceLevel.getServer();
@@ -69,6 +72,7 @@ public final class ShipReplicaController {
                 false,
                 previous.dimension(),
                 previous.anchor(),
+                List.of(),
                 List.of()
         );
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
