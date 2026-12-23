@@ -92,7 +92,8 @@ public final class ShipTravelSavedData extends SavedData {
                     .forGetter(data -> data.sourceEntityIds),
             UUID_CODEC.listOf().optionalFieldOf("destination_entity_ids", List.of())
                     .forGetter(data -> data.destinationEntityIds),
-            Codec.LONG.optionalFieldOf("completed_trips", 0L).forGetter(data -> data.completedTrips)
+            Codec.LONG.optionalFieldOf("completed_trips", 0L).forGetter(data -> data.completedTrips),
+            Codec.LONG.optionalFieldOf("consecutive_trips", 0L).forGetter(data -> data.consecutiveTrips)
     ).apply(instance, ShipTravelSavedData::new));
 
     private static final SavedDataType<ShipTravelSavedData> TYPE = new SavedDataType<>(
@@ -117,6 +118,7 @@ public final class ShipTravelSavedData extends SavedData {
     private List<UUID> sourceEntityIds = List.of();
     private List<UUID> destinationEntityIds = List.of();
     private long completedTrips;
+    private long consecutiveTrips;
     private final Set<UUID> pendingTransfersInFlight = new HashSet<>();
     private long lastPendingRetryTick = Long.MIN_VALUE;
     private long lastCheckpointSecond;
@@ -128,7 +130,7 @@ public final class ShipTravelSavedData extends SavedData {
 
     public ShipTravelSavedData() {
         this(false, false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO,
-                0L, 0L, 0L, List.of(), List.of(), List.of(), List.of(), 0L);
+                0L, 0L, 0L, List.of(), List.of(), List.of(), List.of(), 0L, 0L);
     }
 
     private ShipTravelSavedData(
@@ -146,7 +148,8 @@ public final class ShipTravelSavedData extends SavedData {
             List<ShipPlayerTransfer.Snapshot> pendingPlayerSnapshots,
             List<UUID> sourceEntityIds,
             List<UUID> destinationEntityIds,
-            long completedTrips
+            long completedTrips,
+            long consecutiveTrips
     ) {
         this.hasRecord = hasRecord;
         this.active = active;
@@ -163,6 +166,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.sourceEntityIds = List.copyOf(sourceEntityIds);
         this.destinationEntityIds = List.copyOf(destinationEntityIds);
         this.completedTrips = Math.max(0L, completedTrips);
+        this.consecutiveTrips = Math.max(0L, consecutiveTrips);
         this.lastCheckpointSecond = this.elapsedTicks / 20L;
     }
 
@@ -252,6 +256,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.startGameTime = 0L;
         this.elapsedTicks = 0L;
         this.durationTicks = 0L;
+        this.consecutiveTrips = 0L;
         this.playerSnapshots = List.of();
         this.pendingPlayerSnapshots = List.of();
         this.sourceEntityIds = List.of();
@@ -511,6 +516,7 @@ public final class ShipTravelSavedData extends SavedData {
         releasePendingTickets();
         active = false;
         phase = "FAILED";
+        consecutiveTrips = 0L;
         playerSnapshots = List.of();
         sourceEntityIds = List.of();
         destinationEntityIds = List.of();
@@ -595,6 +601,7 @@ public final class ShipTravelSavedData extends SavedData {
         phase = "COMPLETE";
         transferPending = false;
         completedTrips++;
+        consecutiveTrips++;
         setDirty();
 
         // Persist completion and any offline occupants before clearing the
@@ -895,6 +902,10 @@ public final class ShipTravelSavedData extends SavedData {
 
     public int getPendingPlayerTransfers() {
         return pendingPlayerSnapshots.size();
+    }
+
+    public long getConsecutiveTrips() {
+        return consecutiveTrips;
     }
 
     public boolean isActive() {
