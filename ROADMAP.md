@@ -237,6 +237,11 @@ ci.cancel();
       - ~~Transportar los árboles de entidades capturados como pasajeros de la nave; restaurar sus posiciones de origen antes de materialización y guardado, y persistir UUID/estado para recuperación.~~ Implementado; build y CI aprobadas en 0.15.8+26.4.
       - ~~Ajustar el render de entidades capturadas para no aplicar dos veces la elevación cuando la entidad real ya acompaña la nave.~~ Implementado; build y CI aprobadas en 0.15.8+26.4.
       - Validación manual pendiente: jugador en cubierta durante ignición y ascenso, colisión con casco, mobs y entidades capturados, saltos y cancelación/aterrizaje sin pérdidas ni duplicados.
+    - **Corrección 0.15.9+26.4 (bloques fuente transparentes para cámara y asfixia):**
+      - Desactivar `isSuffocating(level, pos)` en las posiciones originales suprimidas durante el ascenso, replicando el comportamiento de cristal y evitando asfixia causada por el casco invisible.
+      - Desactivar `isViewBlocking(level, pos, nearPlaneBox)` en esas mismas posiciones para que la cámara no aplique el overlay oscuro al atravesar la huella original.
+      - Conservar la colisión dinámica de la nave elevada y limitar ambos cambios a la huella fuente mientras el ascenso esté activo.
+      - Validación manual pendiente: atravesar el antiguo techo y paredes sin pantalla negra, confirmar que se sigue chocando contra la réplica móvil y verificar restauración al cancelar o aterrizar.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
   - La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.
@@ -295,4 +300,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego 0.15.8+26.4: subirse a la cubierta durante la pausa de ignición y seguir ascendiendo sin caer ni jittering; comprobar colisión con paredes/techo; llevar mobs y otras entidades capturadas sobre la nave; caminar/saltar fuera y volver a la cubierta; cancelar y aterrizar verificando que entidades, bloques e inventarios quedan una sola vez en su lugar.
+Validar en juego 0.15.9+26.4: atravesar las posiciones originales del techo/paredes sin oscurecimiento ni asfixia; confirmar colisión real con el techo y las paredes de la réplica móvil; comprobar que jugadores y entidades acompañan la nave; cancelar y aterrizar verificando que bloques, inventarios y entidades se restauran una sola vez.
