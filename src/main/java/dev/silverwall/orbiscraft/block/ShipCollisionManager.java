@@ -9,11 +9,14 @@ import java.util.WeakHashMap;
 
 import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -29,7 +32,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public final class ShipCollisionManager {
     private static final Map<MinecraftServer, ServerShip> SERVER_SHIPS = new WeakHashMap<>();
-    private static volatile ShipReplicaPayload CLIENT_SHIP;
+    private static volatile ClientShip CLIENT_SHIP;
+    private static final ThreadLocal<Integer> SOURCE_SHAPE_BYPASS = ThreadLocal.withInitial(() -> 0);
 
     private ShipCollisionManager() {
     }
@@ -44,7 +48,7 @@ public final class ShipCollisionManager {
             return;
         }
         double lift = liftAt(payload, elapsedTicks);
-        SERVER_SHIPS.put(server, new ServerShip(payload, lift));
+        SERVER_SHIPS.put(server, new ServerShip(payload, lift, sourceBlockPositions(payload)));
     }
 
     public static void cancelServer(MinecraftServer server) {
@@ -66,8 +70,59 @@ public final class ShipCollisionManager {
 
     public static void setClientPayload(ShipReplicaPayload payload) {
         CLIENT_SHIP = payload != null && payload.active() && payload.ascentActive()
-                ? payload
+                ? new ClientShip(payload, sourceBlockPositions(payload))
                 : null;
+    }
+
+    /**
+     * Suppresses collision at the original coordinates of a ship while its
+     * moving replica is active. The source states remain intact for landing
+     * transactions and crash recovery.
+     */
+    public static boolean shouldSuppressSourceCollision(BlockGetter blockGetter, BlockPos pos) {
+        if (SOURCE_SHAPE_BYPASS.get() > 0 || pos == null || !(blockGetter instanceof Level level)) {
+            return false;
+        }
+
+        String dimension = level.dimension().identifier().toString();
+        if (level.isClientSide()) {
+            ClientShip active = CLIENT_SHIP;
+            return active != null && active.payload().ascentActive()
+                    && active.payload().dimension().equals(dimension)
+                    && active.sourceBlockPositions().contains(pos.asLong());
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            ServerShip active = SERVER_SHIPS.get(serverLevel.getServer());
+            return active != null && active.payload().ascentActive()
+                    && active.payload().dimension().equals(dimension)
+                    && active.sourceBlockPositions().contains(pos.asLong());
+        }
+        return false;
+    }
+
+    /**
+     * Reads the original block shape for the moving proxy, bypassing the
+     * source-position suppression for this internal lookup only.
+     */
+    public static VoxelShape getSourceCollisionShape(
+            BlockState state, Level level, BlockPos pos, CollisionContext context
+    ) {
+        int depth = SOURCE_SHAPE_BYPASS.get();
+        SOURCE_SHAPE_BYPASS.set(depth + 1);
+        try {
+            return state.getCollisionShape(level, pos, context);
+        } finally {
+            if (depth == 0) SOURCE_SHAPE_BYPASS.remove();
+            else SOURCE_SHAPE_BYPASS.set(depth);
+        }
+    }
+
+    private static Set<Long> sourceBlockPositions(ShipReplicaPayload payload) {
+        Set<Long> positions = new HashSet<>(payload.blocks().size());
+        for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
+            positions.add(payload.anchor().offset(block.relativePos()).asLong());
+        }
+        return Set.copyOf(positions);
     }
 
     /**
@@ -130,7 +185,7 @@ public final class ShipCollisionManager {
                 continue;
             }
 
-            VoxelShape shape = block.state().getCollisionShape(level, pos, CollisionContext.of(player));
+            VoxelShape shape = getSourceCollisionShape(block.state(), level, pos, CollisionContext.of(player));
             if (shape.isEmpty()) {
                 continue;
             }
@@ -174,7 +229,7 @@ public final class ShipCollisionManager {
         ShipReplicaPayload payload = active.payload();
         double nextLift = liftAt(payload, elapsedTicks);
         // Players are carried by their own client (see the client-side post-physics resolver).
-        SERVER_SHIPS.put(server, new ServerShip(payload, nextLift));
+        SERVER_SHIPS.put(server, new ServerShip(payload, nextLift, active.sourceBlockPositions()));
     }
 
     /**
@@ -213,7 +268,7 @@ public final class ShipCollisionManager {
             if (!level.hasChunkAt(pos)) {
                 continue;
             }
-            VoxelShape shape = block.state().getCollisionShape(
+            VoxelShape shape = getSourceCollisionShape(block.state(), 
                     level,
                     pos,
                     CollisionContext.of(player)
@@ -255,7 +310,7 @@ public final class ShipCollisionManager {
             AABB queryBox
     ) {
         ActiveGeometry active = activeGeometry(source, level);
-        if (active == null || active.lift() <= 1.0E-6 || queryBox == null) {
+        if (active == null || queryBox == null) {
             return List.of();
         }
 
@@ -278,7 +333,7 @@ public final class ShipCollisionManager {
                 continue;
             }
 
-            VoxelShape localShape = block.state().getCollisionShape(level, sourcePos, context);
+            VoxelShape localShape = getSourceCollisionShape(block.state(), level, sourcePos, context);
             if (localShape.isEmpty()) {
                 continue;
             }
@@ -289,51 +344,6 @@ public final class ShipCollisionManager {
             }
         }
         return collisions;
-    }
-
-    /**
-     * Removes the source ship's now-invisible block collisions while the
-     * moving collision proxy is active. Other world blocks are untouched.
-     */
-    public static void filterSourceCollisions(
-            Entity source,
-            Level level,
-            AABB queryBox,
-            List<VoxelShape> collisions
-    ) {
-        ActiveGeometry active = activeGeometry(source, level);
-        if (active == null || active.lift() <= 1.0E-6 || queryBox == null || collisions.isEmpty()) {
-            return;
-        }
-
-        AABB searchBox = movementQueryBox(source, queryBox);
-        Set<CollisionBoundsKey> sourceBounds = new HashSet<>();
-        CollisionContext context = CollisionContext.of(source);
-        for (ShipReplicaPayload.BlockEntry block : active.payload().blocks()) {
-            var pos = active.payload().anchor().offset(block.relativePos());
-            double x = pos.getX();
-            double y = pos.getY();
-            double z = pos.getZ();
-            if (searchBox.maxX <= x || searchBox.minX >= x + 1.0
-                    || searchBox.maxY <= y || searchBox.minY >= y + 1.0
-                    || searchBox.maxZ <= z || searchBox.minZ >= z + 1.0
-                    || !level.hasChunkAt(pos)) {
-                continue;
-            }
-
-            VoxelShape shape = block.state().getCollisionShape(level, pos, context);
-            if (shape.isEmpty()) {
-                continue;
-            }
-            AABB bounds = shape.bounds().move(x, y, z);
-            if (bounds.intersects(searchBox)) {
-                sourceBounds.add(CollisionBoundsKey.from(bounds));
-            }
-        }
-
-        if (!sourceBounds.isEmpty()) {
-            collisions.removeIf(shape -> sourceBounds.contains(CollisionBoundsKey.from(shape.bounds())));
-        }
     }
 
     /**
@@ -353,11 +363,12 @@ public final class ShipCollisionManager {
             return null;
         }
         if (level.isClientSide()) {
-            ShipReplicaPayload payload = CLIENT_SHIP;
-            if (payload == null
-                    || !payload.dimension().equals(level.dimension().identifier().toString())) {
+            ClientShip clientShip = CLIENT_SHIP;
+            if (clientShip == null
+                    || !clientShip.payload().dimension().equals(level.dimension().identifier().toString())) {
                 return null;
             }
+            ShipReplicaPayload payload = clientShip.payload();
             double elapsedTicks = level.getGameTime() - payload.ascentStartGameTime();
             return new ActiveGeometry(payload, liftAt(payload, elapsedTicks));
         }
@@ -373,22 +384,6 @@ public final class ShipCollisionManager {
     }
 
     private record ActiveGeometry(ShipReplicaPayload payload, double lift) {
-    }
-
-    private record CollisionBoundsKey(
-            double minX,
-            double minY,
-            double minZ,
-            double maxX,
-            double maxY,
-            double maxZ
-    ) {
-        private static CollisionBoundsKey from(AABB bounds) {
-            return new CollisionBoundsKey(
-                    bounds.minX, bounds.minY, bounds.minZ,
-                    bounds.maxX, bounds.maxY, bounds.maxZ
-            );
-        }
     }
 
     private static void carrySupportedPlayers(
@@ -450,7 +445,7 @@ public final class ShipCollisionManager {
                     continue;
                 }
 
-                VoxelShape shape = block.state().getCollisionShape(
+                VoxelShape shape = getSourceCollisionShape(block.state(), 
                         level,
                         pos,
                         CollisionContext.of(player)
@@ -509,6 +504,11 @@ public final class ShipCollisionManager {
                 * ShipAscentCurve.easedProgress(elapsedTicks, payload.ascentDurationTicks());
     }
 
-    private record ServerShip(ShipReplicaPayload payload, double lift) {
+    private record ServerShip(
+            ShipReplicaPayload payload, double lift, Set<Long> sourceBlockPositions
+    ) {
+    }
+
+    private record ClientShip(ShipReplicaPayload payload, Set<Long> sourceBlockPositions) {
     }
 }
