@@ -252,7 +252,9 @@ ci.cancel();
   - Integración en `main`: commit `f29f9a9`; `./gradlew build` y CI aprobadas en la ejecución #271. La validación manual continúa pendiente.
   - **Corrección visual 0.16.1+26.4:** la Tierra inicia abajo y al doble de tamaño; durante el viaje desciende y se reduce. La Luna y el Sol permanecen fijos. Validación manual pendiente.
   - ~~**Herramientas de ajuste del cielo (0.16.2+26.4):** comandos `space move` y `space info`.~~ Implementado en 0.16.2, pero la primera prueba de inicio del usuario detectó argumentos no serializables en el registro del árbol de comandos.
-  - ~~**Corrección de comandos 0.16.3+26.4:** reemplazar el argumento `StringArgumentType` por nodos literales `earth`, `moon` y `sun`; usar `DoubleArgument` serializable de Minecraft 26.4 para valores decimales; conservar todos los subcomandos y las firmas.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en la ejecución #306. Validación de inicio y pruebas manuales pendientes.
+  - ~~**Corrección de comandos 0.16.3+26.4:** reemplazar el argumento `StringArgumentType` por nodos literales `earth`, `moon` y `sun`; usar `DoubleArgument` serializable de Minecraft 26.4 para valores decimales; conservar todos los subcomandos y las firmas.~~ Implementado; `./gradlew build` y CI de `main` aprobadas en la ejecución #306. El usuario confirmó el inicio y consultó `space info` el 23 de diciembre de 2026; quedan pendientes las pruebas de los demás subcomandos.
+
+  - **Ajuste de órbita 0.16.4+26.4:** establecer los defaults exactos de Sol (yaw 22.48°, pitch -18.77°, size 4.80, spin 0°), Tierra (yaw 0°, pitch 90°, size 140, spin -87°) y Luna (yaw -38.40°, pitch -11.55°, size 12, spin 0°), tanto en el estado autoritativo del servidor como en el render inicial del cliente. Durante el viaje, mantener fijos la orientación y el giro de los tres cuerpos; animar únicamente el tamaño de la Tierra de 200 a 140 con la curva suave existente. Implementado; pendiente de `./gradlew build`, CI y validación manual.
 
 - **4.9** Todo cambio de dimensión lleva cinemática, siguiendo los pasos A a E. Si el juego se cierra a mitad, se retoma desde el estado guardado (4.5) sin duplicar la nave ni su contenido.
 
@@ -307,7 +309,7 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego 0.16.3+26.4: iniciar un viaje de 1.200 ticks; comprobar que la Tierra aparece grande debajo de la nave y luego se aleja/reduce, mientras la Luna permanece exactamente en su posición; probar HUD, sincronización multijugador, reconexión/reinicio y limpieza al finalizar.
+Validar en juego 0.16.4+26.4: en órbita, confirmar los tres valores predeterminados compartidos; iniciar un viaje de 1.200 ticks y comprobar que la Tierra empieza con size 200 y termina en size 140 sin cambiar yaw, pitch ni spin. Sol y Luna deben permanecer fijos. Probar HUD, sincronización multijugador, reconexión/reinicio y limpieza al finalizar.
 
 
-Probar comandos de ajuste: `size`, `pos`, `by`, `here`, `spin`, `reset` e `info`; confirmar transición de 100 ticks, sincronización multijugador y reinicio de valores base al reiniciar el servidor.
+Completar las pruebas de comandos de ajuste: `size`, `pos`, `by`, `here`, `spin`, `reset` e `info`; confirmar transición de 100 ticks, sincronización multijugador y que `reset` recupera los nuevos valores base.
