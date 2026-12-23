@@ -121,7 +121,11 @@
   "message.orbiscraft.ship.travel.transfer_loading_timeout": "Destination chunks did not finish loading within 60 seconds. The transfer was cancelled and the original ship was kept.",
   "message.orbiscraft.ship.travel.recovery_status": "Successful trips: %1$s | consecutive successful trips: %2$s | passengers awaiting reconnect: %3$s.",
   "message.orbiscraft.ship.travel.pending_players": "Cannot start another trip yet: %1$s passenger(s) from the previous trip must reconnect and be delivered first.",
-  "message.orbiscraft.ship.ascent.space_dimension_required": "The orbital route must start in OrbisCraft Space. Enter the orbiscraft:space dimension before launching toward Y=1500.",
+  "message.orbiscraft.ship.ascent.space_dimension_required": "The orbital route must start in the Overworld. Build and launch your ship from the Overworld to reach OrbisCraft Space.",
   "message.orbiscraft.ship.ascent.target_already_reached": "The ship anchor is already at or above the target altitude Y=%1$s.",
-  "message.orbiscraft.ship.ascent.orbital_started": "Orbital ascent started: %1$s blocks, %2$s thrusters, %3$s seconds, anchor Y=%4$s to Y=%5$s. The ship and its occupants move together; the ship materializes at the target after the animation. Compatible clients: %6$s."
+  "message.orbiscraft.ship.ascent.orbital_started": "Orbital ascent started: %1$s blocks, %2$s thrusters, %3$s seconds, anchor Y=%4$s to orbital altitude Y=%5$s. The A–E cinematic will transfer the ship and its occupants into OrbisCraft Space at Y=1500. Overworld construction is blocked at and above Y=1500. Compatible clients: %6$s.",
+  "message.orbiscraft.ship.ascent.orbital_arrival_recovered": "The orbital transfer was recovered. The ship is safely in OrbisCraft Space.",
+  "message.orbiscraft.ship.ascent.orbital_travel_record_missing": "The orbital ascent has no matching dimension-travel journal. The ascent was cancelled and the original ship was preserved.",
+  "message.orbiscraft.ship.ascent.orbital_arrived": "Orbital arrival complete. The ship was materialized in OrbisCraft Space at Y=1500.",
+  "message.orbiscraft.ship.ascent.orbital_transfer_failed": "The orbital transfer could not finish. The original ship and its occupants were returned to the Overworld."
 }
