@@ -292,11 +292,11 @@ ci.cancel();
     - ~~`./gradlew build` y CI aprobadas en push #470, pull request #471 y `main` CI #472 (Java 25); artefacto `orbiscraft-0.20.0-26.4` generado. Validación manual confirmada por el usuario el 23 de diciembre de 2026.~~
     - ~~Validación manual: reiniciar durante el temporizador y comprobar que continúa; interrumpir durante materialización en fases pre-commit y commit; verificar que pasajeros online/offline llegan una sola vez; completar diez viajes consecutivos y comprobar `consecutive successful trips: 10`.~~ Validado por el usuario el 23 de diciembre de 2026.
   - **4.10 Ascenso orbital a Y=1500 (0.21.0+26.4):**
-    - Ampliar los límites verticales del Overworld y de `orbiscraft:space` para permitir construir y materializar naves hasta Y=1500, conservando las propiedades ambientales del mundo.
-    - Añadir `/orbiscraft ship ascent orbit <anclaje>`: iniciar desde la posición actual un ascenso autoritativo de exactamente 1200 ticks (60 segundos) hacia Y=1500.
-    - Reutilizar la réplica visual, curva de aceleración, propulsores, colisión móvil y transporte de jugadores/entidades durante el vuelo.
-    - Al finalizar, materializar transaccionalmente la nave en el mismo X/Z y con el anclaje exactamente en Y=1500; preservar inventarios, entidades y pasajeros y no retirar el origen hasta confirmar el destino.
-    - Persistir duración, progreso y altura final para reanudar el ascenso tras reiniciar el servidor.
+    - ~~Ampliar los límites verticales del Overworld y de `orbiscraft:space` a 2048 bloques de altura, permitiendo construir y materializar naves hasta Y=1500 y conservando las propiedades ambientales del mundo.~~ Implementado.
+    - ~~Añadir `/orbiscraft ship ascent orbit <anclaje>`: iniciar desde la posición actual un ascenso autoritativo de exactamente 1200 ticks (60 segundos) hacia Y=1500.~~ Implementado.
+    - ~~Reutilizar la réplica visual, curva de aceleración, propulsores, colisión móvil y transporte de jugadores/entidades durante el vuelo.~~ Implementado.
+    - ~~Al finalizar, materializar transaccionalmente la nave en el mismo X/Z con el anclaje exactamente en Y=1500; preservar inventarios, entidades y pasajeros y no retirar el origen hasta confirmar el destino.~~ Implementado mediante el journal de materialización existente.
+    - ~~Persistir duración, progreso y altura final para reanudar el ascenso tras reiniciar el servidor.~~ Integrado con ShipAscentSavedData.
     - ~~`./gradlew build` y CI aprobadas en push #488, pull request #489 y `main` CI #490 (Java 25); artefacto `orbiscraft-0.21.0-26.4` generado.~~ Validación manual pendiente.
     - Validación manual pendiente: comprobar ascenso completo de 1200 ticks; mantener jugadores/entidades sobre la nave; verificar anclaje final Y=1500; comprobar inventarios y ausencia de duplicados; reiniciar durante el ascenso y comprobar que reanuda el progreso.
 
