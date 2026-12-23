@@ -93,5 +93,6 @@
   "message.orbiscraft.ship.ascent.recovery_resumed": "Saved ascent resumed: %1$s/%2$s seconds elapsed (%3$s%%). The original ship is still intact until landing.",
   "message.orbiscraft.ship.ascent.recovery_changed": "Saved ascent cancelled: the ship no longer matches its saved snapshot. The source ship was left untouched.",
   "message.orbiscraft.ship.ascent.recovery_aborted": "Saved ascent could not be resumed safely. The original ship was left untouched.",
-  "message.orbiscraft.ship.ascent.recovery_aborted_reason": "Saved ascent cancelled because it could not be resumed safely: %1$s. The original ship was left untouched."
+  "message.orbiscraft.ship.ascent.recovery_aborted_reason": "Saved ascent cancelled because it could not be resumed safely: %1$s. The original ship was left untouched.",
+  "message.orbiscraft.ship.ascent.status": "Saved ascent: %1$s/%2$s seconds (%3$s%%) | source %4$s at %5$s."
 }

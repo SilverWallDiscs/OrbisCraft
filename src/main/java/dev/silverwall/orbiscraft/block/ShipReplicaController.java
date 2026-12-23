@@ -28,6 +28,7 @@ public final class ShipReplicaController {
     private static final Map<MinecraftServer, ShipReplicaPayload> ACTIVE = new WeakHashMap<>();
     private static final Map<MinecraftServer, List<BlockPos>> ASCENT_THRUSTERS = new WeakHashMap<>();
     private static final Map<MinecraftServer, Long> NEXT_RECOVERY_ATTEMPT = new WeakHashMap<>();
+    private static final Map<MinecraftServer, Boolean> RECOVERY_CLOCK_REBASED = new WeakHashMap<>();
     private static final long RECOVERY_RETRY_INTERVAL_TICKS = 20L;
 
     private ShipReplicaController() {
@@ -41,12 +42,15 @@ public final class ShipReplicaController {
                 sendIfSupported(handler.getPlayer(), payload);
             }
         });
+        ServerLifecycleEvents.SERVER_STARTED.register(ShipReplicaController::prepareRecoveryClock);
+        ServerLifecycleEvents.SERVER_STOPPING.register(ShipReplicaController::flushProgressOnShutdown);
         ServerTickEvents.END_SERVER_TICK.register(ShipReplicaController::tickAscent);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ACTIVE.remove(server);
             ASCENT_THRUSTERS.remove(server);
             NEXT_RECOVERY_ATTEMPT.remove(server);
-            // Deliberately do not clear ShipAscentSavedData: it is the restart journal.
+            RECOVERY_CLOCK_REBASED.remove(server);
+            // The durable journal is intentionally retained only while an ascent is active.
         });
     }
 
@@ -72,6 +76,9 @@ public final class ShipReplicaController {
         );
 
         MinecraftServer server = sourceLevel.getServer();
+        if (ShipAscentSavedData.get(server).isActive()) {
+            return -1;
+        }
         ACTIVE.put(server, payload);
         ASCENT_THRUSTERS.remove(server);
         return broadcast(server, payload);
@@ -111,6 +118,10 @@ public final class ShipReplicaController {
         )) {
             return -1;
         }
+
+        RECOVERY_CLOCK_REBASED.put(server, true);
+        // Make the initial journal durable before any client starts the animation.
+        server.getDataStorage().saveAndJoin();
 
         return activateAscent(
                 server,
@@ -162,6 +173,7 @@ public final class ShipReplicaController {
         ASCENT_THRUSTERS.remove(server);
         NEXT_RECOVERY_ATTEMPT.remove(server);
 
+        RECOVERY_CLOCK_REBASED.remove(server);
         ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
         boolean hadSavedAscent = savedData.isActive();
         String dimension = previous != null
@@ -169,6 +181,7 @@ public final class ShipReplicaController {
                 : savedData.sourceDimension();
         BlockPos anchor = previous != null ? previous.anchor() : savedData.sourceAnchor();
         savedData.clear();
+        server.getDataStorage().saveAndJoin();
 
         if (previous == null && !hadSavedAscent) {
             return false;
@@ -199,6 +212,18 @@ public final class ShipReplicaController {
     }
 
     private static void tickAscent(MinecraftServer server) {
+        ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
+        if (savedData.isActive()) {
+            ServerLevel clockLevel = findLevel(server, savedData.sourceDimension());
+            if (clockLevel != null) {
+                ensureRecoveryClock(server, savedData, clockLevel);
+                if (savedData.advance(clockLevel.getGameTime())) {
+                    // Persist each elapsed second so a normal restart keeps the exact ascent position.
+                    server.getDataStorage().saveAndJoin();
+                }
+            }
+        }
+
         ShipReplicaPayload payload = ACTIVE.get(server);
         if (payload == null || !payload.ascentActive()) {
             restorePersistedAscent(server);
@@ -214,10 +239,9 @@ public final class ShipReplicaController {
             return;
         }
 
-        long elapsedTicks = sourceLevel.getGameTime() - payload.ascentStartGameTime();
-        if (elapsedTicks < 0L) {
-            return;
-        }
+        long elapsedTicks = savedData.isActive()
+                ? savedData.elapsedTicks()
+                : Math.max(0L, sourceLevel.getGameTime() - payload.ascentStartGameTime());
 
         if (elapsedTicks >= payload.ascentDurationTicks()) {
             ShipBlueprint.CopyResult moved = ShipBlueprint.moveVertically(
@@ -292,6 +316,46 @@ public final class ShipReplicaController {
         }
     }
 
+    private static void prepareRecoveryClock(MinecraftServer server) {
+        ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
+        if (!savedData.isActive()) {
+            return;
+        }
+        ServerLevel sourceLevel = findLevel(server, savedData.sourceDimension());
+        if (sourceLevel != null) {
+            ensureRecoveryClock(server, savedData, sourceLevel);
+        }
+    }
+
+    private static void ensureRecoveryClock(
+            MinecraftServer server,
+            ShipAscentSavedData savedData,
+            ServerLevel sourceLevel
+    ) {
+        if (RECOVERY_CLOCK_REBASED.containsKey(server)) {
+            return;
+        }
+        savedData.resumeAt(sourceLevel.getGameTime());
+        RECOVERY_CLOCK_REBASED.put(server, true);
+        server.getDataStorage().saveAndJoin();
+    }
+
+    private static void flushProgressOnShutdown(MinecraftServer server) {
+        ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
+        if (!savedData.isActive()) {
+            server.getDataStorage().saveAndJoin();
+            return;
+        }
+
+        ServerLevel sourceLevel = findLevel(server, savedData.sourceDimension());
+        if (sourceLevel != null) {
+            ensureRecoveryClock(server, savedData, sourceLevel);
+            savedData.advance(sourceLevel.getGameTime());
+        }
+        savedData.forceCheckpoint();
+        server.getDataStorage().saveAndJoin();
+    }
+
     /**
      * Rebuilds the client snapshot only when the source structure still exactly
      * matches the saved fingerprint and the final landing area remains valid.
@@ -319,6 +383,7 @@ public final class ShipReplicaController {
         if (sourceLevel == null) {
             return false;
         }
+        ensureRecoveryClock(server, savedData, sourceLevel);
 
         ShipBlueprint.ReplicaPlan replicaPlan =
                 ShipBlueprint.prepareReplica(sourceLevel, savedData.sourceAnchor());
@@ -371,12 +436,12 @@ public final class ShipReplicaController {
                 replicaPlan.blocks(),
                 replicaPlan.entities(),
                 launchPlan.thrusterPositions(),
-                savedData.startGameTime(),
+                sourceLevel.getGameTime() - savedData.elapsedTicks(),
                 savedData.durationTicks(),
                 savedData.ascentHeight()
         );
 
-        long elapsed = Math.max(0L, sourceLevel.getGameTime() - savedData.startGameTime());
+        long elapsed = savedData.elapsedTicks();
         int progress = savedData.durationTicks() <= 0 ? 0
                 : (int) Math.min(100L, elapsed * 100L / savedData.durationTicks());
         server.getPlayerList().broadcastSystemMessage(

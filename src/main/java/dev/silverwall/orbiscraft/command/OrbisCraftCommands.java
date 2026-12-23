@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture;
 import dev.silverwall.orbiscraft.OrbisCraft;
 import net.minecraft.commands.arguments.IntegerArgument;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
+import dev.silverwall.orbiscraft.block.ShipAscentSavedData;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
@@ -510,6 +511,34 @@ public final class OrbisCraftCommands {
                                             ? "message.orbiscraft.ship.ascent.stopped"
                                             : "message.orbiscraft.ship.ascent.not_active"), false);
                             return stopped ? 1 : 0;
+                        })
+                )
+                .then(Commands.literal("status")
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            MinecraftServer server = context.getSource().getServer();
+                            if (!isOperator(player, server)) {
+                                context.getSource().sendFailure(Component.translatable(
+                                        "message.orbiscraft.ship.travel.permission"));
+                                return 0;
+                            }
+
+                            ShipAscentSavedData data = ShipAscentSavedData.get(server);
+                            if (!data.isActive()) {
+                                context.getSource().sendFailure(Component.translatable(
+                                        "message.orbiscraft.ship.ascent.not_active"));
+                                return 0;
+                            }
+
+                            context.getSource().sendSuccess(() -> Component.translatable(
+                                    "message.orbiscraft.ship.ascent.status",
+                                    data.elapsedTicks() / 20L,
+                                    data.durationTicks() / 20L,
+                                    data.progressPercent(),
+                                    data.sourceDimension(),
+                                    data.sourceAnchor().toString()
+                            ), false);
+                            return 1;
                         })
                 );
     }

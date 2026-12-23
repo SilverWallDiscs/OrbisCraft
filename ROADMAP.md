@@ -106,7 +106,7 @@ Actualizado el 23 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.3+26.4 y fue validada manualmente por el usuario; la 4.7.4 tiene implementación de reubicación vertical en 0.14.5+26.4 validada manualmente por el usuario. La recuperación del ascenso visual está implementada en 0.14.6+26.4 con validación manual pendiente; el journal transaccional de materialización y la entidad móvil con colisión continua siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.3+26.4 y fue validada manualmente por el usuario; la 4.7.4 tiene implementación de reubicación vertical en 0.14.5+26.4 validada manualmente por el usuario. La primera recuperación del ascenso en 0.14.6+26.4 no conservó el progreso al reiniciar (fallo confirmado por el usuario). La corrección de persistencia explícita del progreso está implementada en 0.14.7+26.4 con validación manual pendiente; el journal transaccional de materialización y la entidad móvil con colisión continua siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -190,12 +190,12 @@ ci.cancel();
     - Colisión física continua mientras la nave está en vuelo (plataforma móvil real, no solo réplica visual): pendiente de una entidad de estructura móvil.
   - **4.7.5 Recuperación**: reanudar o revertir el proceso tras reinicios sin duplicar la nave.
     - ~~**0.14.6 Persistencia del ascenso:** guardar dimensión, anclaje, tiempo de inicio, duración, altura y huella SHA-256 del snapshot completo antes de iniciar la cinemática.~~ Implementado; CI aprobada.
-    - ~~Reconstruir la réplica y recuperar progreso/partículas después de reiniciar, manteniendo la misma hora de juego del mundo.~~ Implementado; CI aprobada.
     - ~~Comparar la nave restaurada (estados, datos de bloques de entidad/inventarios y árboles de entidades) con la huella guardada; si cambió, cancelar sin modificar el origen.~~ Implementado; CI aprobada.
     - ~~Si los chunks requeridos no están cargados, esperar y reintentar sin forzar su carga; volver a comprobar el destino antes de reanudar.~~ Implementado; CI aprobada.
     - ~~Limpiar el registro al completar el movimiento o ejecutar `/orbiscraft ship launch ascent stop`.~~ Implementado; CI aprobada.
+    - **Corrección 0.14.7 (recuperación real del progreso):** trasladar el journal al `SavedDataStorage` global del servidor; guardar `elapsed_ticks` explícitamente; escribir un checkpoint cada segundo y hacer flush al iniciar/cerrar el servidor; reanudar la animación desde los ticks guardados y exponer `/orbiscraft ship launch ascent status` para comprobar el valor persistido.
+    - Validación manual pendiente: reinicio durante el ascenso debe continuar en el mismo porcentaje, no volver al punto inicial.
     - Pendiente: journal transaccional durable de la materialización final, para reconciliar escrituras parciales entre chunks ante un cierre abrupto durante el tick de traslado.
-    - Validación manual de recuperación pendiente.
   - Viajar hasta el otro planeta (4.8), quedarse en órbita o aterrizar (4.6).
 - **4.8** Viaje de unos 60 segundos:
   - La nave no se mueve; se animan los astros. La Tierra se aleja debajo y la Luna crece hasta quedar debajo.
@@ -254,4 +254,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego la recuperación de 4.7.5 en 0.14.6+26.4: reiniciar el servidor durante el ascenso, comprobar que el progreso visual continúa y que el traslado final ocurre una sola vez; cambiar la nave o bloquear el destino antes de reiniciar y confirmar que la operación se cancela sin tocar el origen. Después completar el journal transaccional de materialización y diseñar la entidad móvil con colisión para que jugadores y colisiones acompañen la nave durante el vuelo.
+Validar en juego la corrección de recuperación 0.14.7+26.4: ejecutar `/orbiscraft ship launch ascent status`, reiniciar el servidor durante el ascenso, volver a consultar el estado y confirmar que los ticks guardados y la réplica continúan desde el mismo progreso; comprobar además que el traslado final ocurre una sola vez y que una nave modificada/destino bloqueado cancela sin tocar el origen. Después completar el journal transaccional de materialización y diseñar la entidad móvil con colisión para que jugadores y colisiones acompañen la nave durante el vuelo.

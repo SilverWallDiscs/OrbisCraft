@@ -9,21 +9,23 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * Durable journal for the non-destructive ascent preview.
+ * Server-global durable journal for the non-destructive ascent preview.
  *
- * The source ship remains untouched until the final materialization tick. By
- * persisting only its location, clock, destination offset, and a full snapshot
- * fingerprint, the preview can be reconstructed safely after a restart.
+ * Progress is stored as elapsed ticks, checkpointed every second, and flushed
+ * before server shutdown. It is deliberately independent from the world's
+ * absolute game-time value so a restart cannot reset the animation to tick 0.
  */
 public final class ShipAscentSavedData extends SavedData {
     private static final Codec<ShipAscentSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("active", false).forGetter(data -> data.active),
             Codec.STRING.optionalFieldOf("source_dimension", "").forGetter(data -> data.sourceDimension),
             BlockPos.CODEC.optionalFieldOf("source_anchor", BlockPos.ZERO).forGetter(data -> data.sourceAnchor),
+            // Kept for migration from 0.14.6 records.
             Codec.LONG.optionalFieldOf("start_game_time", 0L).forGetter(data -> data.startGameTime),
             Codec.INT.optionalFieldOf("duration_ticks", 0).forGetter(data -> data.durationTicks),
             Codec.INT.optionalFieldOf("ascent_height", 0).forGetter(data -> data.ascentHeight),
-            Codec.STRING.optionalFieldOf("ship_fingerprint", "").forGetter(data -> data.shipFingerprint)
+            Codec.STRING.optionalFieldOf("ship_fingerprint", "").forGetter(data -> data.shipFingerprint),
+            Codec.LONG.optionalFieldOf("elapsed_ticks", 0L).forGetter(data -> data.elapsedTicks)
     ).apply(instance, ShipAscentSavedData::new));
 
     private static final SavedDataType<ShipAscentSavedData> TYPE = new SavedDataType<>(
@@ -40,9 +42,14 @@ public final class ShipAscentSavedData extends SavedData {
     private int durationTicks;
     private int ascentHeight;
     private String shipFingerprint;
+    private long elapsedTicks;
+
+    // Runtime-only clock baseline. It is reset after every server start.
+    private long lastProgressGameTime;
+    private long lastCheckpointSecond;
 
     public ShipAscentSavedData() {
-        this(false, "", BlockPos.ZERO, 0L, 0, 0, "");
+        this(false, "", BlockPos.ZERO, 0L, 0, 0, "", 0L);
     }
 
     private ShipAscentSavedData(
@@ -52,7 +59,8 @@ public final class ShipAscentSavedData extends SavedData {
             long startGameTime,
             int durationTicks,
             int ascentHeight,
-            String shipFingerprint
+            String shipFingerprint,
+            long elapsedTicks
     ) {
         this.active = active;
         this.sourceDimension = sourceDimension;
@@ -61,10 +69,28 @@ public final class ShipAscentSavedData extends SavedData {
         this.durationTicks = Math.max(0, durationTicks);
         this.ascentHeight = Math.max(0, ascentHeight);
         this.shipFingerprint = shipFingerprint;
+        this.elapsedTicks = Math.max(0L, Math.min(elapsedTicks, Math.max(0, durationTicks)));
+        this.lastProgressGameTime = startGameTime;
+        this.lastCheckpointSecond = this.elapsedTicks / 20L;
     }
 
+    /**
+     * In 26.1+ this state belongs to the server-global SavedDataStorage, not to
+     * one dimension's data storage. Migrate an active 0.14.6 overworld record
+     * once so an upgrade during an ascent does not discard it.
+     */
     public static ShipAscentSavedData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        ShipAscentSavedData current = server.getDataStorage().computeIfAbsent(TYPE);
+        if (!current.isActive()) {
+            ShipAscentSavedData legacy = server.overworld().getDataStorage().computeIfAbsent(TYPE);
+            if (legacy.isActive()) {
+                current.copyFrom(legacy, server.overworld().getGameTime());
+                server.getDataStorage().saveAndJoin();
+                legacy.clear();
+                server.overworld().getDataStorage().saveAndJoin();
+            }
+        }
+        return current;
     }
 
     public boolean begin(
@@ -88,8 +114,79 @@ public final class ShipAscentSavedData extends SavedData {
         this.durationTicks = durationTicks;
         this.ascentHeight = ascentHeight;
         this.shipFingerprint = shipFingerprint;
+        this.elapsedTicks = 0L;
+        this.lastProgressGameTime = startGameTime;
+        this.lastCheckpointSecond = 0L;
         setDirty();
         return true;
+    }
+
+    /**
+     * Rebase the runtime clock after startup without changing saved progress.
+     * Old 0.14.6 records have no elapsed_ticks field, so derive their initial
+     * progress once from the legacy start_game_time value.
+     */
+    public void resumeAt(long currentGameTime) {
+        if (!active) {
+            return;
+        }
+
+        if (elapsedTicks == 0L && startGameTime > 0L && currentGameTime >= startGameTime) {
+            elapsedTicks = Math.min(durationTicks, currentGameTime - startGameTime);
+        }
+        lastProgressGameTime = currentGameTime;
+        lastCheckpointSecond = elapsedTicks / 20L;
+        setDirty();
+    }
+
+    /**
+     * Advances the durable elapsed-tick counter. Returns true once per elapsed
+     * second (and at completion), allowing the caller to flush a small journal
+     * instead of relying on the game's less frequent autosave interval.
+     */
+    public boolean advance(long currentGameTime) {
+        if (!active || durationTicks <= 0) {
+            return false;
+        }
+
+        if (currentGameTime >= lastProgressGameTime) {
+            long delta = currentGameTime - lastProgressGameTime;
+            if (delta > 0L) {
+                elapsedTicks = Math.min(durationTicks, elapsedTicks + delta);
+            }
+        }
+        lastProgressGameTime = currentGameTime;
+
+        long checkpointSecond = elapsedTicks / 20L;
+        if (checkpointSecond > lastCheckpointSecond || elapsedTicks >= durationTicks) {
+            lastCheckpointSecond = checkpointSecond;
+            setDirty();
+            return true;
+        }
+        return false;
+    }
+
+    public void forceCheckpoint() {
+        if (active) {
+            setDirty();
+        }
+    }
+
+    private void copyFrom(ShipAscentSavedData source, long currentGameTime) {
+        this.active = source.active;
+        this.sourceDimension = source.sourceDimension;
+        this.sourceAnchor = source.sourceAnchor.immutable();
+        this.startGameTime = source.startGameTime;
+        this.durationTicks = source.durationTicks;
+        this.ascentHeight = source.ascentHeight;
+        this.shipFingerprint = source.shipFingerprint;
+        this.elapsedTicks = source.elapsedTicks;
+        if (this.elapsedTicks == 0L && this.startGameTime > 0L && currentGameTime >= this.startGameTime) {
+            this.elapsedTicks = Math.min(this.durationTicks, currentGameTime - this.startGameTime);
+        }
+        this.lastProgressGameTime = currentGameTime;
+        this.lastCheckpointSecond = this.elapsedTicks / 20L;
+        setDirty();
     }
 
     public void clear() {
@@ -103,6 +200,9 @@ public final class ShipAscentSavedData extends SavedData {
         durationTicks = 0;
         ascentHeight = 0;
         shipFingerprint = "";
+        elapsedTicks = 0L;
+        lastProgressGameTime = 0L;
+        lastCheckpointSecond = 0L;
         setDirty();
     }
 
@@ -132,5 +232,15 @@ public final class ShipAscentSavedData extends SavedData {
 
     public String shipFingerprint() {
         return shipFingerprint;
+    }
+
+    public long elapsedTicks() {
+        return elapsedTicks;
+    }
+
+    public int progressPercent() {
+        return durationTicks <= 0
+                ? 0
+                : (int) Math.min(100L, elapsedTicks * 100L / durationTicks);
     }
 }
