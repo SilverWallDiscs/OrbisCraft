@@ -106,7 +106,7 @@ Actualizado el 22 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.0+26.4 con validación manual pendiente; la transferencia segura y la recuperación siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.1+26.4 con validación manual pendiente; la transferencia segura y la recuperación siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
