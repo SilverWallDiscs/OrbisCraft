@@ -628,7 +628,8 @@ public final class ShipBlueprint {
                                         journal.destinationAnchor(),
                                         journal.blockCount(),
                                         journal.blockEntityCount(),
-                                        journal.entityCount()
+                                        journal.entityCount(),
+                                        0
                                 );
                                 journal.clear();
                                 server.getDataStorage().saveAndJoin();
