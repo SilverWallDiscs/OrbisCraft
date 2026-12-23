@@ -228,9 +228,14 @@ public final class OrbisCraftCommands {
                                                                         return 0;
                                                                     }
 
-                                                                    ShipTravelSavedData.get(
+                                                                    boolean cleared = ShipTravelSavedData.get(
                                                                             context.getSource().getServer()).clear(
                                                                             context.getSource().getServer());
+                                                                    if (!cleared) {
+                                                                        context.getSource().sendFailure(Component.translatable(
+                                                                                "message.orbiscraft.ship.travel.clear_blocked"));
+                                                                        return 0;
+                                                                    }
                                                                     context.getSource().sendSuccess(
                                                                             () -> Component.translatable(
                                                                                     "message.orbiscraft.ship.travel.cleared"),
