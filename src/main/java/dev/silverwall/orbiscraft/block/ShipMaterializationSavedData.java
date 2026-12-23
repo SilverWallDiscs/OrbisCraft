@@ -29,6 +29,7 @@ public final class ShipMaterializationSavedData extends SavedData {
                     Codec.BOOL.optionalFieldOf("active", false).forGetter(data -> data.active),
                     Codec.STRING.optionalFieldOf("phase", "IDLE").forGetter(data -> data.phase),
                     Codec.STRING.optionalFieldOf("source_dimension", "").forGetter(data -> data.sourceDimension),
+                    Codec.STRING.optionalFieldOf("destination_dimension", "").forGetter(data -> data.destinationDimension),
                     BlockPos.CODEC.optionalFieldOf("source_anchor", BlockPos.ZERO).forGetter(data -> data.sourceAnchor),
                     BlockPos.CODEC.optionalFieldOf("destination_anchor", BlockPos.ZERO).forGetter(data -> data.destinationAnchor),
                     BlockPos.CODEC.listOf().optionalFieldOf("relative_positions", List.<BlockPos>of())
@@ -55,6 +56,7 @@ public final class ShipMaterializationSavedData extends SavedData {
     private boolean active;
     private String phase;
     private String sourceDimension;
+    private String destinationDimension;
     private BlockPos sourceAnchor;
     private BlockPos destinationAnchor;
     private List<BlockPos> relativePositions;
@@ -66,7 +68,7 @@ public final class ShipMaterializationSavedData extends SavedData {
     private int entityCount;
 
     public ShipMaterializationSavedData() {
-        this(false, "IDLE", "", BlockPos.ZERO, BlockPos.ZERO, List.of(), List.of(),
+        this(false, "IDLE", "", "", BlockPos.ZERO, BlockPos.ZERO, List.of(), List.of(),
                 List.of(), List.of(), "", 0, 0);
     }
 
@@ -74,6 +76,7 @@ public final class ShipMaterializationSavedData extends SavedData {
             boolean active,
             String phase,
             String sourceDimension,
+            String destinationDimension,
             BlockPos sourceAnchor,
             BlockPos destinationAnchor,
             List<BlockPos> relativePositions,
@@ -87,6 +90,7 @@ public final class ShipMaterializationSavedData extends SavedData {
         this.active = active;
         this.phase = phase;
         this.sourceDimension = sourceDimension;
+        this.destinationDimension = destinationDimension;
         this.sourceAnchor = sourceAnchor.immutable();
         this.destinationAnchor = destinationAnchor.immutable();
         this.relativePositions = relativePositions.stream().map(BlockPos::immutable).toList();
@@ -113,8 +117,25 @@ public final class ShipMaterializationSavedData extends SavedData {
             int blockEntityCount,
             int entityCount
     ) {
+        return begin(sourceDimension, sourceDimension, sourceAnchor, destinationAnchor,
+                relativePositions, stateKeys, sourceEntityIds, blockFingerprint, blockEntityCount, entityCount);
+    }
+
+    public boolean begin(
+            String sourceDimension,
+            String destinationDimension,
+            BlockPos sourceAnchor,
+            BlockPos destinationAnchor,
+            List<BlockPos> relativePositions,
+            List<String> stateKeys,
+            List<UUID> sourceEntityIds,
+            String blockFingerprint,
+            int blockEntityCount,
+            int entityCount
+    ) {
         if (active || relativePositions.isEmpty() || relativePositions.size() != stateKeys.size()
                 || sourceDimension == null || sourceDimension.isBlank()
+                || destinationDimension == null || destinationDimension.isBlank()
                 || blockFingerprint == null || blockFingerprint.isBlank()) {
             return false;
         }
@@ -122,6 +143,7 @@ public final class ShipMaterializationSavedData extends SavedData {
         this.active = true;
         this.phase = "COPYING_BLOCKS";
         this.sourceDimension = sourceDimension;
+        this.destinationDimension = destinationDimension;
         this.sourceAnchor = sourceAnchor.immutable();
         this.destinationAnchor = destinationAnchor.immutable();
         this.relativePositions = relativePositions.stream().map(BlockPos::immutable).toList();
@@ -156,6 +178,7 @@ public final class ShipMaterializationSavedData extends SavedData {
         active = false;
         phase = "IDLE";
         sourceDimension = "";
+        destinationDimension = "";
         sourceAnchor = BlockPos.ZERO;
         destinationAnchor = BlockPos.ZERO;
         relativePositions = List.of();
@@ -171,6 +194,7 @@ public final class ShipMaterializationSavedData extends SavedData {
     public boolean isActive() { return active; }
     public String phase() { return phase; }
     public String sourceDimension() { return sourceDimension; }
+    public String destinationDimension() { return destinationDimension; }
     public BlockPos sourceAnchor() { return sourceAnchor; }
     public BlockPos destinationAnchor() { return destinationAnchor; }
     public List<BlockPos> relativePositions() { return relativePositions; }
