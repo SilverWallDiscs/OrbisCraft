@@ -106,7 +106,7 @@ Actualizado el 23 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
   - ~~Informar cuántos bloques, bloques de entidad y entidades se validaron cuando el destino esté despejado.~~
   - ~~Validación manual completada por el usuario el 22 de diciembre de 2026: la comprobación desde la dimensión de origen, la carga temporal del destino y el rechazo/aceptación de zonas funcionan correctamente.~~
 
-**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.3+26.4 y fue validada manualmente por el usuario; la 4.7.4 tiene implementación de reubicación vertical en 0.14.4+26.4 con validación manual pendiente; la entidad móvil con colisión continua y la recuperación siguen pendientes.
+**Estado de la fase 4:** 4.1, 4.2, 4.3, 4.4, 4.5 y 4.6 implementadas, con CI aprobada y validadas manualmente por el usuario el 22 de diciembre de 2026. La subfase 4.7.1 fue implementada y validada manualmente por el usuario en 0.12.0+26.4. La 4.7.2 (réplica visual agrupada, incluyendo bloques con entidad y entidades rastreadas por UUID) quedó implementada y validada manualmente por el usuario en 0.13.4+26.4. La 4.7.3 (ascenso cinematográfico) está implementada en 0.14.3+26.4 y fue validada manualmente por el usuario; la 4.7.4 tiene implementación de reubicación vertical en 0.14.5+26.4 con validación manual pendiente; la entidad móvil con colisión continua y la recuperación siguen pendientes.
 
 **4.6.1 Cómo cambiar de dimensión (Fabric 1.21.4, nombres de Yarn)**
 
@@ -185,6 +185,7 @@ ci.cancel();
     - ~~Al llegar al último fotograma, colocar primero todos los bloques reales en la altura final, restaurar los datos de bloques de entidad e inventarios y recrear las entidades con UUID nuevos.~~
     - ~~Eliminar los bloques y entidades de origen únicamente después de confirmar que toda la copia final se restauró correctamente.~~
     - ~~Si falla la colocación o la restauración, retirar la copia parcial y mantener/restaurar la nave de origen; `/stop` antes del final cancela sin moverla.~~
+    - **Corrección 0.14.5:** retirar bloques con `UPDATE_CLIENTS | UPDATE_SKIP_ALL_SIDEEFFECTS`, que suprime `BlockEntity.preRemoveSideEffects` y las actualizaciones intermedias de forma; aplicar los mismos flags a colocación, rollback y restauración. Así no se descargan inventarios al retirar el origen ni se desprenden carteles durante el traslado.
     - Validación manual pendiente: la nave aparece en la altura final y el origen queda vacío; cofres e inventarios conservan su contenido; bloques orientados/puertas mantienen estados; entidades se trasladan sin duplicados; destino ocupado y cancelación no dañan la nave.
     - Colisión física continua mientras la nave está en vuelo (plataforma móvil real, no solo réplica visual): pendiente de una entidad de estructura móvil.
   - **4.7.5 Recuperación**: reanudar o revertir el proceso tras reinicios sin duplicar la nave.
@@ -246,4 +247,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la reubicación de 4.7.4 en 0.14.4+26.4: confirmar que el último fotograma coincide con la altura de los bloques reales, que el origen queda vacío, que cofres/inventarios/estados/entidades se conservan y que bloqueo/cancelación no causan pérdidas. Después diseñar la entidad móvil con colisión para que jugadores y colisiones también acompañen la nave durante el vuelo.
+Validar manualmente la reubicación de 4.7.4 en 0.14.5+26.4: confirmar que el último fotograma coincide con la altura de los bloques reales, que el origen queda vacío, que cofres/inventarios/estados/entidades se conservan y que bloqueo/cancelación no causan pérdidas. Después diseñar la entidad móvil con colisión para que jugadores y colisiones también acompañen la nave durante el vuelo.

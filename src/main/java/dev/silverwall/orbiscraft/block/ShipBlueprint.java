@@ -33,6 +33,10 @@ import net.minecraft.world.phys.AABB;
 public final class ShipBlueprint {
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final int MAX_COPIED_ENTITIES = 512;
+    // Avoid spilling container contents or running intermediate shape updates
+    // that detach signs and other attached blocks during an atomic structure move.
+    private static final int SHIP_TRANSFER_BLOCK_UPDATE_FLAGS =
+            Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
     private ShipBlueprint() {
     }
@@ -101,7 +105,7 @@ public final class ShipBlueprint {
 
         for (BlueprintBlock block : sourceBlocks) {
             BlockPos sourcePos = sourceAnchor.offset(block.relativePos());
-            boolean removed = level.setBlock(sourcePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            boolean removed = level.setBlock(sourcePos, Blocks.AIR.defaultBlockState(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS);
             if (!removed && !level.getBlockState(sourcePos).isAir()) {
                 restoreBlueprint(level, blueprint);
                 rollbackEntities(execution.spawnedRoots());
@@ -156,7 +160,7 @@ public final class ShipBlueprint {
         List<Entity> spawnedRoots = new ArrayList<>(blueprint.entities().size());
 
         for (Placement placement : placements) {
-            if (!level.setBlock(placement.pos(), placement.state(), Block.UPDATE_ALL)) {
+            if (!level.setBlock(placement.pos(), placement.state(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS)) {
                 rollbackBlocks(level, placedBlocks);
                 return CopyExecution.failure(Failure.PLACEMENT_FAILED);
             }
@@ -186,7 +190,7 @@ public final class ShipBlueprint {
                         placement.pos(),
                         placement.state(),
                         placement.state(),
-                        Block.UPDATE_ALL
+                        Block.UPDATE_CLIENTS
                 );
                 copiedBlockEntities++;
             }
@@ -292,7 +296,7 @@ public final class ShipBlueprint {
         boolean restored = true;
         for (Placement placement : placements) {
             if (!level.getBlockState(placement.pos()).equals(placement.state())
-                    && !level.setBlock(placement.pos(), placement.state(), Block.UPDATE_ALL)) {
+                    && !level.setBlock(placement.pos(), placement.state(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS)) {
                 restored = false;
             }
         }
@@ -688,7 +692,7 @@ public final class ShipBlueprint {
             level.setBlock(
                     placedBlocks.get(i),
                     Blocks.AIR.defaultBlockState(),
-                    Block.UPDATE_ALL
+                    SHIP_TRANSFER_BLOCK_UPDATE_FLAGS
             );
         }
     }
