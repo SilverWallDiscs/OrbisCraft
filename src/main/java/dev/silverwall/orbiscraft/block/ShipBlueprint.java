@@ -155,16 +155,8 @@ public final class ShipBlueprint {
                 .map(ignored -> UUID.randomUUID())
                 .toList();
         journal.beginCloningEntities(destinationEntityIds);
-        OrbisCraft.LOGGER.info("Ship transfer transaction: persisting {} destination entity UUIDs.",
-                destinationEntityIds.size());
-        persistenceStartedAt = System.nanoTime();
         server.getDataStorage().saveAndJoin();
-        OrbisCraft.LOGGER.info(
-                "Ship transfer transaction: entity journal persisted in {} ms.",
-                (System.nanoTime() - persistenceStartedAt) / 1_000_000L
-        );
 
-        long entityCopyStartedAt = System.nanoTime();
         EntityCopyExecution entityCopy = copyEntitiesCaptured(
                 level,
                 blueprint,
