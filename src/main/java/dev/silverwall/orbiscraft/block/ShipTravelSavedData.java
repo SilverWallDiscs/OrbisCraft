@@ -1,25 +1,40 @@
 package dev.silverwall.orbiscraft.block;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.network.ShipTravelPayload;
+import dev.silverwall.orbiscraft.registry.ModBlocks;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.network.chat.Component;
 
 /**
  * World-persistent travel journal shared by every dimension.
  *
  * The active timer is based on overworld game time, so it pauses while the
  * server is stopped and resumes from the same elapsed tick after the next load.
+ * Once the timer ends, the ship is materialized in the destination dimension
+ * through ShipBlueprint's durable cross-dimension transaction.
  */
 public final class ShipTravelSavedData extends SavedData {
+    private static final TicketType LANDING_TRANSFER_TICKET =
+            new TicketType(12000L, TicketType.FLAG_LOADING);
+
     private static final Codec<ShipTravelSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("has_record", false).forGetter(data -> data.hasRecord),
             Codec.BOOL.optionalFieldOf("active", false).forGetter(data -> data.active),
@@ -52,6 +67,7 @@ public final class ShipTravelSavedData extends SavedData {
     private long durationTicks;
     private long lastCheckpointSecond;
     private long lastBroadcastSecond = Long.MIN_VALUE;
+    private boolean transferPending;
 
     public ShipTravelSavedData() {
         this(false, false, "IDLE", "", BlockPos.ZERO, "", BlockPos.ZERO, 0L, 0L, 0L);
@@ -87,8 +103,8 @@ public final class ShipTravelSavedData extends SavedData {
     }
 
     /**
-     * Starts a destination-preflighted cinematic trip. The durable timer drives
-     * both the visual journey now and the later dimension-transfer phase.
+     * Starts a destination-preflighted trip. The durable timer drives the
+     * travel HUD and then triggers the actual cross-dimension ship transfer.
      */
     public boolean beginSimulation(
             String sourceDimension,
@@ -114,6 +130,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.durationTicks = durationTicks;
         this.lastCheckpointSecond = -1L;
         this.lastBroadcastSecond = Long.MIN_VALUE;
+        this.transferPending = false;
         setDirty();
         return true;
     }
@@ -149,6 +166,7 @@ public final class ShipTravelSavedData extends SavedData {
         this.durationTicks = 0L;
         this.lastCheckpointSecond = 0L;
         this.lastBroadcastSecond = Long.MIN_VALUE;
+        this.transferPending = false;
         setDirty();
     }
 
@@ -160,9 +178,7 @@ public final class ShipTravelSavedData extends SavedData {
         boolean wasActive = active;
         long currentElapsed = Math.max(0L, server.overworld().getGameTime() - startGameTime);
         currentElapsed = Math.min(currentElapsed, durationTicks);
-        boolean completed = currentElapsed >= durationTicks;
         boolean elapsedChanged = currentElapsed != elapsedTicks;
-
         if (elapsedChanged) {
             elapsedTicks = currentElapsed;
         }
@@ -173,18 +189,208 @@ public final class ShipTravelSavedData extends SavedData {
             setDirty();
         }
 
-        if (completed && active) {
-            active = false;
-            phase = "COMPLETE";
+        if (currentElapsed >= durationTicks && !"MATERIALIZING".equals(phase)) {
+            phase = "MATERIALIZING";
             setDirty();
+            server.getPlayerList().broadcastSystemMessage(
+                    Component.translatable("message.orbiscraft.ship.travel.materializing"),
+                    false
+            );
         }
 
-        // Keep progress network traffic to one packet per second, plus the
-        // initial/completion state changes. The durable elapsed counter is
-        // still updated every server tick.
+        // Keep progress network traffic to one packet per second, plus phase changes.
         if (wasActive != active || currentSecond != lastBroadcastSecond) {
             syncNow(server);
         }
+
+        if ("MATERIALIZING".equals(phase)) {
+            // ShipReplicaController owns write-ahead recovery and resolves any
+            // interrupted copy before this travel record attempts another one.
+            if (ShipMaterializationSavedData.get(server).isActive() || transferPending) {
+                return;
+            }
+            startMaterialization(server);
+        }
+    }
+
+    private void startMaterialization(MinecraftServer server) {
+        ServerLevel sourceLevel = findLevel(server, sourceDimension);
+        ServerLevel destinationLevel = findLevel(server, destinationDimension);
+        if (sourceLevel == null || destinationLevel == null || sourceLevel == destinationLevel) {
+            failTransfer(server, Component.translatable(
+                    "message.orbiscraft.ship.travel.destination_loading_failed"));
+            return;
+        }
+
+        ShipBlueprint.DestinationPlan plan = ShipBlueprint.prepareDestination(
+                sourceLevel,
+                sourceAnchor,
+                destinationLevel,
+                destinationAnchor
+        );
+        if (!plan.success()) {
+            failTransfer(server, destinationFailureMessage(plan.failure()));
+            return;
+        }
+
+        transferPending = true;
+        List<ChunkPos> ticketedChunks = plan.requiredChunks();
+        List<CompletableFuture<?>> loading = new ArrayList<>(ticketedChunks.size());
+        for (ChunkPos chunkPos : ticketedChunks) {
+            loading.add(destinationLevel.getChunkSource().addTicketAndLoadWithRadius(
+                    LANDING_TRANSFER_TICKET,
+                    chunkPos,
+                    0
+            ));
+        }
+
+        CompletableFuture.allOf(loading.toArray(CompletableFuture[]::new))
+                .whenComplete((ignored, error) -> server.execute(() -> {
+                    try {
+                        if (!hasRecord || !active || !"MATERIALIZING".equals(phase)) {
+                            return;
+                        }
+                        if (error != null) {
+                            failTransfer(server, Component.translatable(
+                                    "message.orbiscraft.ship.travel.destination_loading_failed"));
+                            return;
+                        }
+
+                        ShipBlueprint.DestinationCheck destinationCheck =
+                                ShipBlueprint.validateDestination(
+                                        plan,
+                                        destinationLevel,
+                                        destinationAnchor
+                                );
+                        if (!destinationCheck.success()) {
+                            failTransfer(server, destinationFailureMessage(destinationCheck.failure()));
+                            return;
+                        }
+
+                        ShipBlueprint.CopyResult result = ShipBlueprint.moveAcrossDimensions(
+                                sourceLevel,
+                                sourceAnchor,
+                                destinationLevel,
+                                destinationAnchor
+                        );
+                        if (!result.success()
+                                && !ShipMaterializationSavedData.get(server).isActive()) {
+                            failTransfer(server, destinationFailureMessage(result.failure()));
+                        } else if (result.success() && active) {
+                            // Normally completed from inside the transaction before its
+                            // journal is cleared. Keep this fallback for a future refactor.
+                            markTransferCommitted(
+                                    server,
+                                    sourceDimension,
+                                    sourceAnchor,
+                                    destinationDimension,
+                                    destinationAnchor,
+                                    result.copiedBlocks(),
+                                    result.copiedBlockEntities(),
+                                    result.copiedEntities()
+                            );
+                        }
+                    } catch (RuntimeException exception) {
+                        OrbisCraft.LOGGER.error("Could not materialize the ship in its destination dimension", exception);
+                        if (!ShipMaterializationSavedData.get(server).isActive()) {
+                            failTransfer(server, Component.translatable(
+                                    "message.orbiscraft.ship.travel.transfer_generic_failure"));
+                        }
+                    } finally {
+                        for (ChunkPos chunkPos : ticketedChunks) {
+                            destinationLevel.getChunkSource().removeTicketWithRadius(
+                                    LANDING_TRANSFER_TICKET,
+                                    chunkPos,
+                                    0
+                            );
+                        }
+                        transferPending = false;
+                    }
+                }));
+    }
+
+    private void failTransfer(MinecraftServer server, Component reason) {
+        if (!active) {
+            return;
+        }
+        active = false;
+        phase = "FAILED";
+        transferPending = false;
+        setDirty();
+        server.getDataStorage().saveAndJoin();
+        syncNow(server);
+        server.getPlayerList().broadcastSystemMessage(
+                Component.translatable("message.orbiscraft.ship.travel.transfer_failed", reason),
+                false
+        );
+    }
+
+    /**
+     * Called only after the destination copy has been verified and the original
+     * source has been removed. The status is saved before the materialization
+     * journal is cleared, so a restart cannot strand a completed transfer.
+     */
+    public void markTransferCommitted(
+            MinecraftServer server,
+            String committedSourceDimension,
+            BlockPos committedSourceAnchor,
+            String committedDestinationDimension,
+            BlockPos committedDestinationAnchor,
+            int copiedBlocks,
+            int copiedBlockEntities,
+            int copiedEntities
+    ) {
+        if (!hasRecord
+                || !sourceDimension.equals(committedSourceDimension)
+                || !sourceAnchor.equals(committedSourceAnchor)
+                || !destinationDimension.equals(committedDestinationDimension)
+                || !destinationAnchor.equals(committedDestinationAnchor)) {
+            return;
+        }
+
+        active = false;
+        phase = "COMPLETE";
+        transferPending = false;
+        setDirty();
+        server.getDataStorage().saveAndJoin();
+        syncNow(server);
+        server.getPlayerList().broadcastSystemMessage(
+                Component.translatable(
+                        "message.orbiscraft.ship.travel.transfer_complete",
+                        copiedBlocks,
+                        copiedBlockEntities,
+                        copiedEntities,
+                        destinationDimension
+                ),
+                false
+        );
+    }
+
+    private Component destinationFailureMessage(ShipBlueprint.Failure failure) {
+        return Component.translatable(switch (failure) {
+            case NO_PILOT_SEAT -> "message.orbiscraft.ship.travel.no_seat";
+            case NO_THRUSTERS -> "message.orbiscraft.ship.launch.no_thrusters";
+            case NO_ANCHOR -> "message.orbiscraft.ship.travel.no_anchor";
+            case UNLOADED_CHUNK -> "message.orbiscraft.ship.travel.destination_unloaded";
+            case SOURCE_UNLOADED_CHUNK -> "message.orbiscraft.ship.travel.source_unloaded";
+            case DESTINATION_TOO_MANY_CHUNKS -> "message.orbiscraft.ship.travel.destination_too_many_chunks";
+            case TOO_LARGE -> "message.orbiscraft.ship.travel.ship_too_large";
+            case TOO_MANY_ENTITIES -> "message.orbiscraft.ship.travel.ship_too_many_entities";
+            case TARGET_OUT_OF_BOUNDS -> "message.orbiscraft.ship.travel.destination_out_of_bounds";
+            case TARGET_OCCUPIED -> "message.orbiscraft.ship.travel.destination_occupied";
+            case ENTITY_OUT_OF_BOUNDS -> "message.orbiscraft.ship.travel.destination_entity_out_of_bounds";
+            case BLOCK_ENTITY_RESTORE_FAILED, ENTITY_LOAD_FAILED, PLACEMENT_FAILED, NONE ->
+                    "message.orbiscraft.ship.travel.preflight_failed";
+        });
+    }
+
+    private static ServerLevel findLevel(MinecraftServer server, String dimension) {
+        for (ServerLevel candidate : server.getAllLevels()) {
+            if (candidate.dimension().identifier().toString().equals(dimension)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     /** Sends the current saved travel state to everyone aboard the source dimension. */
@@ -283,7 +489,7 @@ public final class ShipTravelSavedData extends SavedData {
             data.sendToPlayer(handler.getPlayer());
             if (data.hasRecord && data.active && isInDimension(handler.getPlayer(), data.sourceDimension)) {
                 handler.getPlayer().sendSystemMessage(
-                        net.minecraft.network.chat.Component.translatable(
+                        Component.translatable(
                                 "message.orbiscraft.ship.travel.resumed",
                                 data.destinationDimension,
                                 data.getElapsedSeconds(),
