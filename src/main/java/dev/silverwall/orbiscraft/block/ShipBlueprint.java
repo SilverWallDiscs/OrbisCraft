@@ -17,6 +17,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -50,6 +51,177 @@ public final class ShipBlueprint {
             return CopyResult.failure(capture.failure());
         }
         return copyCaptured(level, capture.blueprint(), targetAnchorPos).result();
+    }
+
+    /**
+     * Atomically moves a captured ship between dimensions. The destination is
+     * fully written and flushed before the source is removed. A durable journal
+     * lets recovery roll back an interrupted copy or finish an interrupted commit.
+     */
+    public static CopyResult transferDimension(
+            DestinationPlan plan,
+            ServerLevel sourceLevel,
+            BlockPos sourceAnchorPos,
+            ServerLevel destinationLevel,
+            BlockPos destinationAnchorPos
+    ) {
+        if (plan == null || !plan.success()) {
+            return CopyResult.failure(plan == null ? Failure.PLACEMENT_FAILED : plan.failure());
+        }
+        if (sourceLevel.getServer() != destinationLevel.getServer()
+                || sourceLevel == destinationLevel
+                || !plan.blueprint().sourceAnchor().equals(sourceAnchorPos)) {
+            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+        }
+
+        CaptureResult currentSource = captureFromAnchor(sourceLevel, sourceAnchorPos);
+        if (!currentSource.success()
+                || !fingerprint(currentSource.blueprint()).equals(fingerprint(plan.blueprint()))) {
+            return CopyResult.failure(currentSource.success() ? Failure.PLACEMENT_FAILED : currentSource.failure());
+        }
+
+        DestinationCheck destinationCheck =
+                validateDestination(plan, destinationLevel, destinationAnchorPos);
+        if (!destinationCheck.success()) {
+            return CopyResult.failure(destinationCheck.failure());
+        }
+
+        ShipBlueprintData blueprint = plan.blueprint();
+        MinecraftServer server = sourceLevel.getServer();
+        ShipMaterializationSavedData journal = ShipMaterializationSavedData.get(server);
+        if (journal.isActive()) {
+            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+        }
+
+        List<BlockPos> relativePositions = blueprint.blocks().stream()
+                .map(BlueprintBlock::relativePos)
+                .toList();
+        List<String> stateKeys = blueprint.blocks().stream()
+                .map(block -> block.state().toString())
+                .toList();
+        List<UUID> sourceEntityIds = blueprint.entities().stream()
+                .flatMap(entity -> entity.entityIds().stream())
+                .toList();
+
+        if (!journal.begin(
+                sourceLevel.dimension().identifier().toString(),
+                destinationLevel.dimension().identifier().toString(),
+                sourceAnchorPos,
+                destinationAnchorPos,
+                relativePositions,
+                stateKeys,
+                sourceEntityIds,
+                blockFingerprint(blueprint),
+                destinationCheck.checkedBlockEntities(),
+                destinationCheck.checkedEntities()
+        )) {
+            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+        }
+        server.getDataStorage().saveAndJoin();
+
+        BlockCopyExecution blockCopy = copyBlocksCaptured(
+                destinationLevel, blueprint, destinationAnchorPos
+        );
+        if (!blockCopy.result().success()) {
+            if (!rollbackMaterialization(destinationLevel, journal)) {
+                return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            }
+            journal.clear();
+            destinationLevel.getChunkSource().save(true);
+            server.getDataStorage().saveAndJoin();
+            return blockCopy.result();
+        }
+
+        destinationLevel.getChunkSource().save(true);
+        List<UUID> destinationEntityIds = blueprint.entities().stream()
+                .flatMap(entity -> entity.entityIds().stream())
+                .map(ignored -> UUID.randomUUID())
+                .toList();
+        journal.beginCloningEntities(destinationEntityIds);
+        server.getDataStorage().saveAndJoin();
+
+        EntityCopyExecution entityCopy = copyEntitiesCaptured(
+                destinationLevel, blueprint, destinationAnchorPos, destinationEntityIds
+        );
+        if (!entityCopy.result().success()) {
+            if (!rollbackMaterialization(destinationLevel, journal)) {
+                return CopyResult.failure(Failure.PLACEMENT_FAILED);
+            }
+            journal.clear();
+            destinationLevel.getChunkSource().save(true);
+            server.getDataStorage().saveAndJoin();
+            return entityCopy.result();
+        }
+
+        destinationLevel.getChunkSource().save(true);
+        journal.markCommitting();
+        server.getDataStorage().saveAndJoin();
+
+        int movedBlocks = journal.blockCount();
+        int movedBlockEntities = journal.blockEntityCount();
+        int movedEntities = journal.entityCount();
+        if (!completeMaterialization(sourceLevel, destinationLevel, journal)) {
+            return CopyResult.failure(Failure.PLACEMENT_FAILED);
+        }
+
+        return CopyResult.success(movedBlocks, movedBlockEntities, movedEntities);
+    }
+
+    /**
+     * Captures non-spectator players standing inside or immediately above the
+     * ship. Mounted players are rejected because their player/vehicle tree needs
+     * a dedicated passenger-transfer path rather than being split across worlds.
+     */
+    public static List<PlayerTransfer> capturePlayersAboard(
+            ServerLevel sourceLevel,
+            DestinationPlan plan
+    ) {
+        if (plan == null || !plan.success()) {
+            return null;
+        }
+
+        ShipBlueprintData blueprint = plan.blueprint();
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (BlueprintBlock block : blueprint.blocks()) {
+            BlockPos pos = blueprint.sourceAnchor().offset(block.relativePos());
+            minX = Math.min(minX, pos.getX());
+            minY = Math.min(minY, pos.getY());
+            minZ = Math.min(minZ, pos.getZ());
+            maxX = Math.max(maxX, pos.getX());
+            maxY = Math.max(maxY, pos.getY());
+            maxZ = Math.max(maxZ, pos.getZ());
+        }
+
+        AABB aboardBounds = new AABB(
+                minX - 0.5, minY - 1.0, minZ - 0.5,
+                maxX + 1.5, maxY + 3.0, maxZ + 1.5
+        );
+        List<ServerPlayer> aboard = sourceLevel.getEntitiesOfClass(
+                ServerPlayer.class,
+                aboardBounds,
+                player -> player.isAlive() && !player.isSpectator()
+        );
+
+        List<PlayerTransfer> result = new ArrayList<>(aboard.size());
+        for (ServerPlayer player : aboard) {
+            if (player.getVehicle() != null) {
+                return null;
+            }
+            result.add(new PlayerTransfer(
+                    player.getUUID(),
+                    player.getX() - blueprint.sourceAnchor().getX(),
+                    player.getY() - blueprint.sourceAnchor().getY(),
+                    player.getZ() - blueprint.sourceAnchor().getZ(),
+                    player.getYRot(),
+                    player.getXRot()
+            ));
+        }
+        return List.copyOf(result);
     }
 
     /**
@@ -172,7 +344,7 @@ public final class ShipBlueprint {
         int movedBlockCount = journal.blockCount();
         int movedBlockEntityCount = journal.blockEntityCount();
         int movedEntityCount = journal.entityCount();
-        if (!completeMaterialization(level, journal)) {
+        if (!completeMaterialization(level, level, journal)) {
             return CopyResult.failure(Failure.PLACEMENT_FAILED);
         }
 
@@ -194,36 +366,43 @@ public final class ShipBlueprint {
             return MaterializationRecovery.NONE;
         }
 
-        ServerLevel level = null;
+        ServerLevel sourceLevel = null;
+        ServerLevel destinationLevel = null;
+        String destinationDimension = journal.destinationDimension().isBlank()
+                ? journal.sourceDimension()
+                : journal.destinationDimension();
         for (ServerLevel candidate : server.getAllLevels()) {
-            if (candidate.dimension().identifier().toString().equals(journal.sourceDimension())) {
-                level = candidate;
-                break;
+            String dimension = candidate.dimension().identifier().toString();
+            if (dimension.equals(journal.sourceDimension())) {
+                sourceLevel = candidate;
+            }
+            if (dimension.equals(destinationDimension)) {
+                destinationLevel = candidate;
             }
         }
-        if (level == null) {
+        if (sourceLevel == null || destinationLevel == null) {
             return MaterializationRecovery.WAITING;
         }
 
         for (BlockPos relative : journal.relativePositions()) {
-            if (!level.hasChunkAt(journal.sourceAnchor().offset(relative))
-                    || !level.hasChunkAt(journal.destinationAnchor().offset(relative))) {
+            if (!sourceLevel.hasChunkAt(journal.sourceAnchor().offset(relative))
+                    || !destinationLevel.hasChunkAt(journal.destinationAnchor().offset(relative))) {
                 return MaterializationRecovery.WAITING;
             }
         }
 
         if ("COMMITTING_SOURCE_REMOVAL".equals(journal.phase())) {
-            if (!completeMaterialization(level, journal)) {
+            if (!completeMaterialization(sourceLevel, destinationLevel, journal)) {
                 return MaterializationRecovery.WAITING;
             }
             return MaterializationRecovery.COMMITTED;
         }
 
         // COPY and CLONING are safe to undo: source blocks and source entities remain intact.
-        if (!rollbackMaterialization(level, journal)) {
+        if (!rollbackMaterialization(destinationLevel, journal)) {
             return MaterializationRecovery.WAITING;
         }
-        level.getChunkSource().save(true);
+        destinationLevel.getChunkSource().save(true);
         journal.clear();
         server.getDataStorage().saveAndJoin();
         return MaterializationRecovery.ROLLED_BACK;
@@ -406,10 +585,11 @@ public final class ShipBlueprint {
     }
 
     private static boolean completeMaterialization(
-            ServerLevel level,
+            ServerLevel sourceLevel,
+            ServerLevel destinationLevel,
             ShipMaterializationSavedData journal
     ) {
-        CaptureResult destinationCapture = captureFromAnchor(level, journal.destinationAnchor());
+        CaptureResult destinationCapture = captureFromAnchor(destinationLevel, journal.destinationAnchor());
         if (!destinationCapture.success()
                 || !journal.blockFingerprint().equals(blockFingerprint(destinationCapture.blueprint()))) {
             return false;
@@ -417,20 +597,27 @@ public final class ShipBlueprint {
 
         // A missing cloned entity must never cause deletion of the only remaining original.
         for (UUID cloneId : journal.destinationEntityIds()) {
-            if (level.getEntity(cloneId) == null) {
+            if (destinationLevel.getEntity(cloneId) == null) {
                 return false;
             }
+        }
+
+        // Verify the original block and block-entity contents before removing anything.
+        CaptureResult sourceCapture = captureFromAnchor(sourceLevel, journal.sourceAnchor());
+        if (sourceCapture.success()
+                && !journal.blockFingerprint().equals(blockFingerprint(sourceCapture.blueprint()))) {
+            return false;
         }
 
         List<BlockPos> positions = journal.relativePositions();
         List<String> stateKeys = journal.stateKeys();
         for (int i = 0; i < positions.size(); i++) {
             BlockPos source = journal.sourceAnchor().offset(positions.get(i));
-            if (!level.hasChunkAt(source)) {
+            if (!sourceLevel.hasChunkAt(source)) {
                 return false;
             }
-            String state = level.getBlockState(source).toString();
-            if (!level.getBlockState(source).isAir() && !state.equals(stateKeys.get(i))) {
+            String state = sourceLevel.getBlockState(source).toString();
+            if (!sourceLevel.getBlockState(source).isAir() && !state.equals(stateKeys.get(i))) {
                 // Never erase an unrelated block that appeared at the old location.
                 return false;
             }
@@ -438,24 +625,27 @@ public final class ShipBlueprint {
 
         for (int i = positions.size() - 1; i >= 0; i--) {
             BlockPos source = journal.sourceAnchor().offset(positions.get(i));
-            if (!level.getBlockState(source).isAir()) {
-                level.setBlock(source, Blocks.AIR.defaultBlockState(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS);
-                if (!level.getBlockState(source).isAir()) {
+            if (!sourceLevel.getBlockState(source).isAir()) {
+                sourceLevel.setBlock(source, Blocks.AIR.defaultBlockState(), SHIP_TRANSFER_BLOCK_UPDATE_FLAGS);
+                if (!sourceLevel.getBlockState(source).isAir()) {
                     return false;
                 }
             }
         }
 
         for (UUID sourceId : journal.sourceEntityIds()) {
-            Entity original = level.getEntity(sourceId);
+            Entity original = sourceLevel.getEntity(sourceId);
             if (original != null) {
                 original.discard();
             }
         }
 
-        level.getChunkSource().save(true);
-        ShipMaterializationSavedData.get(level.getServer()).clear();
-        level.getServer().getDataStorage().saveAndJoin();
+        sourceLevel.getChunkSource().save(true);
+        if (destinationLevel != sourceLevel) {
+            destinationLevel.getChunkSource().save(true);
+        }
+        ShipMaterializationSavedData.get(sourceLevel.getServer()).clear();
+        sourceLevel.getServer().getDataStorage().saveAndJoin();
         return true;
     }
 
@@ -750,27 +940,33 @@ public final class ShipBlueprint {
         }
 
         ShipBlueprintData blueprint = capture.blueprint();
-        Set<ChunkPos> requiredChunks = new HashSet<>();
+        Set<ChunkPos> requiredSourceChunks = new HashSet<>();
+        Set<ChunkPos> requiredDestinationChunks = new HashSet<>();
 
         for (BlueprintBlock block : blueprint.blocks()) {
+            BlockPos source = sourceAnchorPos.offset(block.relativePos());
             BlockPos destination = destinationAnchorPos.offset(block.relativePos());
             if (!destinationLevel.isInWorldBounds(destination)) {
                 return DestinationPlan.failure(Failure.TARGET_OUT_OF_BOUNDS);
             }
-            requiredChunks.add(new ChunkPos(destination.getX() >> 4, destination.getZ() >> 4));
+            requiredSourceChunks.add(new ChunkPos(source.getX() >> 4, source.getZ() >> 4));
+            requiredDestinationChunks.add(new ChunkPos(destination.getX() >> 4, destination.getZ() >> 4));
         }
 
         for (BlueprintEntity entity : blueprint.entities()) {
             for (BlockPos relativePosition : entity.relativePositions()) {
+                BlockPos source = sourceAnchorPos.offset(relativePosition);
                 BlockPos destination = destinationAnchorPos.offset(relativePosition);
                 if (!destinationLevel.isInWorldBounds(destination)) {
                     return DestinationPlan.failure(Failure.ENTITY_OUT_OF_BOUNDS);
                 }
-                requiredChunks.add(new ChunkPos(destination.getX() >> 4, destination.getZ() >> 4));
+                requiredSourceChunks.add(new ChunkPos(source.getX() >> 4, source.getZ() >> 4));
+                requiredDestinationChunks.add(new ChunkPos(destination.getX() >> 4, destination.getZ() >> 4));
             }
         }
 
-        if (requiredChunks.size() > MAX_DESTINATION_CHUNKS) {
+        if (requiredDestinationChunks.size() > MAX_DESTINATION_CHUNKS
+                || requiredSourceChunks.size() > MAX_DESTINATION_CHUNKS) {
             return DestinationPlan.failure(Failure.DESTINATION_TOO_MANY_CHUNKS);
         }
 
@@ -783,7 +979,8 @@ public final class ShipBlueprint {
 
         return DestinationPlan.success(
                 blueprint,
-                List.copyOf(requiredChunks),
+                List.copyOf(requiredSourceChunks),
+                List.copyOf(requiredDestinationChunks),
                 blockEntities,
                 entities
         );
@@ -1203,6 +1400,7 @@ public final class ShipBlueprint {
     public static final class DestinationPlan {
         private final Failure failure;
         private final ShipBlueprintData blueprint;
+        private final List<ChunkPos> requiredSourceChunks;
         private final List<ChunkPos> requiredChunks;
         private final int checkedBlockEntities;
         private final int checkedEntities;
@@ -1210,13 +1408,15 @@ public final class ShipBlueprint {
         private DestinationPlan(
                 Failure failure,
                 ShipBlueprintData blueprint,
+                List<ChunkPos> requiredSourceChunks,
                 List<ChunkPos> requiredChunks,
                 int checkedBlockEntities,
                 int checkedEntities
         ) {
             this.failure = failure;
             this.blueprint = blueprint;
-            this.requiredChunks = requiredChunks;
+            this.requiredSourceChunks = List.copyOf(requiredSourceChunks);
+            this.requiredChunks = List.copyOf(requiredChunks);
             this.checkedBlockEntities = checkedBlockEntities;
             this.checkedEntities = checkedEntities;
         }
@@ -1227,6 +1427,10 @@ public final class ShipBlueprint {
 
         public Failure failure() {
             return failure;
+        }
+
+        public List<ChunkPos> requiredSourceChunks() {
+            return requiredSourceChunks;
         }
 
         public List<ChunkPos> requiredChunks() {
@@ -1247,6 +1451,7 @@ public final class ShipBlueprint {
 
         private static DestinationPlan success(
                 ShipBlueprintData blueprint,
+                List<ChunkPos> requiredSourceChunks,
                 List<ChunkPos> requiredChunks,
                 int blockEntities,
                 int entities
@@ -1254,6 +1459,7 @@ public final class ShipBlueprint {
             return new DestinationPlan(
                     Failure.NONE,
                     blueprint,
+                    requiredSourceChunks,
                     requiredChunks,
                     blockEntities,
                     entities
@@ -1261,8 +1467,18 @@ public final class ShipBlueprint {
         }
 
         private static DestinationPlan failure(Failure failure) {
-            return new DestinationPlan(failure, null, List.of(), 0, 0);
+            return new DestinationPlan(failure, null, List.of(), List.of(), 0, 0);
         }
+    }
+
+    public record PlayerTransfer(
+            UUID playerId,
+            double relativeX,
+            double relativeY,
+            double relativeZ,
+            float yaw,
+            float pitch
+    ) {
     }
 
     public record ReplicaBlock(BlockPos relativePos, BlockState state) {
