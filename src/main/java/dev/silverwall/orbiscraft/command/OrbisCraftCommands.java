@@ -138,6 +138,7 @@ public final class OrbisCraftCommands {
                                                                     () -> Component.translatable(
                                                                             "message.orbiscraft.ship.travel.recovery_status",
                                                                             data.getCompletedTrips(),
+                                                                            data.getConsecutiveTrips(),
                                                                             data.getPendingPlayerTransfers()
                                                                     ),
                                                                     false
