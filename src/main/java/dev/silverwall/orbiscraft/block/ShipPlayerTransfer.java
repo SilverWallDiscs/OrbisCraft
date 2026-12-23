@@ -98,6 +98,141 @@ public final class ShipPlayerTransfer {
         return List.copyOf(occupants);
     }
 
+    /**
+     * Captures players against the translated, moving deck while reading the
+     * actual block collision shapes from the untouched source structure.
+     * The virtual anchor may be above the Overworld build ceiling; no world
+     * blocks or chunks are queried at those virtual coordinates.
+     */
+    public static List<Snapshot> captureAtVirtualAnchor(
+            ServerLevel level,
+            BlockPos sourceAnchor,
+            BlockPos virtualAnchor,
+            List<BlockPos> relativeBlocks
+    ) {
+        if (level == null || sourceAnchor == null || virtualAnchor == null
+                || relativeBlocks == null || relativeBlocks.isEmpty()) {
+            return List.of();
+        }
+
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        List<BlockPos> sourceBlocks = new ArrayList<>(relativeBlocks.size());
+        List<BlockPos> virtualBlocks = new ArrayList<>(relativeBlocks.size());
+        for (BlockPos relative : relativeBlocks) {
+            BlockPos sourcePos = sourceAnchor.offset(relative);
+            BlockPos virtualPos = virtualAnchor.offset(relative);
+            sourceBlocks.add(sourcePos);
+            virtualBlocks.add(virtualPos);
+            minX = Math.min(minX, virtualPos.getX());
+            minY = Math.min(minY, virtualPos.getY());
+            minZ = Math.min(minZ, virtualPos.getZ());
+            maxX = Math.max(maxX, virtualPos.getX());
+            maxY = Math.max(maxY, virtualPos.getY());
+            maxZ = Math.max(maxZ, virtualPos.getZ());
+        }
+
+        AABB shipBounds = new AABB(
+                minX, minY, minZ,
+                maxX + 1.0, maxY + 1.0, maxZ + 1.0
+        );
+        List<Snapshot> occupants = new ArrayList<>();
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+            if (player.level() != level || !player.isAlive() || player.isSpectator() || player.noPhysics
+                    || !isAboardAtVirtualAnchor(level, player, sourceBlocks, virtualBlocks, shipBounds)) {
+                continue;
+            }
+
+            Vec3 position = player.position();
+            UUID vehicleId = player.getVehicle() == null ? null : player.getVehicle().getUUID();
+            occupants.add(new Snapshot(
+                    player.getUUID(),
+                    new Vec3(
+                            position.x - virtualAnchor.getX(),
+                            position.y - virtualAnchor.getY(),
+                            position.z - virtualAnchor.getZ()
+                    ),
+                    player.getDeltaMovement(),
+                    player.getYRot(),
+                    player.getXRot(),
+                    player.onGround(),
+                    player.fallDistance,
+                    vehicleId
+            ));
+        }
+
+        OrbisCraft.LOGGER.info(
+                "Ship player transfer: captured {} occupants on virtual deck at {} (source {} at {}).",
+                occupants.size(),
+                virtualAnchor,
+                level.dimension().identifier(),
+                sourceAnchor
+        );
+        return List.copyOf(occupants);
+    }
+
+    private static boolean isAboardAtVirtualAnchor(
+            ServerLevel level,
+            ServerPlayer player,
+            List<BlockPos> sourceBlocks,
+            List<BlockPos> virtualBlocks,
+            AABB virtualShipBounds
+    ) {
+        Entity vehicle = player.getVehicle();
+        if (vehicle != null
+                && virtualShipBounds.inflate(0.25, 1.5, 0.25).intersects(vehicle.getBoundingBox())) {
+            return true;
+        }
+
+        AABB playerBounds = player.getBoundingBox();
+        for (int index = 0; index < sourceBlocks.size(); index++) {
+            BlockPos sourcePos = sourceBlocks.get(index);
+            if (!level.hasChunkAt(sourcePos)) {
+                continue;
+            }
+            VoxelShape shape = ShipCollisionManager.getSourceCollisionShape(
+                    level.getBlockState(sourcePos),
+                    level,
+                    sourcePos,
+                    CollisionContext.of(player)
+            );
+            if (shape.isEmpty()) {
+                continue;
+            }
+
+            BlockPos virtualPos = virtualBlocks.get(index);
+            boolean[] supported = {false};
+            shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
+                if (supported[0]) {
+                    return;
+                }
+                double surfaceY = virtualPos.getY() + maxY;
+                double distanceAboveSurface = playerBounds.minY - surfaceY;
+                if (distanceAboveSurface < -SUPPORT_EPSILON
+                        || distanceAboveSurface > MAX_ABOVE_DECK) {
+                    return;
+                }
+
+                double surfaceMinX = virtualPos.getX() + minX;
+                double surfaceMaxX = virtualPos.getX() + maxX;
+                double surfaceMinZ = virtualPos.getZ() + minZ;
+                double surfaceMaxZ = virtualPos.getZ() + maxZ;
+                supported[0] = playerBounds.maxX > surfaceMinX + 0.015
+                        && playerBounds.minX < surfaceMaxX - 0.015
+                        && playerBounds.maxZ > surfaceMinZ + 0.015
+                        && playerBounds.minZ < surfaceMaxZ - 0.015;
+            });
+            if (supported[0]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isAboard(
             ServerLevel level,
             ServerPlayer player,

@@ -2,6 +2,7 @@ package dev.silverwall.orbiscraft.block;
 
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -114,6 +115,35 @@ public final class ShipReplicaController {
             int ascentHeight,
             String shipFingerprint
     ) {
+        return startAscentInternal(sourceLevel, sourceAnchor, capturedBlocks, capturedEntities,
+                thrusters, durationTicks, ascentHeight, shipFingerprint, false);
+    }
+
+    public static int startOrbitalAscent(
+            ServerLevel sourceLevel,
+            BlockPos sourceAnchor,
+            List<ShipBlueprint.ReplicaBlock> capturedBlocks,
+            List<UUID> capturedEntities,
+            List<BlockPos> thrusters,
+            int durationTicks,
+            int ascentHeight,
+            String shipFingerprint
+    ) {
+        return startAscentInternal(sourceLevel, sourceAnchor, capturedBlocks, capturedEntities,
+                thrusters, durationTicks, ascentHeight, shipFingerprint, true);
+    }
+
+    private static int startAscentInternal(
+            ServerLevel sourceLevel,
+            BlockPos sourceAnchor,
+            List<ShipBlueprint.ReplicaBlock> capturedBlocks,
+            List<UUID> capturedEntities,
+            List<BlockPos> thrusters,
+            int durationTicks,
+            int ascentHeight,
+            String shipFingerprint,
+            boolean orbitalTransfer
+    ) {
         MinecraftServer server = sourceLevel.getServer();
         ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
         if (ACTIVE.containsKey(server) || savedData.isActive()
@@ -132,7 +162,8 @@ public final class ShipReplicaController {
                 durationTicks,
                 ascentHeight,
                 shipFingerprint,
-                capturedEntities
+                capturedEntities,
+                orbitalTransfer
         )) {
             return -1;
         }
@@ -254,8 +285,18 @@ public final class ShipReplicaController {
 
     private static void tickAscent(MinecraftServer server) {
         ShipBlueprint.MaterializationRecovery recovery = ShipBlueprint.recoverMaterialization(server);
-        if (recovery == ShipBlueprint.MaterializationRecovery.WAITING
-                || recovery == ShipBlueprint.MaterializationRecovery.CROSS_DIMENSION_COMMITTED) {
+        if (recovery == ShipBlueprint.MaterializationRecovery.WAITING) {
+            return;
+        }
+        if (recovery == ShipBlueprint.MaterializationRecovery.CROSS_DIMENSION_COMMITTED) {
+            ShipAscentSavedData completedAscent = ShipAscentSavedData.get(server);
+            if (completedAscent.isActive() && completedAscent.orbitalTransfer()) {
+                stopAfterLanding(server);
+                server.getPlayerList().broadcastSystemMessage(
+                        Component.translatable("message.orbiscraft.ship.ascent.orbital_arrival_recovered"),
+                        false
+                );
+            }
             return;
         }
         if (recovery == ShipBlueprint.MaterializationRecovery.COMMITTED) {
@@ -303,6 +344,66 @@ public final class ShipReplicaController {
         ShipCollisionManager.updateServer(server, sourceLevel, elapsedTicks);
 
         if (elapsedTicks >= payload.ascentDurationTicks()) {
+            if (savedData.orbitalTransfer()) {
+                ShipTravelSavedData travelData = ShipTravelSavedData.get(server);
+                if (!savedData.landingPrepared()) {
+                    if (!travelData.hasRecord()
+                            || !travelData.isActive()
+                            || !payload.dimension().equals(travelData.getSourceDimension())
+                            || !payload.anchor().equals(travelData.getSourceAnchor())) {
+                        server.getPlayerList().broadcastSystemMessage(
+                                Component.translatable("message.orbiscraft.ship.ascent.orbital_travel_record_missing"),
+                                false
+                        );
+                        stop(server);
+                        return;
+                    }
+
+                    BlockPos virtualAnchor = payload.anchor().above((int) Math.round(payload.ascentHeight()));
+                    Map<UUID, ShipPlayerTransfer.Snapshot> finalPassengerManifest = new LinkedHashMap<>();
+                    // Include passengers that the client-side moving-deck collider synchronized
+                    // to orbital height and passengers still mounted on source-pose vehicle trees.
+                    for (ShipPlayerTransfer.Snapshot snapshot :
+                            ShipBlueprint.captureAboardPlayers(sourceLevel, payload.anchor())) {
+                        finalPassengerManifest.put(snapshot.playerId(), snapshot);
+                    }
+                    for (ShipPlayerTransfer.Snapshot snapshot :
+                            ShipBlueprint.captureAboardPlayersAtVirtualAnchor(
+                                    sourceLevel,
+                                    payload.anchor(),
+                                    virtualAnchor
+                            )) {
+                        finalPassengerManifest.put(snapshot.playerId(), snapshot);
+                    }
+                    travelData.updateOrbitalPlayerSnapshots(
+                            server,
+                            List.copyOf(finalPassengerManifest.values())
+                    );
+                    // Vehicle trees are restored to their durable source pose only after the
+                    // final moving-deck passenger manifest has been saved.
+                    ShipCollisionManager.prepareEntitiesForLanding(server);
+                    savedData.markLandingPrepared();
+                    server.getDataStorage().saveAndJoin();
+                }
+
+                if ("COMPLETE".equals(travelData.getPhase())) {
+                    stopAfterLanding(server);
+                    server.getPlayerList().broadcastSystemMessage(
+                            Component.translatable("message.orbiscraft.ship.ascent.orbital_arrived"),
+                            false
+                    );
+                } else if ("FAILED".equals(travelData.getPhase()) || !travelData.hasRecord()) {
+                    stop(server);
+                    server.getPlayerList().broadcastSystemMessage(
+                            Component.translatable("message.orbiscraft.ship.ascent.orbital_transfer_failed"),
+                            false
+                    );
+                }
+                // ShipTravelSavedData owns the destination chunk loading, cinematic
+                // transition, write-ahead materialization and player teleport.
+                return;
+            }
+
             ShipCollisionManager.prepareEntitiesForLanding(server);
             ShipBlueprint.CopyResult moved = ShipBlueprint.moveVertically(
                     sourceLevel,
@@ -450,6 +551,22 @@ public final class ShipReplicaController {
         if (sourceLevel == null) {
             return false;
         }
+        if (savedData.orbitalTransfer()) {
+            ShipTravelSavedData travelData = ShipTravelSavedData.get(server);
+            BlockPos expectedDestination = new BlockPos(
+                    savedData.sourceAnchor().getX(),
+                    1500,
+                    savedData.sourceAnchor().getZ()
+            );
+            if (!travelData.hasRecord()
+                    || !savedData.sourceDimension().equals(travelData.getSourceDimension())
+                    || !savedData.sourceAnchor().equals(travelData.getSourceAnchor())
+                    || !"orbiscraft:space".equals(travelData.getDestinationDimension())
+                    || !expectedDestination.equals(travelData.getDestinationAnchor())) {
+                abortRecoveredAscent(server, "message.orbiscraft.ship.ascent.orbital_travel_record_missing");
+                return false;
+            }
+        }
         ensureRecoveryClock(server, savedData, sourceLevel);
         if (ShipCollisionManager.restorePersistedTrackedEntitiesToSource(sourceLevel, savedData)) {
             server.getDataStorage().saveAndJoin();
@@ -480,11 +597,13 @@ public final class ShipReplicaController {
             return false;
         }
 
-        ShipBlueprint.Failure destinationFailure = ShipBlueprint.validateVerticalMove(
-                sourceLevel,
-                savedData.sourceAnchor(),
-                savedData.ascentHeight()
-        );
+        ShipBlueprint.Failure destinationFailure = savedData.orbitalTransfer()
+                ? ShipBlueprint.Failure.NONE
+                : ShipBlueprint.validateVerticalMove(
+                        sourceLevel,
+                        savedData.sourceAnchor(),
+                        savedData.ascentHeight()
+                );
         if (destinationFailure != ShipBlueprint.Failure.NONE) {
             if (isUnloaded(destinationFailure)) {
                 return false;

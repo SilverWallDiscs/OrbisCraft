@@ -113,6 +113,25 @@ public final class ShipReplicaClient {
         }
     }
 
+    /** True while a moving ship replica is active, even if its anchor is off-screen. */
+    public static boolean hasActiveReplica() {
+        ShipReplicaPayload payload = ACTIVE.payload();
+        return payload != null && payload.active() && payload.ascentActive();
+    }
+
+    /**
+     * Identifies the one off-screen launch-platform renderer that owns the
+     * globally submitted replica for the active ascent.
+     */
+    public static boolean shouldRenderReplicaFrom(BlockPos anchor, String dimension) {
+        ShipReplicaPayload payload = ACTIVE.payload();
+        return payload != null
+                && payload.active()
+                && payload.ascentActive()
+                && payload.anchor().equals(anchor)
+                && payload.dimension().equals(dimension);
+    }
+
     public static boolean shouldHideSourceBlock(BlockPos pos) {
         ReplicaIndex index = ACTIVE;
         return isAscentInCurrentDimension(index) && index.blockPositions().contains(pos.asLong());

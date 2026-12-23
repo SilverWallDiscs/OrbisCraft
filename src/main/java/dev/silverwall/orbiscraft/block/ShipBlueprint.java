@@ -1547,6 +1547,31 @@ public final class ShipBlueprint {
     }
 
     /**
+     * Captures occupants from the translated ship deck without querying block
+     * positions above the source world's build range. Collision shapes are
+     * read at sourceAnchor and projected to virtualAnchor for support checks.
+     */
+    public static List<ShipPlayerTransfer.Snapshot> captureAboardPlayersAtVirtualAnchor(
+            ServerLevel level,
+            BlockPos sourceAnchor,
+            BlockPos virtualAnchor
+    ) {
+        CaptureResult capture = captureFromAnchor(level, sourceAnchor);
+        if (!capture.success()) {
+            return List.of();
+        }
+        List<BlockPos> relativeBlocks = capture.blueprint().blocks().stream()
+                .map(BlueprintBlock::relativePos)
+                .toList();
+        return ShipPlayerTransfer.captureAtVirtualAnchor(
+                level,
+                sourceAnchor,
+                virtualAnchor,
+                relativeBlocks
+        );
+    }
+
+    /**
      * Runs after the destination chunk tickets have completed. This method
      * only reads the destination and never places blocks or spawns entities.
      */

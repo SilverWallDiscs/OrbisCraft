@@ -121,7 +121,11 @@
   "message.orbiscraft.ship.travel.transfer_loading_timeout": "Los chunks de destino no terminaron de cargar en 60 segundos. Se canceló el traslado y se conservó la nave original.",
   "message.orbiscraft.ship.travel.recovery_status": "Viajes completados: %1$s | viajes consecutivos exitosos: %2$s | pasajeros pendientes de reconexión: %3$s.",
   "message.orbiscraft.ship.travel.pending_players": "Aún no se puede iniciar otro viaje: %1$s pasajero(s) del viaje anterior deben reconectarse para completar su traslado.",
-  "message.orbiscraft.ship.ascent.space_dimension_required": "La ruta orbital debe iniciarse en el Espacio de OrbisCraft. Entra a la dimensión orbiscraft:space antes de despegar hacia Y=1500.",
+  "message.orbiscraft.ship.ascent.space_dimension_required": "La ruta orbital debe iniciarse en el Overworld. Construye y lanza tu nave desde el Overworld para llegar al Espacio de OrbisCraft.",
   "message.orbiscraft.ship.ascent.target_already_reached": "El anclaje de la nave ya está en la altura objetivo Y=%1$s o por encima.",
-  "message.orbiscraft.ship.ascent.orbital_started": "Ascenso orbital iniciado: %1$s bloques, %2$s propulsores, %3$s segundos, anclaje desde Y=%4$s hasta Y=%5$s. La nave y sus ocupantes viajan juntos; al terminar la animación, la nave se materializa en el destino. Clientes compatibles: %6$s."
+  "message.orbiscraft.ship.ascent.orbital_started": "Ascenso orbital iniciado: %1$s bloques, %2$s propulsores, %3$s segundos, anclaje desde Y=%4$s hasta la altitud orbital Y=%5$s. La cinemática A–E trasladará la nave y sus ocupantes al Espacio de OrbisCraft en Y=1500. La construcción en el Overworld queda bloqueada desde Y=1500. Clientes compatibles: %6$s.",
+  "message.orbiscraft.ship.ascent.orbital_arrival_recovered": "Se recuperó el traslado orbital. La nave está a salvo en el Espacio de OrbisCraft.",
+  "message.orbiscraft.ship.ascent.orbital_travel_record_missing": "El ascenso orbital no tiene un registro de viaje dimensional coincidente. Se canceló el ascenso y se conservó la nave original.",
+  "message.orbiscraft.ship.ascent.orbital_arrived": "Llegada orbital completada. La nave se materializó en el Espacio de OrbisCraft en Y=1500.",
+  "message.orbiscraft.ship.ascent.orbital_transfer_failed": "No se pudo completar el traslado orbital. La nave original y sus ocupantes regresaron al Overworld."
 }

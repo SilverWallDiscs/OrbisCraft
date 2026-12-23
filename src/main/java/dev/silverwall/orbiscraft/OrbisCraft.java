@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
 
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.21.1+26.4";
+    public static final String VERSION = "0.22.0+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -34,14 +34,16 @@ public final class OrbisCraft implements ModInitializer {
         ModSounds.initialize();
         ModCreativeTabs.initialize();
         OrbisCraftCommands.register();
-        ShipTravelSavedData.register();
         ShipLaunchSavedData.register();
         ShipReplicaPayload.register();
         ShipTravelPayload.register();
         ShipPlayerMotionPayload.register();
         SpaceMovePayload.register();
         SpaceCelestialManager.register();
+        // The ascent controller must capture and persist the final deck passenger
+        // manifest before ShipTravelSavedData advances to MATERIALIZING on each tick.
         ShipReplicaController.register();
+        ShipTravelSavedData.register();
         PlayerAirSystem.register();
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) ->
                 RoomScanTracker.onChunkLoaded(world, chunk));
