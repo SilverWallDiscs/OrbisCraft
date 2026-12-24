@@ -11,6 +11,7 @@ import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
 import dev.silverwall.orbiscraft.network.SpaceMovePayload;
 import dev.silverwall.orbiscraft.network.ShipTravelPayload;
+import dev.silverwall.orbiscraft.network.SpaceFallSnapshotAckPayload;
 import dev.silverwall.orbiscraft.command.OrbisCraftCommands;
 import dev.silverwall.orbiscraft.registry.ModBlockEntities;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
@@ -28,7 +29,7 @@ import org.slf4j.LoggerFactory;
 
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.25.4+26.4";
+    public static final String VERSION = "0.25.5+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -42,6 +43,7 @@ public final class OrbisCraft implements ModInitializer {
         ShipLaunchSavedData.register();
         ShipReplicaPayload.register();
         ShipTravelPayload.register();
+        SpaceFallSnapshotAckPayload.register();
         ShipPlayerMotionPayload.register();
         SpaceMovePayload.register();
         PilotSeatMapPayload.register();
