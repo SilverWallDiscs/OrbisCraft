@@ -372,7 +372,7 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la pantalla orbital y el asiento de piloto de `0.24.0+26.4`. Después, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
+Validar manualmente las funciones de `0.25.0+26.4`: pasajeros sentados durante el ascenso, llegada sobre el asiento, pantalla y botón de lanzamiento, gravedad espacial y rescate por caída. Cuando estas pruebas estén confirmadas, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
 
 
 ## 0.25.0+26.4 — lanzamiento desde cabina y seguridad orbital
