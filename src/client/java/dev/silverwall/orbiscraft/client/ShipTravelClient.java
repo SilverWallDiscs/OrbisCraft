@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -47,6 +48,7 @@ public final class ShipTravelClient {
                 clientTicks++;
             }
             if (isTerminal(state.phase())
+                    && !(client.screen instanceof LevelLoadingScreen)
                     && clientTicks - state.phaseStartedAtClientTick() >= TERMINAL_DISPLAY_TICKS) {
                 clear(client);
             }
