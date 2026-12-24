@@ -317,8 +317,16 @@ El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al
 - ~~Persistir la semilla, la versión del generador y el catálogo completo en `SavedData`; no regenerarlo al reiniciar un mundo ya creado.~~
 - ~~Exponer el catálogo con `/orbiscraft map`, `/orbiscraft map systems`, `/orbiscraft map system <index>` y `/orbiscraft map verify`.~~
 - ~~`0.23.0+26.4`: `./gradlew build` y CI aprobadas en push #568, PR #569 (reintento 2) y `main` CI #570 (Java 25); PR #13 integrada en `62dc5e0`; artefacto `orbiscraft-0.23.0-26.4` generado.~~
-- Validación manual pendiente: consultar las 24 entradas y los detalles de Sol; ejecutar `/orbiscraft map verify`; reiniciar el servidor y comprobar que seed, IDs, nombres y coordenadas permanecen iguales; crear otro mundo con una semilla distinta y verificar que se genera otro catálogo. 
+- ~~Validación manual: consultar las 24 entradas y los detalles de Sol; ejecutar `/orbiscraft map verify`; reiniciar el servidor y comprobar que seed, IDs, nombres y coordenadas permanecen iguales; crear otro mundo con una semilla distinta y verificar que se genera otro catálogo.~~ Validado por el usuario al continuar el 23 de diciembre de 2026.
+
 - ~~**5.1** Generar sistemas y planetas a partir de la semilla.~~ Implementado en `0.23.0+26.4`.
+**5.2 Pantalla orbital desde el asiento de piloto (0.24.0+26.4):**
+- Integrar el modelo Blockbench de 26 piezas y su textura original de 128×128 en el bloque e ítem del asiento.
+- Sentar al jugador en el asiento mediante un vehículo invisible, inmóvil y controlado por el servidor; usar Shift para levantarse y Shift + clic derecho para conservar la validación estructural.
+- Enviar al jugador sentado el catálogo del sistema local desde el servidor, sin abrir el mapa a jugadores que no estén en el asiento.
+- Dibujar planetas cuadrados, sus órbitas, lunas con órbitas propias y un marcador pequeño de nave en la órbita de Terra; animar las posiciones con el tiempo del cliente.
+- Build y CI de `0.24.0+26.4`: pendientes de aprobación.
+- Validación manual pendiente: comprobar modelo y textura, asiento/desmontaje, aparición exclusiva del mapa al sentarse, planetas/órbitas/lunas animadas y marcador de nave junto a Terra.
 - **5.2** Pantalla del mapa al usar el asiento.
 - **5.3** Convertir la luna de prueba en el primer destino del mapa.
 - **5.4** Añadir tipos de planeta.
@@ -361,4 +369,4 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar en juego `0.22.0+26.4` el ascenso orbital completo de 1200 ticks, el bloqueo de construcción en el Overworld desde Y=1500, las cinemáticas A–E, la transición a `orbiscraft:space`, la llegada en Y=1500 y el renderizado continuo de la réplica. La fase 4 y sus pruebas de viaje/recuperación quedaron confirmadas por el usuario el 23 de diciembre de 2026.
+Validar manualmente la pantalla orbital y el asiento de piloto de `0.24.0+26.4`. Después, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
