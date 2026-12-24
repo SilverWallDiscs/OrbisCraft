@@ -1,6 +1,6 @@
 # Roadmap de OrbisCraft (Fabric 26.4)
 
-Actualizado el 23 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
+Actualizado el 24 de diciembre de 2026. Lo ~~tachado~~ ya está listo.
 
 ## Fase 0: Proyecto (0.2.0)
 
@@ -326,7 +326,10 @@ El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al
 - ~~Enviar al jugador sentado el catálogo del sistema local desde el servidor, sin abrir el mapa a jugadores que no estén en el asiento.~~
 - ~~Dibujar planetas cuadrados, sus órbitas, lunas con órbitas propias y un marcador pequeño de nave en la órbita de Terra; animar las posiciones con el tiempo del cliente.~~
 - ~~`0.24.0+26.4`: `./gradlew build` y CI aprobadas en push #579 y PR #580 (Java 25); ambos artefactos generados. PR #14 pendiente de integrar en `main`.~~
-- Validación manual pendiente: comprobar modelo y textura, asiento/desmontaje, aparición exclusiva del mapa al sentarse, planetas/órbitas/lunas animadas y marcador de nave junto a Terra.
+- ~~Corrección `0.24.1+26.4`: reemplazar el HUD no interactivo por una pantalla real con cursor visible y selección mediante clic de planetas/lunas; conservar el mapa sincronizado y animado.~~
+- ~~Corrección `0.24.1+26.4`: marcar el asiento de piloto con `.noOcclusion()` para que la geometría parcial no oculte las caras de los bloques vecinos.~~
+- ~~`0.24.1+26.4`: `./gradlew build` y CI aprobadas en push #587 y PR #588 (Java 25); ambos artefactos generados. PR #15 pendiente de integrar en `main`.~~
+- Validación manual pendiente: comprobar cursor visible y selección de planetas/lunas, cierre con ESC, desmontaje con Shift después de cerrar el mapa y bloques vecinos completamente visibles alrededor del asiento.
 - **5.2** Pantalla del mapa al usar el asiento.
 - **5.3** Convertir la luna de prueba en el primer destino del mapa.
 - **5.4** Añadir tipos de planeta.
