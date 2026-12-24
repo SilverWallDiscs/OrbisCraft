@@ -16,6 +16,7 @@ import dev.silverwall.orbiscraft.registry.ModItems;
 import dev.silverwall.orbiscraft.registry.ModSounds;
 import dev.silverwall.orbiscraft.survival.PlayerAirSystem;
 import dev.silverwall.orbiscraft.space.SpaceCelestialManager;
+import dev.silverwall.orbiscraft.space.StarSystemSavedData;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import org.slf4j.Logger;
@@ -40,6 +41,7 @@ public final class OrbisCraft implements ModInitializer {
         ShipPlayerMotionPayload.register();
         SpaceMovePayload.register();
         SpaceCelestialManager.register();
+        StarSystemSavedData.register();
         // ShipTravelSavedData owns the durable launch-time passenger manifest. The
         // ascent controller preserves it through landing even if passengers fall off.
         ShipReplicaController.register();
