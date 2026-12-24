@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.silverwall.orbiscraft.network.PilotSeatMapPayload;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -59,7 +59,7 @@ public final class PilotSeatMapClient {
         Minecraft minecraft = Minecraft.getInstance();
         PilotSeatMapPayload map = activeMap;
         if (map == null || minecraft.player == null || !minecraft.player.isPassenger()
-                || minecraft.screen != null) {
+                || minecraft.gui.screen() != null) {
             return;
         }
 
