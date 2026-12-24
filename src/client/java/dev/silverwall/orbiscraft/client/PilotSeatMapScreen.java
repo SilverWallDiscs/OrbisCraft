@@ -66,6 +66,11 @@ public final class PilotSeatMapScreen extends Screen {
         graphics.text(font, Component.translatable("hud.orbiscraft.map.subtitle"),
                 layout.panelX() + 18, layout.panelY() + 26, 0xFF83C8E1, true);
 
+        if (map.groundLaunchAvailable()) {
+            renderGroundLaunch(graphics, layout);
+            return;
+        }
+
         for (PlanetNode planet : layout.planets()) {
             drawDottedOrbit(graphics, layout.centerX(), layout.centerY(),
                     planet.orbitRadius(), 0x765B829A, 10);
@@ -184,6 +189,66 @@ public final class PilotSeatMapScreen extends Screen {
                 0xFF7DBBD0, true);
     }
 
+    private void renderGroundLaunch(GuiGraphicsExtractor graphics, MapLayout layout) {
+        boolean wide = layout.panelWidth() >= 520;
+        int earthX = layout.panelX() + (wide ? 230 : layout.panelWidth() / 2);
+        int earthY = layout.panelY() + layout.panelHeight() / 2 + 4;
+        int radius = Math.max(42, Math.min(72, layout.panelHeight() / 5));
+        drawDottedOrbit(graphics, earthX, earthY, radius + 8, 0xA95DC7E8, 8);
+        graphics.fill(earthX - radius - 4, earthY - radius - 4, earthX + radius + 5, earthY + radius + 5, 0xFF18364A);
+        for (int dy = -radius; dy <= radius; dy++) {
+            int halfWidth = (int) Math.floor(Math.sqrt(radius * radius - dy * dy));
+            int shade = dy < -radius / 3 ? 0xFF3288C0 : 0xFF216DAA;
+            graphics.fill(earthX - halfWidth, earthY + dy, earthX + halfWidth + 1, earthY + dy + 1, shade);
+        }
+        graphics.fill(earthX - radius / 2, earthY - radius / 3, earthX - radius / 7, earthY + radius / 8, 0xFF58A66C);
+        graphics.fill(earthX - radius / 3, earthY + radius / 10, earthX - radius / 8, earthY + radius / 2, 0xFF4B9863);
+        graphics.fill(earthX + radius / 7, earthY - radius / 2, earthX + radius / 2, earthY - radius / 5, 0xFF65AC6E);
+        graphics.fill(earthX + radius / 5, earthY - radius / 8, earthX + radius / 2, earthY + radius / 4, 0xFF4B9863);
+        graphics.fill(earthX - radius / 2, earthY - radius / 5, earthX - radius / 4, earthY - radius / 7, 0x99E6F5FF);
+        graphics.fill(earthX + radius / 5, earthY + radius / 3, earthX + radius / 2, earthY + radius / 2, 0x88E6F5FF);
+        graphics.fill(earthX - radius - 1, earthY - radius - 1, earthX + radius + 2, earthY - radius + 2, 0xFF9BDCF4);
+
+        int shipX = earthX;
+        int shipY = earthY - radius - 25;
+        drawShipMarker(graphics, shipX - 3, shipY - 2);
+        graphics.text(font, Component.translatable("gui.orbiscraft.pilot_seat.ship_above"),
+                shipX + 15, shipY - 4, 0xFF8CEBFF, true);
+        Component earth = Component.translatable("gui.orbiscraft.pilot_seat.earth");
+        graphics.text(font, earth, earthX - font.width(earth) / 2, earthY + radius + 14, 0xFFE6F4FC, true);
+
+        if (wide) {
+            int panelX = layout.panelX() + layout.panelWidth() - 252;
+            int panelY = layout.panelY() + 76;
+            graphics.fill(panelX, panelY, panelX + 230, layout.panelY() + layout.panelHeight() - 104, 0x9B101F2D);
+            graphics.fill(panelX, panelY, panelX + 2, layout.panelY() + layout.panelHeight() - 104, 0xFF31566B);
+            graphics.text(font, Component.translatable("gui.orbiscraft.pilot_seat.ground_title"), panelX + 15, panelY + 18, 0xFFF0FAFF, true);
+            graphics.text(font, Component.translatable("gui.orbiscraft.pilot_seat.ground_subtitle"), panelX + 15, panelY + 38, 0xFF9DC8D8, true);
+            graphics.text(font, Component.translatable("gui.orbiscraft.pilot_seat.ground_description"), panelX + 15, panelY + 76, 0xFFCADBE5, true);
+            graphics.text(font, Component.translatable("gui.orbiscraft.pilot_seat.ground_destination"), panelX + 15, panelY + 98, 0xFF8CEBFF, true);
+        } else {
+            graphics.text(font, Component.translatable("gui.orbiscraft.pilot_seat.ground_subtitle"),
+                    layout.panelX() + 18, layout.panelY() + 58, 0xFF9DC8D8, true);
+        }
+
+        ButtonBounds button = launchButtonBounds(layout);
+        graphics.fill(button.x() - 1, button.y() - 1, button.x() + button.width() + 1, button.y() + button.height() + 1, 0xFF5BBFD7);
+        graphics.fill(button.x(), button.y(), button.x() + button.width(), button.y() + button.height(), 0xFF174D67);
+        graphics.fill(button.x(), button.y(), button.x() + button.width(), button.y() + 3, 0xFF86E8F7);
+        Component launch = Component.translatable("gui.orbiscraft.pilot_seat.launch");
+        graphics.text(font, launch, button.x() + (button.width() - font.width(launch)) / 2, button.y() + 12, 0xFFFFFFFF, true);
+    }
+
+    private ButtonBounds launchButtonBounds(MapLayout layout) {
+        int width = Math.min(220, layout.panelWidth() - 40);
+        int height = 36;
+        int x = layout.panelWidth() >= 520
+                ? layout.panelX() + layout.panelWidth() - width - 28
+                : layout.panelX() + (layout.panelWidth() - width) / 2;
+        int y = layout.panelY() + layout.panelHeight() - height - 22;
+        return new ButtonBounds(x, y, width, height);
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (!event.isLeftMouse()) {
@@ -193,6 +258,16 @@ public final class PilotSeatMapScreen extends Screen {
         MapLayout layout = createLayout(animationTime());
         double clickX = event.x();
         double clickY = event.y();
+
+        if (map.groundLaunchAvailable()) {
+            ButtonBounds button = launchButtonBounds(layout);
+            if (clickX >= button.x() && clickX <= button.x() + button.width()
+                    && clickY >= button.y() && clickY <= button.y() + button.height()) {
+                PilotSeatMapClient.launchFromSeat();
+                return true;
+            }
+            return super.mouseClicked(event, doubleClick);
+        }
 
         // Moons are drawn before their parent planet, so test them first.
         for (int index = layout.moons().size() - 1; index >= 0; index--) {
@@ -297,6 +372,9 @@ public final class PilotSeatMapScreen extends Screen {
         graphics.fill(x + 3, y - 2, x + 5, y + 6, 0xFFB8F4FF);
         graphics.fill(x - 2, y + 1, x + 1, y + 3, 0xFF3C9FBD);
         graphics.fill(x + 6, y + 1, x + 9, y + 3, 0xFF3C9FBD);
+    }
+
+    private record ButtonBounds(int x, int y, int width, int height) {
     }
 
     private record PlanetNode(

@@ -277,7 +277,7 @@ public final class ShipReplicaClient {
             }
 
             var renderState = entityDispatcher.extractEntity(sourceEntity, 0.0F);
-            double entityLocalY = sourceEntity.getY() - anchor.getY();
+            double entityLocalY = sourceEntity.getY() - anchor.getY() - replicaLift;
             entityDispatcher.submit(
                     renderState,
                     camera,

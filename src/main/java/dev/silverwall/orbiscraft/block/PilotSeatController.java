@@ -25,9 +25,19 @@ import net.minecraft.world.phys.Vec3;
 
 /** Server-side mounting and map synchronization for the pilot chair. */
 public final class PilotSeatController {
+    public static final String PILOT_SEAT_MOUNT_TAG = "orbiscraft_pilot_seat_mount";
+    private static final double MOUNT_Y_OFFSET = 0.23D;
     private static final Map<UUID, Entity> ACTIVE_MOUNTS = new HashMap<>();
 
     private PilotSeatController() {
+    }
+
+    public static boolean isPilotSeatMount(Entity entity) {
+        return entity != null && entity.getTags().contains(PILOT_SEAT_MOUNT_TAG);
+    }
+
+    public static BlockPos seatBlockPosition(Entity mount) {
+        return BlockPos.containing(mount.getX(), mount.getY() - MOUNT_Y_OFFSET, mount.getZ());
     }
 
     public static void register() {
@@ -57,7 +67,7 @@ public final class PilotSeatController {
             return;
         }
 
-        Entity mount = EntityTypes.MINECART.create(serverLevel, EntitySpawnReason.TRIGGERED);
+        Entity mount = EntityTypes.INTERACTION.create(serverLevel, EntitySpawnReason.TRIGGERED);
         if (mount == null) {
             sendMountFailure(serverPlayer);
             return;
@@ -73,7 +83,7 @@ public final class PilotSeatController {
         mount.setInvisible(true);
         mount.setSilent(true);
         mount.setPermanentlyInvulnerable(true);
-        mount.addTag("orbiscraft_pilot_seat_mount");
+        mount.addTag(PILOT_SEAT_MOUNT_TAG);
         mount.setDeltaMovement(Vec3.ZERO);
 
         if (!serverLevel.addFreshEntity(mount)) {
@@ -97,6 +107,7 @@ public final class PilotSeatController {
             PilotSeatMapPayload payload = new PilotSeatMapPayload(
                     home.name(),
                     home.starClass(),
+                    serverLevel.dimension().equals(Level.OVERWORLD),
                     home.planets().stream().map(planet ->
                             new PilotSeatMapPayload.PlanetData(
                                     planet.name(),

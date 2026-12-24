@@ -9,13 +9,18 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 /** Server-authored planetary data sent to a player seated at the pilot chair. */
-public record PilotSeatMapPayload(String systemName, String starClass, List<PlanetData> planets)
+public record PilotSeatMapPayload(
+        String systemName,
+        String starClass,
+        boolean groundLaunchAvailable,
+        List<PlanetData> planets
+)
         implements CustomPacketPayload {
     private static final int MAX_PLANETS = 8;
     private static final int MAX_MOONS_PER_PLANET = 8;
 
     public static final Type<PilotSeatMapPayload> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath("orbiscraft", "pilot_seat_map_v1")
+            Identifier.fromNamespaceAndPath("orbiscraft", "pilot_seat_map_v2")
     );
     public static final StreamCodec<RegistryFriendlyByteBuf, PilotSeatMapPayload> CODEC =
             StreamCodec.of(PilotSeatMapPayload::write, PilotSeatMapPayload::read);
@@ -30,6 +35,7 @@ public record PilotSeatMapPayload(String systemName, String starClass, List<Plan
     private static void write(RegistryFriendlyByteBuf buffer, PilotSeatMapPayload payload) {
         buffer.writeUtf(payload.systemName(), 48);
         buffer.writeUtf(payload.starClass(), 8);
+        buffer.writeBoolean(payload.groundLaunchAvailable());
         buffer.writeVarInt(payload.planets().size());
         for (PlanetData planet : payload.planets()) {
             buffer.writeUtf(planet.name(), 48);
@@ -45,6 +51,7 @@ public record PilotSeatMapPayload(String systemName, String starClass, List<Plan
     private static PilotSeatMapPayload read(RegistryFriendlyByteBuf buffer) {
         String systemName = buffer.readUtf(48);
         String starClass = buffer.readUtf(8);
+        boolean groundLaunchAvailable = buffer.readBoolean();
         int planetCount = checkedCount(buffer.readVarInt(), MAX_PLANETS, "planet");
         List<PlanetData> planets = new java.util.ArrayList<>(planetCount);
         for (int planetIndex = 0; planetIndex < planetCount; planetIndex++) {
@@ -57,7 +64,7 @@ public record PilotSeatMapPayload(String systemName, String starClass, List<Plan
             }
             planets.add(new PlanetData(name, orbitRadius, moons));
         }
-        return new PilotSeatMapPayload(systemName, starClass, planets);
+        return new PilotSeatMapPayload(systemName, starClass, groundLaunchAvailable, planets);
     }
 
     private static int checkedCount(int value, int maximum, String kind) {

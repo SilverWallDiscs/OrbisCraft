@@ -6,6 +6,7 @@ import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
 import dev.silverwall.orbiscraft.block.ShipReplicaController;
 import dev.silverwall.orbiscraft.network.PilotSeatMapPayload;
+import dev.silverwall.orbiscraft.network.PilotSeatLaunchPayload;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
 import dev.silverwall.orbiscraft.network.SpaceMovePayload;
@@ -18,6 +19,7 @@ import dev.silverwall.orbiscraft.registry.ModItems;
 import dev.silverwall.orbiscraft.registry.ModSounds;
 import dev.silverwall.orbiscraft.survival.PlayerAirSystem;
 import dev.silverwall.orbiscraft.space.SpaceCelestialManager;
+import dev.silverwall.orbiscraft.space.SpaceFallSafety;
 import dev.silverwall.orbiscraft.space.StarSystemSavedData;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -26,7 +28,7 @@ import org.slf4j.LoggerFactory;
 
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.24.1+26.4";
+    public static final String VERSION = "0.25.0+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -43,7 +45,9 @@ public final class OrbisCraft implements ModInitializer {
         ShipPlayerMotionPayload.register();
         SpaceMovePayload.register();
         PilotSeatMapPayload.register();
+        PilotSeatLaunchPayload.register();
         PilotSeatController.register();
+        SpaceFallSafety.register();
         SpaceCelestialManager.register();
         StarSystemSavedData.register();
         // ShipTravelSavedData owns the durable launch-time passenger manifest. The

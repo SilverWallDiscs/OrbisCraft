@@ -10,6 +10,7 @@ import dev.silverwall.orbiscraft.OrbisCraft;
 import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
+import dev.silverwall.orbiscraft.block.PilotSeatController;
 import dev.silverwall.orbiscraft.block.ShipAscentSavedData;
 import dev.silverwall.orbiscraft.block.ShipPlayerTransfer;
 import dev.silverwall.orbiscraft.block.ShipBlueprint;
@@ -30,6 +31,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -743,15 +745,46 @@ public final class OrbisCraftCommands {
     }
 
 
+    /** Starts the orbital route from a server-validated pilot-seat interaction. */
+    public static void launchFromPilotSeat(ServerPlayer player) {
+        if (player == null || !(player.level() instanceof ServerLevel sourceLevel)) {
+            return;
+        }
+        if (!sourceLevel.dimension().equals(Level.OVERWORLD)) {
+            player.sendSystemMessage(Component.translatable("message.orbiscraft.pilot_seat.launch.not_in_overworld"), true);
+            return;
+        }
+        Entity mount = player.getVehicle();
+        if (!PilotSeatController.isPilotSeatMount(mount)) {
+            player.sendSystemMessage(Component.translatable("message.orbiscraft.pilot_seat.launch.not_seated"), true);
+            return;
+        }
+        BlockPos seatPos = PilotSeatController.seatBlockPosition(mount);
+        BlockPos anchor = ShipBlueprint.resolvePilotSeatAnchor(sourceLevel, seatPos);
+        if (anchor == null) {
+            player.sendSystemMessage(Component.translatable("message.orbiscraft.pilot_seat.launch.invalid_ship"), true);
+            return;
+        }
+        startOrbitalAscent(player.createCommandSourceStack(), anchor, false);
+    }
+
     /**
      * Starts the orbital route from the Overworld. The ship remains a visual
      * and physical moving replica during the 1,200-tick ascent; its durable
      * structure is transferred directly into OrbisCraft Space at Y=1500.
      */
     private static int startOrbitalAscent(CommandSourceStack source, BlockPos anchor) {
+        return startOrbitalAscent(source, anchor, true);
+    }
+
+    private static int startOrbitalAscent(
+            CommandSourceStack source,
+            BlockPos anchor,
+            boolean requireOperator
+    ) {
         ServerPlayer player = source.getPlayer();
         MinecraftServer server = source.getServer();
-        if (player == null || !isOperator(player, server)) {
+        if (player == null || (requireOperator && !isOperator(player, server))) {
             source.sendFailure(Component.translatable("message.orbiscraft.ship.travel.permission"));
             return 0;
         }

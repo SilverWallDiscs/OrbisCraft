@@ -146,5 +146,16 @@
   "hud.orbiscraft.map.selected_planet": "PLANETA",
   "hud.orbiscraft.map.selected_moon": "LUNA",
   "hud.orbiscraft.map.click_prompt": "HAZ CLIC EN UN PLANETA O LUNA PARA SELECCIONAR",
-  "hud.orbiscraft.map.close_prompt": "ESC: CERRAR MAPA · DESPUÉS MANTÉN SHIFT PARA BAJAR"
+  "hud.orbiscraft.map.close_prompt": "ESC: CERRAR MAPA · DESPUÉS MANTÉN SHIFT PARA BAJAR",
+  "gui.orbiscraft.pilot_seat.ship_above": "NAVE",
+  "gui.orbiscraft.pilot_seat.earth": "TIERRA",
+  "gui.orbiscraft.pilot_seat.ground_title": "ÓRBITA TERRESTRE",
+  "gui.orbiscraft.pilot_seat.ground_subtitle": "SISTEMA DE LANZAMIENTO",
+  "gui.orbiscraft.pilot_seat.ground_description": "La nave está lista para abandonar la superficie.",
+  "gui.orbiscraft.pilot_seat.ground_destination": "Destino: órbita terrestre",
+  "gui.orbiscraft.pilot_seat.launch": "LANZAR",
+  "message.orbiscraft.pilot_seat.launch.not_in_overworld": "El lanzamiento solo está disponible desde el Overworld.",
+  "message.orbiscraft.pilot_seat.launch.not_seated": "Debes estar sentado en el asiento de piloto para lanzar la nave.",
+  "message.orbiscraft.pilot_seat.launch.invalid_ship": "No se encontró una nave válida conectada al asiento de piloto.",
+  "message.orbiscraft.space.fall_rescued": "Caíste fuera de la nave. Regresaste al Overworld en una zona de seguridad."
 }

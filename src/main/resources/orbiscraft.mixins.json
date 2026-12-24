@@ -3,6 +3,7 @@
   "package": "dev.silverwall.orbiscraft.mixin",
   "mixins": [
     "LevelMixin",
+    "EntityGravityMixin",
     "ItemStackMixin",
     "ShipCollisionMixin",
     "ShipServerFreezeMixin",
