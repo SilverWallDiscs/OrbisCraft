@@ -372,7 +372,7 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la corrección `0.25.1+26.4`: montaje y transporte de vehículos con pasajeros, alineación del asiento, llegada a Space y finalización de la transacción sin errores de chunks. Repetir las pruebas de pantalla de lanzamiento, gravedad espacial y rescate por caída. Cuando todo esté confirmado, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
+Validar manualmente `0.25.2+26.4`: comprobar que el último frame de la cinemática permanece visible durante el cambio de dimensión, sin título, fondo tintado ni pantalla de carga vanilla. Repetir las pruebas físicas y de llegada pendientes de `0.25.1`. Cuando todo esté confirmado, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
 
 
 ## 0.25.0+26.4 — lanzamiento desde cabina y seguridad orbital
@@ -387,6 +387,14 @@ Validar manualmente la corrección `0.25.1+26.4`: montaje y transporte de vehíc
 - [ ] Pruebas manuales pendientes: montar Cushions/Boats/Mounts; ascender con pasajeros montados; llegada alineada sobre el asiento; transferencia completa a Space sin `UNLOADED_CHUNK`; botón de lanzamiento; gravedad y rescate al caer.
 
 ## 0.25.1+26.4 — restauración de físicas y transferencia orbital
+
+## 0.25.2+26.4 — transición de dimensión invisible
+
+- [x] Capturar el último frame visible de la cinemática antes de que el cliente reciba el cambio de dimensión.
+- [x] Mantener ese frame como imagen a pantalla completa mientras `LevelLoadingScreen` completa su carga real.
+- [x] Quitar el título `Dimension transfer`, el fondo tintado y los overlays de materialización/llegada; no sustituirlos por otra pantalla de texto.
+- [ ] `0.25.2+26.4`: `./gradlew build` y CI de PR/main aprobadas.
+- [ ] Prueba manual pendiente: confirmar que solo se aprecia un pequeño tirón, que la última imagen permanece estable durante el cambio y que el mundo de Space aparece sin parpadeo ni pantalla de carga vanilla.
 
 - [x] Dejar que las entidades capturadas vuelvan a ejecutar su tick normal en servidor.
 - [x] Transportar los árboles de vehículos desde su entidad raíz, recolocando pasajeros mediante la API nativa de montura y evitando teletransportar cada pasajero por separado.
