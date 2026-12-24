@@ -27,6 +27,9 @@ import net.minecraft.world.phys.Vec3;
 public final class PilotSeatController {
     public static final String PILOT_SEAT_MOUNT_TAG = "orbiscraft_pilot_seat_mount";
     private static final double MOUNT_Y_OFFSET = 1.0D;
+    // Blockbench cushion top: 7.5 / 16 blocks; cushion center is at Z=7 / 16.
+    private static final double SEAT_SURFACE_Y_OFFSET = 7.5D / 16.0D;
+    private static final double SEAT_CENTER_Z_OFFSET = 7.0D / 16.0D;
     private static final Map<UUID, Entity> ACTIVE_MOUNTS = new HashMap<>();
 
     private PilotSeatController() {
@@ -97,6 +100,7 @@ public final class PilotSeatController {
             return;
         }
 
+        positionPassenger(mount, serverPlayer);
         serverPlayer.setYRot(180.0F);
         serverPlayer.setXRot(0.0F);
         ACTIVE_MOUNTS.put(mount.getUUID(), mount);
@@ -144,8 +148,32 @@ public final class PilotSeatController {
                 iterator.remove();
             } else {
                 mount.setDeltaMovement(Vec3.ZERO);
+                for (Entity passenger : mount.getPassengers()) {
+                    positionPassenger(mount, passenger);
+                }
             }
         }
+    }
+
+    /**
+     * Preserves native riding for all vehicles and pins the pilot mount's rider
+     * to the modeled cushion rather than Interaction's generic passenger height.
+     */
+    public static void positionPassenger(Entity mount, Entity passenger) {
+        if (isPilotSeatMount(mount)) {
+            BlockPos seatPos = seatBlockPosition(mount);
+            passenger.setPos(
+                    seatPos.getX() + 0.5D,
+                    seatPos.getY() + SEAT_SURFACE_Y_OFFSET,
+                    seatPos.getZ() + SEAT_CENTER_Z_OFFSET
+            );
+            passenger.setDeltaMovement(Vec3.ZERO);
+            passenger.fallDistance = 0.0F;
+        } else {
+            mount.positionRider(passenger);
+        }
+        ((dev.silverwall.orbiscraft.mixin.EntityMotionSyncInvoker) (Object) passenger)
+                .orbiscraft$markHurt();
     }
 
     private static void clearMounts() {
