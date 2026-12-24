@@ -1613,6 +1613,15 @@ public final class ShipBlueprint {
 
     private static final int MAX_DESTINATION_CHUNKS = 256;
 
+    /** Resolves the connected launch anchor for a validated pilot seat. */
+    public static BlockPos resolvePilotSeatAnchor(ServerLevel level, BlockPos pilotSeatPos) {
+        if (level == null || pilotSeatPos == null) {
+            return null;
+        }
+        CaptureResult capture = capture(level, pilotSeatPos);
+        return capture.success() ? capture.blueprint().sourceAnchor() : null;
+    }
+
     private static CaptureResult capture(ServerLevel level, BlockPos pilotSeatPos) {
         if (!level.isInWorldBounds(pilotSeatPos)
                 || !level.hasChunkAt(pilotSeatPos)

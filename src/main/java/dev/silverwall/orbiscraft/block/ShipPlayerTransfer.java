@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.mixin.EntityMotionSyncInvoker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -383,6 +384,21 @@ public final class ShipPlayerTransfer {
                         snapshot.playerId()
                 );
                 movedPlayers.remove(snapshot.playerId());
+                continue;
+            }
+
+            if (PilotSeatController.isPilotSeatMount(destinationVehicle)) {
+                passenger.stopRiding();
+                BlockPos seatPos = PilotSeatController.seatBlockPosition(destinationVehicle);
+                passenger.setPos(destinationVehicle.getX(), seatPos.getY() + 1.0D,
+                        destinationVehicle.getZ());
+                passenger.setDeltaMovement(Vec3.ZERO);
+                passenger.setYRot(snapshot.yaw());
+                passenger.setXRot(snapshot.pitch());
+                passenger.setOnGround(true);
+                passenger.fallDistance = 0.0F;
+                ((EntityMotionSyncInvoker) (Object) passenger).orbiscraft$markHurt();
+                restoredPassengers++;
                 continue;
             }
 

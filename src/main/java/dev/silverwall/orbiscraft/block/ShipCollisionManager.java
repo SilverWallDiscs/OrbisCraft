@@ -57,11 +57,17 @@ public final class ShipCollisionManager {
 
         double lift = liftAt(payload, elapsedTicks);
         ServerLevel level = findLevel(server, payload.dimension());
-        // Captured entities never leave their source pose during the ascent.
-        boolean entitiesAtSource = true;
-
         ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
-        savedData.setTrackedEntitiesAtSource(entitiesAtSource);
+        boolean entitiesAtSource = savedData.trackedEntitiesAtSource();
+
+        // Re-apply the lift after a clean restart, when shutdown restored
+        // captured entities to their durable source positions.
+        if (level != null && lift > MIN_LIFT_DELTA && entitiesAtSource) {
+            moveCapturedEntitiesByOffset(level, payload.entities(), lift);
+            entitiesAtSource = false;
+            savedData.setTrackedEntitiesAtSource(false);
+        }
+
         SERVER_SHIPS.put(server, new ServerShip(
                 payload,
                 lift,
@@ -380,15 +386,21 @@ public final class ShipCollisionManager {
 
         resolveNearbyEntities(level, payload, previousLift, nextLift);
 
+        double liftDelta = nextLift - previousLift;
+        if (Math.abs(liftDelta) > MIN_LIFT_DELTA) {
+            moveCapturedEntitiesByOffset(level, payload.entities(), liftDelta);
+            if (entitiesAtSource) {
+                entitiesAtSource = false;
+                ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(false);
+            }
+        }
+
         SERVER_SHIPS.put(server, new ServerShip(
                 payload,
                 nextLift,
                 active.sourceBlockPositions(),
                 entitiesAtSource
         ));
-        if (entitiesAtSource != active.trackedEntitiesAtSource()) {
-            ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(entitiesAtSource);
-        }
     }
 
     private static void resolveNearbyEntities(

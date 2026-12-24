@@ -1,6 +1,7 @@
 package dev.silverwall.orbiscraft.client;
 
 import dev.silverwall.orbiscraft.network.PilotSeatMapPayload;
+import dev.silverwall.orbiscraft.network.PilotSeatLaunchPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -40,6 +41,15 @@ public final class PilotSeatMapClient {
                 client.gui.setScreen(null);
             }
         });
+    }
+
+    public static void launchFromSeat() {
+        if (!ClientPlayNetworking.canSend(PilotSeatLaunchPayload.TYPE)) {
+            return;
+        }
+        ClientPlayNetworking.send(new PilotSeatLaunchPayload());
+        activeMap = null;
+        Minecraft.getInstance().gui.setScreen(null);
     }
 
     static void screenClosed() {
