@@ -33,7 +33,7 @@ public final class PilotSeatController {
     }
 
     public static boolean isPilotSeatMount(Entity entity) {
-        return entity != null && entity.getType() == EntityTypes.INTERACTION;
+        return entity != null && entity.entityTags().contains(PILOT_SEAT_MOUNT_TAG);
     }
 
     public static BlockPos seatBlockPosition(Entity mount) {
