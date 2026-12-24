@@ -321,11 +321,11 @@ El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al
 
 - ~~**5.1** Generar sistemas y planetas a partir de la semilla.~~ Implementado en `0.23.0+26.4`.
 **5.2 Pantalla orbital desde el asiento de piloto (0.24.0+26.4):**
-- Integrar el modelo Blockbench de 26 piezas y su textura original de 128×128 en el bloque e ítem del asiento.
-- Sentar al jugador en el asiento mediante un vehículo invisible, inmóvil y controlado por el servidor; usar Shift para levantarse y Shift + clic derecho para conservar la validación estructural.
-- Enviar al jugador sentado el catálogo del sistema local desde el servidor, sin abrir el mapa a jugadores que no estén en el asiento.
-- Dibujar planetas cuadrados, sus órbitas, lunas con órbitas propias y un marcador pequeño de nave en la órbita de Terra; animar las posiciones con el tiempo del cliente.
-- Build y CI de `0.24.0+26.4`: pendientes de aprobación.
+- ~~Integrar el modelo Blockbench de 26 piezas y su textura original de 128×128 en el bloque e ítem del asiento.~~
+- ~~Sentar al jugador en el asiento mediante un vehículo invisible, inmóvil y controlado por el servidor; usar Shift para levantarse y Shift + clic derecho para conservar la validación estructural.~~
+- ~~Enviar al jugador sentado el catálogo del sistema local desde el servidor, sin abrir el mapa a jugadores que no estén en el asiento.~~
+- ~~Dibujar planetas cuadrados, sus órbitas, lunas con órbitas propias y un marcador pequeño de nave en la órbita de Terra; animar las posiciones con el tiempo del cliente.~~
+- ~~`0.24.0+26.4`: `./gradlew build` y CI aprobadas en push #579 y PR #580 (Java 25); ambos artefactos generados. PR #14 pendiente de integrar en `main`.~~
 - Validación manual pendiente: comprobar modelo y textura, asiento/desmontaje, aparición exclusiva del mapa al sentarse, planetas/órbitas/lunas animadas y marcador de nave junto a Terra.
 - **5.2** Pantalla del mapa al usar el asiento.
 - **5.3** Convertir la luna de prueba en el primer destino del mapa.
