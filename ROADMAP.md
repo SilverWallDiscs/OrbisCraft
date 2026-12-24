@@ -328,7 +328,7 @@ El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al
 - ~~`0.24.0+26.4`: `./gradlew build` y CI aprobadas en push #579 y PR #580 (Java 25); ambos artefactos generados. PR #14 pendiente de integrar en `main`.~~
 - ~~Corrección `0.24.1+26.4`: reemplazar el HUD no interactivo por una pantalla real con cursor visible y selección mediante clic de planetas/lunas; conservar el mapa sincronizado y animado.~~
 - ~~Corrección `0.24.1+26.4`: marcar el asiento de piloto con `.noOcclusion()` para que la geometría parcial no oculte las caras de los bloques vecinos.~~
-- ~~`0.24.1+26.4`: `./gradlew build` y CI aprobadas en push #587 y PR #588 (Java 25); ambos artefactos generados. PR #15 pendiente de integrar en `main`.~~
+- ~~`0.24.1+26.4`: `./gradlew build` y CI aprobadas en push #587, PR #588 y `main` CI #591 (Java 25); PR #15 integrada mediante el commit `f82964b`; artefacto `orbiscraft-0.24.1-26.4` generado.~~
 - Validación manual pendiente: comprobar cursor visible y selección de planetas/lunas, cierre con ESC, desmontaje con Shift después de cerrar el mapa y bloques vecinos completamente visibles alrededor del asiento.
 - **5.2** Pantalla del mapa al usar el asiento.
 - **5.3** Convertir la luna de prueba en el primer destino del mapa.
