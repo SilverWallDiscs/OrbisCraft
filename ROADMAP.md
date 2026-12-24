@@ -372,7 +372,7 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente `0.25.4+26.4`: verificar que el piloto permanece montado y llega a Space, que las entidades decorativas conservan su forma y orientación y que la transferencia dimensional finaliza.
+Validar manualmente `0.25.5+26.4`: comprobar la orientación correcta de la screenshot sin girar el rectángulo de LevelLoadingScreen y que el rescate desde Space conserva el último frame antes de regresar al Overworld.
 
 
 ## 0.25.0+26.4 — lanzamiento desde cabina y seguridad orbital
@@ -421,3 +421,13 @@ Validar manualmente `0.25.4+26.4`: verificar que el piloto permanece montado y l
 - [x] Aplicar el desplazamiento visual solo a los árboles de montura que realmente acompañan al jugador, evitando sumar dos veces la altura de ascenso a las entidades estáticas.
 - [ ] `0.25.4+26.4`: `./gradlew build` y CI de PR/main aprobadas.
 - [ ] Prueba manual pendiente: despegar sentado en el asiento piloto y en Boats/Mounts; confirmar que el jugador viaja junto con su vehículo, y que item frames/mobs/armor stands conservan su apariencia hasta la llegada a Space.
+
+
+## 0.25.5+26.4 — orientación de screenshot y rescate desde Space
+
+- [x] Rotar 180° únicamente los UV de la screenshot; mantener la geometría y orientación de `LevelLoadingScreen` intactas.
+- [x] Capturar el último frame del espacio antes del teletransporte de rescate al Overworld.
+- [x] Añadir confirmación cliente-servidor: esperar la captura o un timeout de seguridad antes de teletransportar.
+- [x] Reutilizar la misma screenshot durante la pantalla de carga y el estado de llegada; liberar la textura al finalizar.
+- [ ] `0.25.5+26.4`: `./gradlew build` y CI de PR/main aprobadas.
+- [ ] Prueba manual pendiente: verificar rotación de la imagen en el cambio Overworld→Space; caer por debajo de Y=-48 en Space y confirmar que se congela el último frame del espacio hasta que carga el Overworld, sin girar la pantalla de carga.

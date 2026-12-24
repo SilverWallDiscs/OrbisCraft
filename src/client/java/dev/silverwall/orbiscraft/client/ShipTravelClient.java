@@ -9,6 +9,7 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.network.ShipTravelPayload;
+import dev.silverwall.orbiscraft.network.SpaceFallSnapshotAckPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -77,12 +78,17 @@ public final class ShipTravelClient {
 
         TravelState previous = state;
         boolean changedPhase = !previous.phase().equals(payload.phase());
+        boolean changedRoute = !previous.sourceDimension().equals(payload.sourceDimension())
+                || !previous.destinationDimension().equals(payload.destinationDimension());
+        boolean startingMaterialization = "MATERIALIZING".equals(payload.phase())
+                && (changedPhase || changedRoute);
+
         if (payload.active() && !previous.active()) {
             captureCamera(minecraft);
         }
-        if (changedPhase && "MATERIALIZING".equals(payload.phase())) {
+        if (startingMaterialization) {
             // Capture before vanilla receives Respawn and replaces the source
-            // world with LevelLoadingScreen. This is the last actual travel frame.
+            // world with LevelLoadingScreen. This is the last actual source frame.
             captureDimensionSnapshot(minecraft);
         }
 
@@ -100,11 +106,23 @@ public final class ShipTravelClient {
                 phaseStarted
         );
 
+        if (startingMaterialization && isSpaceFallRescue(payload)
+                && ClientPlayNetworking.canSend(SpaceFallSnapshotAckPayload.TYPE)) {
+            // The server waits for this acknowledgement before teleporting,
+            // guaranteeing that the source-space frame has been copied.
+            ClientPlayNetworking.send(new SpaceFallSnapshotAckPayload());
+        }
+
         if (isTerminal(payload.phase())) {
             // The server controls the teleported yaw/pitch. Restore only the
             // camera entity if something else replaced it during the overlay.
             restoreCamera(minecraft);
         }
+    }
+
+    private static boolean isSpaceFallRescue(ShipTravelPayload payload) {
+        return "orbiscraft:space".equals(payload.sourceDimension())
+                && "minecraft:overworld".equals(payload.destinationDimension());
     }
 
     /** True while the server-clocked cinematic is active in its source world. */
@@ -159,10 +177,13 @@ public final class ShipTravelClient {
                 0,
                 graphics.guiWidth(),
                 graphics.guiHeight(),
-                0.0F,
+                // Rotate only the captured image by 180 degrees. The destination
+                // rectangle remains upright, so the vanilla loading screen itself
+                // is never transformed.
                 1.0F,
                 0.0F,
-                1.0F
+                1.0F,
+                0.0F
         );
     }
 
