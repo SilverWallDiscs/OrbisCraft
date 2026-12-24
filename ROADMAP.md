@@ -372,16 +372,25 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente las funciones de `0.25.0+26.4`: pasajeros sentados durante el ascenso, llegada sobre el asiento, pantalla y botón de lanzamiento, gravedad espacial y rescate por caída. Cuando estas pruebas estén confirmadas, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
+Validar manualmente la corrección `0.25.1+26.4`: montaje y transporte de vehículos con pasajeros, alineación del asiento, llegada a Space y finalización de la transacción sin errores de chunks. Repetir las pruebas de pantalla de lanzamiento, gravedad espacial y rescate por caída. Cuando todo esté confirmado, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
 
 
 ## 0.25.0+26.4 — lanzamiento desde cabina y seguridad orbital
 
 - [x] Reemplazar el minecart del asiento de piloto por un soporte invisible sin modelo.
-- [x] Transportar vehículos y árboles completos de pasajeros junto con la nave durante el ascenso.
-- [x] Dejar al piloto de pie sobre el asiento al materializar la nave en Space.
+- [ ] Transportar vehículos y árboles completos de pasajeros junto con la nave durante el ascenso: la implementación inicial de `0.25.0` rompió la física de los pasajeros; corregido en `0.25.1`, pendiente de validación manual.
+- [ ] Dejar al piloto alineado sobre el cojín del asiento al materializar la nave en Space: ajuste incluido en `0.25.1`, pendiente de validación manual.
 - [x] Mostrar la Tierra, la nave y el botón LANZAR en la cabina del Overworld.
 - [x] Aplicar gravedad de jugador 0.004 en Space y conservar 0.08 en el resto de dimensiones.
 - [x] Rescatar a jugadores que caigan por debajo de Y=-48 en Space al Overworld en el mismo X/Z y Y=2200.
-- [x] `0.25.0+26.4`: `./gradlew build` y CI aprobadas en push #51489203736, PR #51489211328 y `main` #51489419301 (reintento 2). PR #16 integrada en el commit `6f7932519b0cfe273ed230bbbe4245347fde6b7a`; artefacto de `main` generado.
-- [ ] Pruebas manuales pendientes: sentarse en varios vehículos; ascender con pasajeros montados; llegada sobre el asiento; botón de lanzamiento; gravedad y rescate al caer.
+- [x] `0.25.0+26.4`: `./gradlew build` y CI aprobadas; la build compilaba, pero las pruebas del usuario detectaron regresiones de física y transferencia.
+- [ ] Pruebas manuales pendientes: montar Cushions/Boats/Mounts; ascender con pasajeros montados; llegada alineada sobre el asiento; transferencia completa a Space sin `UNLOADED_CHUNK`; botón de lanzamiento; gravedad y rescate al caer.
+
+## 0.25.1+26.4 — restauración de físicas y transferencia orbital
+
+- [x] Dejar que las entidades capturadas vuelvan a ejecutar su tick normal en servidor.
+- [x] Transportar los árboles de vehículos desde su entidad raíz, recolocando pasajeros mediante la API nativa de montura y evitando teletransportar cada pasajero por separado.
+- [x] Alinear el soporte invisible del asiento de piloto con la superficie real del cojín del modelo Blockbench (Y=7.5/16).
+- [x] Verificar el destino usando las posiciones exactas guardadas en el journal, sin exigir chunks vacíos vecinos.
+- [ ] `0.25.1+26.4`: `./gradlew build`, CI de PR y CI de `main` aprobadas.
+- [ ] Pruebas manuales del usuario pendientes: Cushions/Boats/Mounts y pasajeros; asiento de piloto; llegada a Space; confirmación de que la nave original desaparece solo después de verificar el destino.
