@@ -7,8 +7,10 @@ import dev.silverwall.orbiscraft.network.PilotSeatMapPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
  * Interactive cockpit map. Using a real Screen releases the captured game
@@ -19,6 +21,10 @@ public final class PilotSeatMapScreen extends Screen {
             0xFF5EA7D8, 0xFFCF7558, 0xFFD2B17A, 0xFF9EACB8,
             0xFFB7A1D7, 0xFF79B6A3, 0xFFD39C62, 0xFF9B9FCB
     };
+
+    private static final Identifier SUN_TEXTURE = planetTexture("sun");
+    private static final Identifier EARTH_TEXTURE = planetTexture("earth");
+    private static final Identifier MOON_TEXTURE = planetTexture("moon");
 
     private final PilotSeatMapPayload map;
     private String selectedBody;
@@ -76,12 +82,7 @@ public final class PilotSeatMapScreen extends Screen {
                     planet.orbitRadius(), 0x765B829A, 10);
         }
 
-        graphics.fill(layout.centerX() - 14, layout.centerY() - 14,
-                layout.centerX() + 14, layout.centerY() + 14, 0x36FFB64C);
-        graphics.fill(layout.centerX() - 9, layout.centerY() - 9,
-                layout.centerX() + 9, layout.centerY() + 9, 0xFFFFB84F);
-        graphics.fill(layout.centerX() - 5, layout.centerY() - 5,
-                layout.centerX() + 5, layout.centerY() + 5, 0xFFFFE5A0);
+        drawBody(graphics, SUN_TEXTURE, layout.centerX(), layout.centerY(), 22, 0xFFFFFFFF);
         graphics.text(font, Component.literal("SOL"),
                 layout.centerX() + 13, layout.centerY() - 5, 0xFFFFD994, true);
 
@@ -93,10 +94,7 @@ public final class PilotSeatMapScreen extends Screen {
                 graphics.fill(moon.x() - 5, moon.y() - 5,
                         moon.x() + 6, moon.y() + 6, 0xFF5BE2F6);
             }
-            graphics.fill(moon.x() - 2, moon.y() - 2,
-                    moon.x() + 2, moon.y() + 2, 0xFFE3EAF1);
-            graphics.fill(moon.x() - 1, moon.y() - 1,
-                    moon.x() + 1, moon.y() + 1, 0xFFFFFFFF);
+            drawBody(graphics, MOON_TEXTURE, moon.x(), moon.y(), 7, 0xFFFFFFFF);
         }
 
         for (PlanetNode planet : layout.planets()) {
@@ -111,14 +109,10 @@ public final class PilotSeatMapScreen extends Screen {
                         selected ? 0xFFB5EEFF : 0xFF56849A);
             }
 
-            graphics.fill(planet.x() - half - 1, planet.y() - half - 1,
-                    planet.x() + half + 1, planet.y() + half + 1, 0xFF172536);
-            graphics.fill(planet.x() - half, planet.y() - half,
-                    planet.x() - half + planet.size(),
-                    planet.y() - half + planet.size(), color);
-            graphics.fill(planet.x() - half, planet.y() - half,
-                    planet.x() - half + planet.size(),
-                    planet.y() - half + 2, 0x66FFFFFF);
+            // Only Terra has its own art; the other planets reuse the moon tinted.
+            boolean terra = planet.planet().name().equalsIgnoreCase("Terra");
+            drawBody(graphics, terra ? EARTH_TEXTURE : MOON_TEXTURE,
+                    planet.x(), planet.y(), planet.size() + 2, terra ? 0xFFFFFFFF : color);
             graphics.text(font, Component.literal(planet.planet().name()),
                     planet.x() + half + 4, planet.y() + half + 1, 0xFFE2EDF4, true);
         }
@@ -195,19 +189,7 @@ public final class PilotSeatMapScreen extends Screen {
         int earthY = layout.panelY() + layout.panelHeight() / 2 + 4;
         int radius = Math.max(42, Math.min(72, layout.panelHeight() / 5));
         drawDottedOrbit(graphics, earthX, earthY, radius + 8, 0xA95DC7E8, 8);
-        graphics.fill(earthX - radius - 4, earthY - radius - 4, earthX + radius + 5, earthY + radius + 5, 0xFF18364A);
-        for (int dy = -radius; dy <= radius; dy++) {
-            int halfWidth = (int) Math.floor(Math.sqrt(radius * radius - dy * dy));
-            int shade = dy < -radius / 3 ? 0xFF3288C0 : 0xFF216DAA;
-            graphics.fill(earthX - halfWidth, earthY + dy, earthX + halfWidth + 1, earthY + dy + 1, shade);
-        }
-        graphics.fill(earthX - radius / 2, earthY - radius / 3, earthX - radius / 7, earthY + radius / 8, 0xFF58A66C);
-        graphics.fill(earthX - radius / 3, earthY + radius / 10, earthX - radius / 8, earthY + radius / 2, 0xFF4B9863);
-        graphics.fill(earthX + radius / 7, earthY - radius / 2, earthX + radius / 2, earthY - radius / 5, 0xFF65AC6E);
-        graphics.fill(earthX + radius / 5, earthY - radius / 8, earthX + radius / 2, earthY + radius / 4, 0xFF4B9863);
-        graphics.fill(earthX - radius / 2, earthY - radius / 5, earthX - radius / 4, earthY - radius / 7, 0x99E6F5FF);
-        graphics.fill(earthX + radius / 5, earthY + radius / 3, earthX + radius / 2, earthY + radius / 2, 0x88E6F5FF);
-        graphics.fill(earthX - radius - 1, earthY - radius - 1, earthX + radius + 2, earthY - radius + 2, 0xFF9BDCF4);
+        drawBody(graphics, EARTH_TEXTURE, earthX, earthY, radius * 2, 0xFFFFFFFF);
 
         int shipX = earthX;
         int shipY = earthY - radius - 25;
@@ -364,6 +346,22 @@ public final class PilotSeatMapScreen extends Screen {
             int y = centerY + (int) Math.round(Math.sin(angle) * radius);
             graphics.fill(x, y, x + 2, y + 2, color);
         }
+    }
+
+    private static Identifier planetTexture(String name) {
+        return Identifier.fromNamespaceAndPath(
+                "orbiscraft", "textures/environment/planets/" + name + ".png");
+    }
+
+    /** Draws a 64x64 planet asset; its body covers the central 48x48 pixels. */
+    private static void drawBody(
+            GuiGraphicsExtractor graphics, Identifier texture,
+            int centerX, int centerY, int bodySize, int tint
+    ) {
+        int size = Math.round(bodySize * 4.0F / 3.0F);
+        graphics.blit(GuiPipeline.TEXTURED, texture,
+                centerX - size / 2, centerY - size / 2, 0.0F, 0.0F,
+                size, size, 64, 64, 64, 64, tint);
     }
 
     private static void drawShipMarker(GuiGraphicsExtractor graphics, int x, int y) {

@@ -1843,6 +1843,7 @@ public final class ShipBlueprint {
                 shipBounds.inflate(0.0, 0.25, 0.0),
                 entity -> !(entity instanceof Player)
                         && entity.getVehicle() == null
+                        && !entity.entityTags().contains(PilotSeatController.PILOT_SEAT_HANDLE_TAG)
                         && entity.shouldBeSaved()
         );
 

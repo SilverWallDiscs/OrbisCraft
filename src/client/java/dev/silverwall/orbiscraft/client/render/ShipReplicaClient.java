@@ -27,7 +27,6 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
@@ -74,6 +73,7 @@ public final class ShipReplicaClient {
             if (client.player != null && client.level != null && !client.isPaused()) {
                 ShipCollisionManager.advanceClientClock(client.level);
                 ShipPlayerCollider.tick(client.player, client.level, ACTIVE.payload());
+                ShipEntityCarrier.tick(client.player, client.level, ACTIVE.payload());
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(ShipReplicaPayload.TYPE, (payload, context) ->
@@ -90,6 +90,7 @@ public final class ShipReplicaClient {
         ACTIVE = next;
         ShipCollisionManager.setClientPayload(next.payload());
         ShipPlayerCollider.reset();
+        ShipEntityCarrier.reset();
         refreshSourceSections(minecraft, previous, next);
     }
 
@@ -143,11 +144,6 @@ public final class ShipReplicaClient {
     public static boolean shouldHideSourceBlockEntity(BlockEntity blockEntity) {
         return !(blockEntity instanceof LaunchPlatformBlockEntity)
                 && shouldHideSourceBlock(blockEntity.getBlockPos());
-    }
-
-    public static boolean shouldHideSourceEntity(Entity entity) {
-        ReplicaIndex index = ACTIVE;
-        return isAscentInCurrentDimension(index) && index.entityIds().contains(entity.getUUID());
     }
 
     private static boolean isAscentInCurrentDimension(ReplicaIndex index) {
@@ -266,30 +262,6 @@ public final class ShipReplicaClient {
             );
             blockEntityDispatcher.submit(renderState, poseStack, collector, camera);
             poseStack.popPose();
-        }
-
-        // Render tracked ship entities as visual ghosts. The real instances stay in the source world.
-        var entityDispatcher = minecraft.getEntityRenderDispatcher();
-        for (UUID entityId : replica.entities()) {
-            Entity sourceEntity = level.getEntity(entityId);
-            if (sourceEntity == null || sourceEntity.isRemoved()) {
-                continue;
-            }
-
-            var renderState = entityDispatcher.extractEntity(sourceEntity, 0.0F);
-            double carriedLift = ShipCollisionManager.isInMovingPlayerPassengerTree(sourceEntity)
-                    ? replicaLift
-                    : 0.0;
-            double entityLocalY = sourceEntity.getY() - anchor.getY() - carriedLift;
-            entityDispatcher.submit(
-                    renderState,
-                    camera,
-                    sourceEntity.getX() - anchor.getX(),
-                    entityLocalY,
-                    sourceEntity.getZ() - anchor.getZ(),
-                    poseStack,
-                    collector
-            );
         }
 
         poseStack.popPose();

@@ -388,7 +388,10 @@ public final class ShipPlayerTransfer {
 
             if (PilotSeatController.isPilotSeatMount(destinationVehicle)) {
                 passenger.stopRiding();
-                PilotSeatController.positionPassenger(destinationVehicle, passenger);
+                if (!passenger.startRiding(destinationVehicle, true, true)) {
+                    movedPlayers.remove(snapshot.playerId());
+                    continue;
+                }
                 passenger.setYRot(snapshot.yaw());
                 passenger.setXRot(snapshot.pitch());
                 passenger.setOnGround(true);

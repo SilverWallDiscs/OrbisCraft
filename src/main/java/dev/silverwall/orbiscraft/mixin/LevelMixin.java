@@ -1,6 +1,7 @@
 package dev.silverwall.orbiscraft.mixin;
 
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
+import dev.silverwall.orbiscraft.space.SpaceFreezer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -46,6 +47,7 @@ public abstract class LevelMixin {
     ) {
         if (callback.getReturnValue()) {
             RoomScanTracker.onBlockChanged((Level) (Object) this, pos, state);
+            SpaceFreezer.onBlockChanged((Level) (Object) this, pos, state);
         }
     }
 }

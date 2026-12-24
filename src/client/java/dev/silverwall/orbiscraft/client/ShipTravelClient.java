@@ -177,11 +177,10 @@ public final class ShipTravelClient {
                 0,
                 graphics.guiWidth(),
                 graphics.guiHeight(),
-                // Rotate only the captured image by 180 degrees. The destination
-                // rectangle remains upright, so the vanilla loading screen itself
-                // is never transformed.
-                1.0F,
+                // u0, u1, v0, v1: a render target is stored bottom-up, so
+                // only the vertical axis has to be flipped.
                 0.0F,
+                1.0F,
                 1.0F,
                 0.0F
         );
