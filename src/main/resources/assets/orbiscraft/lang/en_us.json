@@ -127,5 +127,19 @@
   "message.orbiscraft.ship.ascent.orbital_arrival_recovered": "The orbital transfer was recovered. The ship is safely in OrbisCraft Space.",
   "message.orbiscraft.ship.ascent.orbital_travel_record_missing": "The orbital ascent has no matching dimension-travel journal. The ascent was cancelled and the original ship was preserved.",
   "message.orbiscraft.ship.ascent.orbital_arrived": "Orbital arrival complete. The ship was materialized in OrbisCraft Space at Y=1500.",
-  "message.orbiscraft.ship.ascent.orbital_transfer_failed": "The orbital transfer could not finish. The original ship and its occupants were returned to the Overworld."
+  "message.orbiscraft.ship.ascent.orbital_transfer_failed": "The orbital transfer could not finish. The original ship and its occupants were returned to the Overworld.",
+  "hud.orbiscraft.map.title": "ORBITAL NAVIGATION",
+  "hud.orbiscraft.map.subtitle": "LOCAL PLANETARY SYSTEM",
+  "hud.orbiscraft.map.system": "STAR SYSTEM: %1$s",
+  "hud.orbiscraft.map.star_class": "STAR CLASS: %1$s",
+  "hud.orbiscraft.map.planets": "PLANETS: %1$s",
+  "hud.orbiscraft.map.moons": "MOONS: %1$s",
+  "hud.orbiscraft.map.ship_orbit": "SHIP ORBIT: %1$s",
+  "hud.orbiscraft.map.ship": "SHIP",
+  "hud.orbiscraft.map.disembark": "HOLD SHIFT TO LEAVE THE PILOT SEAT",
+  "hud.orbiscraft.map.legend_planet": "PLANET",
+  "hud.orbiscraft.map.legend_moon": "MOON",
+  "message.orbiscraft.pilot_seat.already_seated": "You are already riding something. Dismount first.",
+  "message.orbiscraft.pilot_seat.mount_failed": "The pilot seat could not be occupied.",
+  "message.orbiscraft.pilot_seat.mounted": "Pilot seat engaged. Hold Shift to leave the seat."
 }

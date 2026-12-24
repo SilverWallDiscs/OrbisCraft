@@ -127,5 +127,19 @@
   "message.orbiscraft.ship.ascent.orbital_arrival_recovered": "Se recuperó el traslado orbital. La nave está a salvo en el Espacio de OrbisCraft.",
   "message.orbiscraft.ship.ascent.orbital_travel_record_missing": "El ascenso orbital no tiene un registro de viaje dimensional coincidente. Se canceló el ascenso y se conservó la nave original.",
   "message.orbiscraft.ship.ascent.orbital_arrived": "Llegada orbital completada. La nave se materializó en el Espacio de OrbisCraft en Y=1500.",
-  "message.orbiscraft.ship.ascent.orbital_transfer_failed": "No se pudo completar el traslado orbital. La nave original y sus ocupantes regresaron al Overworld."
+  "message.orbiscraft.ship.ascent.orbital_transfer_failed": "No se pudo completar el traslado orbital. La nave original y sus ocupantes regresaron al Overworld.",
+  "hud.orbiscraft.map.title": "NAVEGACIÓN ORBITAL",
+  "hud.orbiscraft.map.subtitle": "SISTEMA PLANETARIO LOCAL",
+  "hud.orbiscraft.map.system": "SISTEMA ESTELAR: %1$s",
+  "hud.orbiscraft.map.star_class": "CLASE ESTELAR: %1$s",
+  "hud.orbiscraft.map.planets": "PLANETAS: %1$s",
+  "hud.orbiscraft.map.moons": "LUNAS: %1$s",
+  "hud.orbiscraft.map.ship_orbit": "ÓRBITA DE LA NAVE: %1$s",
+  "hud.orbiscraft.map.ship": "NAVE",
+  "hud.orbiscraft.map.disembark": "MANTÉN SHIFT PARA BAJAR DEL ASIENTO",
+  "hud.orbiscraft.map.legend_planet": "PLANETA",
+  "hud.orbiscraft.map.legend_moon": "LUNA",
+  "message.orbiscraft.pilot_seat.already_seated": "Ya estás montado en algo. Bájate primero.",
+  "message.orbiscraft.pilot_seat.mount_failed": "No se pudo ocupar el asiento de piloto.",
+  "message.orbiscraft.pilot_seat.mounted": "Asiento de piloto activado. Mantén Shift para levantarte."
 }

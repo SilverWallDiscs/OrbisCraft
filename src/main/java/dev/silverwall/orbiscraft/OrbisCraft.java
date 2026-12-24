@@ -1,9 +1,11 @@
 package dev.silverwall.orbiscraft;
 
+import dev.silverwall.orbiscraft.block.PilotSeatController;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.block.ShipTravelSavedData;
 import dev.silverwall.orbiscraft.block.ShipLaunchSavedData;
 import dev.silverwall.orbiscraft.block.ShipReplicaController;
+import dev.silverwall.orbiscraft.network.PilotSeatMapPayload;
 import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
 import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
 import dev.silverwall.orbiscraft.network.SpaceMovePayload;
@@ -24,7 +26,7 @@ import org.slf4j.LoggerFactory;
 
 public final class OrbisCraft implements ModInitializer {
     public static final String MOD_ID = "orbiscraft";
-    public static final String VERSION = "0.23.0+26.4";
+    public static final String VERSION = "0.24.0+26.4";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
@@ -40,6 +42,8 @@ public final class OrbisCraft implements ModInitializer {
         ShipTravelPayload.register();
         ShipPlayerMotionPayload.register();
         SpaceMovePayload.register();
+        PilotSeatMapPayload.register();
+        PilotSeatController.register();
         SpaceCelestialManager.register();
         StarSystemSavedData.register();
         // ShipTravelSavedData owns the durable launch-time passenger manifest. The
