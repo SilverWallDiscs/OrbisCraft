@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 /** Server-side mounting and map synchronization for the pilot chair. */
 public final class PilotSeatController {
     public static final String PILOT_SEAT_MOUNT_TAG = "orbiscraft_pilot_seat_mount";
-    private static final double MOUNT_Y_OFFSET = 0.23D;
+    private static final double MOUNT_Y_OFFSET = 1.0D;
     private static final Map<UUID, Entity> ACTIVE_MOUNTS = new HashMap<>();
 
     private PilotSeatController() {
@@ -75,7 +75,7 @@ public final class PilotSeatController {
 
         // The Blockbench chair faces north. Its invisible mount is kept still
         // so directional input cannot drive the player away from the seat.
-        mount.setPos(seatPos.getX() + 0.5D, seatPos.getY() + 0.23D, seatPos.getZ() + 0.5D);
+        mount.setPos(seatPos.getX() + 0.5D, seatPos.getY() + 1.0D, seatPos.getZ() + 0.5D);
         mount.setYRot(180.0F);
         mount.setXRot(0.0F);
         mount.setNoGravity(true);
