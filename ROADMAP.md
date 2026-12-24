@@ -383,5 +383,5 @@ Validar manualmente la pantalla orbital y el asiento de piloto de `0.24.0+26.4`.
 - [x] Mostrar la Tierra, la nave y el botón LANZAR en la cabina del Overworld.
 - [x] Aplicar gravedad de jugador 0.004 en Space y conservar 0.08 en el resto de dimensiones.
 - [x] Rescatar a jugadores que caigan por debajo de Y=-48 en Space al Overworld en el mismo X/Z y Y=2200.
-- [ ] Build ./gradlew build, CI de PR y CI de main aprobadas.
+- [x] `0.25.0+26.4`: `./gradlew build` y CI aprobadas en push #51489203736, PR #51489211328 y `main` #51489419301 (reintento 2). PR #16 integrada en el commit `6f7932519b0cfe273ed230bbbe4245347fde6b7a`; artefacto de `main` generado.
 - [ ] Pruebas manuales pendientes: sentarse en varios vehículos; ascender con pasajeros montados; llegada sobre el asiento; botón de lanzamiento; gravedad y rescate al caer.
