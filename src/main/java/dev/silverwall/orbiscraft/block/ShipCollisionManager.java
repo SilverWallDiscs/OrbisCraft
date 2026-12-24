@@ -111,14 +111,14 @@ public final class ShipCollisionManager {
             return false;
         }
         Level level = entity.level();
-        ShipReplicaPayload payload = null;
-        if (level.isClientSide()) {
-            ClientShip active = CLIENT_SHIP;
-            payload = active == null ? null : active.payload();
-        } else if (level instanceof ServerLevel serverLevel) {
-            ServerShip active = SERVER_SHIPS.get(serverLevel.getServer());
-            payload = active == null ? null : active.payload();
+        // The server must keep vehicle physics and passenger updates running.
+        // Only the client freezes captured replicas; the authoritative server
+        // resolves the moving hull after normal entity ticks.
+        if (!level.isClientSide()) {
+            return false;
         }
+        ClientShip active = CLIENT_SHIP;
+        ShipReplicaPayload payload = active == null ? null : active.payload();
         return payload != null && payload.ascentActive()
                 && payload.dimension().equals(level.dimension().identifier().toString())
                 && payload.entities().contains(entity.getUUID());
@@ -384,15 +384,15 @@ public final class ShipCollisionManager {
         double nextLift = liftAt(payload, elapsedTicks);
         boolean entitiesAtSource = active.trackedEntitiesAtSource();
 
+        // Captured vehicle roots are carried by the same swept collision
+        // resolver as nearby entities. Never apply a second positional offset
+        // here: doing so double-moves vehicles and desynchronizes riders.
         resolveNearbyEntities(level, payload, previousLift, nextLift);
 
         double liftDelta = nextLift - previousLift;
-        if (Math.abs(liftDelta) > MIN_LIFT_DELTA) {
-            moveCapturedEntitiesByOffset(level, payload.entities(), liftDelta);
-            if (entitiesAtSource) {
-                entitiesAtSource = false;
-                ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(false);
-            }
+        if (Math.abs(liftDelta) > MIN_LIFT_DELTA && entitiesAtSource) {
+            entitiesAtSource = false;
+            ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(false);
         }
 
         SERVER_SHIPS.put(server, new ServerShip(
@@ -410,6 +410,19 @@ public final class ShipCollisionManager {
             double nextLift
     ) {
         Set<UUID> captured = new HashSet<>(payload.entities());
+
+        // Move each captured vehicle root once. Its passengers stay mounted and
+        // are repositioned through the vehicle's native riding implementation;
+        // never setPos() every passenger independently.
+        for (UUID entityId : payload.entities()) {
+            Entity root = level.getEntity(entityId);
+            if (root == null || root.isRemoved() || root.getVehicle() != null) {
+                continue;
+            }
+            resolveEntityAgainstShip(level, payload, root, previousLift, nextLift, true);
+            positionPassengerTree(root);
+        }
+
         AABB searchBounds = shipSearchBounds(payload, previousLift, nextLift);
         List<Entity> nearby = level.getEntities(
                 (Entity) null,
@@ -417,7 +430,7 @@ public final class ShipCollisionManager {
                 entity -> entity.isAlive()
                         && !(entity instanceof Player)
                         && entity.getVehicle() == null
-                        // Items flag themselves noPhysics once they overlap a floor.
+                        // Include no-physics items as well as ordinary entities.
                         && (!entity.noPhysics || entity instanceof ItemEntity)
                         && !captured.contains(entity.getUUID())
                         && entity.getSelfAndPassengers().noneMatch(passenger -> passenger instanceof Player)
@@ -425,6 +438,7 @@ public final class ShipCollisionManager {
 
         for (Entity entity : nearby) {
             resolveEntityAgainstShip(level, payload, entity, previousLift, nextLift, false);
+            positionPassengerTree(entity);
         }
     }
 
@@ -475,7 +489,7 @@ public final class ShipCollisionManager {
             boolean capturedPassenger
     ) {
         if (entity == null || !entity.isAlive() || entity instanceof Player
-                || (entity.noPhysics && !(entity instanceof ItemEntity))) {
+                || (entity.noPhysics && !(entity instanceof ItemEntity) && !capturedPassenger)) {
             return;
         }
 
@@ -562,24 +576,23 @@ public final class ShipCollisionManager {
             return;
         }
 
-        Set<UUID> moved = new HashSet<>();
+        // This helper is reserved for recovery/rollback/landing boundaries.
+        // During the flight, roots are carried by the live collision resolver.
         for (UUID id : entityIds) {
             Entity root = level.getEntity(id);
             if (root == null || root.isRemoved() || root.getVehicle() != null) {
                 continue;
             }
+            root.setPos(root.getX(), root.getY() + verticalOffset, root.getZ());
+            ((EntityMotionSyncInvoker) (Object) root).orbiscraft$markHurt();
+            positionPassengerTree(root);
+        }
+    }
 
-            for (Entity member : root.getSelfAndPassengers().toList()) {
-                if (!moved.add(member.getUUID()) || member.isRemoved()) {
-                    continue;
-                }
-                member.setPos(
-                        member.getX(),
-                        member.getY() + verticalOffset,
-                        member.getZ()
-                );
-                ((EntityMotionSyncInvoker) (Object) member).orbiscraft$markHurt();
-            }
+    private static void positionPassengerTree(Entity vehicle) {
+        for (Entity passenger : vehicle.getPassengers()) {
+            PilotSeatController.positionPassenger(vehicle, passenger);
+            positionPassengerTree(passenger);
         }
     }
 

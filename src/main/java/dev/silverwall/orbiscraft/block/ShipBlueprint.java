@@ -1074,27 +1074,24 @@ public final class ShipBlueprint {
     ) {
         long verificationStartedAt = System.nanoTime();
         OrbisCraft.LOGGER.info(
-                "Ship transfer commit: verifying destination {} at {}.",
+                "Ship transfer commit: verifying destination {} at {} using the persisted ship footprint.",
                 destinationLevel.dimension().identifier(),
                 journal.destinationAnchor()
         );
-        CaptureResult destinationCapture = captureFromAnchor(
-                destinationLevel,
-                journal.destinationAnchor()
-        );
-        if (!destinationCapture.success()
-                || !journal.blockFingerprint().equals(blockFingerprint(destinationCapture.blueprint()))) {
+        String verificationFailure = verifyDestinationFootprint(destinationLevel, journal);
+        if (verificationFailure != null) {
             OrbisCraft.LOGGER.error(
-                    "Ship transfer commit: destination verification failed after {} ms (capture={}, fingerprintMatch={}).",
+                    "Ship transfer commit: destination verification failed after {} ms (reason={}, blocks={}, blockEntities={}/{}).",
                     (System.nanoTime() - verificationStartedAt) / 1_000_000L,
-                    destinationCapture.failure(),
-                    destinationCapture.success()
-                            && journal.blockFingerprint().equals(blockFingerprint(destinationCapture.blueprint()))
+                    verificationFailure,
+                    journal.relativePositions().size(),
+                    countDestinationBlockEntities(destinationLevel, journal),
+                    journal.blockEntityCount()
             );
             return false;
         }
         OrbisCraft.LOGGER.info(
-                "Ship transfer commit: destination verified in {} ms.",
+                "Ship transfer commit: destination footprint verified in {} ms.",
                 (System.nanoTime() - verificationStartedAt) / 1_000_000L
         );
 
@@ -1145,6 +1142,55 @@ public final class ShipBlueprint {
                 journal.sourceAnchor()
         );
         return true;
+    }
+
+    /**
+     * Verifies only positions recorded by the transaction journal.
+     *
+     * A connected-block flood fill is not suitable here: it also probes empty
+     * neighboring chunks around the hull and can report UNLOADED_CHUNK even
+     * though every ship block was copied and persisted successfully.
+     */
+    private static String verifyDestinationFootprint(
+            ServerLevel destinationLevel,
+            ShipMaterializationSavedData journal
+    ) {
+        List<BlockPos> positions = journal.relativePositions();
+        List<String> expectedStates = journal.stateKeys();
+        if (positions.size() != expectedStates.size()) {
+            return "JOURNAL_INCOMPLETE";
+        }
+
+        for (int index = 0; index < positions.size(); index++) {
+            BlockPos destination = journal.destinationAnchor().offset(positions.get(index));
+            if (!destinationLevel.hasChunkAt(destination)) {
+                return "UNLOADED_CHUNK";
+            }
+            if (!destinationLevel.getBlockState(destination).toString().equals(expectedStates.get(index))) {
+                return "BLOCK_STATE_MISMATCH";
+            }
+        }
+
+        int actualBlockEntities = countDestinationBlockEntities(destinationLevel, journal);
+        if (actualBlockEntities != journal.blockEntityCount()) {
+            return "BLOCK_ENTITY_COUNT_MISMATCH";
+        }
+        return null;
+    }
+
+    private static int countDestinationBlockEntities(
+            ServerLevel destinationLevel,
+            ShipMaterializationSavedData journal
+    ) {
+        int count = 0;
+        for (BlockPos relative : journal.relativePositions()) {
+            BlockPos destination = journal.destinationAnchor().offset(relative);
+            if (destinationLevel.hasChunkAt(destination)
+                    && destinationLevel.getBlockEntity(destination) != null) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static boolean completeMaterialization(
