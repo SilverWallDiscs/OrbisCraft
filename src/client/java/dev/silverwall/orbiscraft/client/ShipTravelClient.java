@@ -48,7 +48,7 @@ public final class ShipTravelClient {
                 clientTicks++;
             }
             if (isTerminal(state.phase())
-                    && !(client.screen instanceof LevelLoadingScreen)
+                    && !(client.gui.screen() instanceof LevelLoadingScreen)
                     && clientTicks - state.phaseStartedAtClientTick() >= TERMINAL_DISPLAY_TICKS) {
                 clear(client);
             }
