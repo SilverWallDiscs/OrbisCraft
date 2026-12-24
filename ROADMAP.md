@@ -392,5 +392,5 @@ Validar manualmente la corrección `0.25.1+26.4`: montaje y transporte de vehíc
 - [x] Transportar los árboles de vehículos desde su entidad raíz, recolocando pasajeros mediante la API nativa de montura y evitando teletransportar cada pasajero por separado.
 - [x] Alinear el soporte invisible del asiento de piloto con la superficie real del cojín del modelo Blockbench (Y=7.5/16).
 - [x] Verificar el destino usando las posiciones exactas guardadas en el journal, sin exigir chunks vacíos vecinos.
-- [ ] `0.25.1+26.4`: `./gradlew build`, CI de PR y CI de `main` aprobadas.
+- [x] `0.25.1+26.4`: `./gradlew build` y CI aprobadas en push #51495161001, PR #51495177159 y `main` #51495343474 (Java 25); PR #17 fusionada en `141a3e9`; artefacto de `main` generado.
 - [ ] Pruebas manuales del usuario pendientes: Cushions/Boats/Mounts y pasajeros; asiento de piloto; llegada a Space; confirmación de que la nave original desaparece solo después de verificar el destino.
