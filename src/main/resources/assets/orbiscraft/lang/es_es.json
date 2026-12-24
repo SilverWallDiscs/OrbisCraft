@@ -141,5 +141,10 @@
   "hud.orbiscraft.map.legend_moon": "LUNA",
   "message.orbiscraft.pilot_seat.already_seated": "Ya estás montado en algo. Bájate primero.",
   "message.orbiscraft.pilot_seat.mount_failed": "No se pudo ocupar el asiento de piloto.",
-  "message.orbiscraft.pilot_seat.mounted": "Asiento de piloto activado. Mantén Shift para levantarte."
+  "message.orbiscraft.pilot_seat.mounted": "Asiento de piloto activado. Mantén Shift para levantarte.",
+  "hud.orbiscraft.map.selected": "SELECCIONADO: %1$s",
+  "hud.orbiscraft.map.selected_planet": "PLANETA",
+  "hud.orbiscraft.map.selected_moon": "LUNA",
+  "hud.orbiscraft.map.click_prompt": "HAZ CLIC EN UN PLANETA O LUNA PARA SELECCIONAR",
+  "hud.orbiscraft.map.close_prompt": "ESC: CERRAR MAPA · DESPUÉS MANTÉN SHIFT PARA BAJAR"
 }

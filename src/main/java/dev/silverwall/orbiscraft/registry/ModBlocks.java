@@ -30,7 +30,7 @@ public final class ModBlocks {
     public static final Block PILOT_SEAT = register(
             "pilot_seat",
             PilotSeatBlock::new,
-            BlockBehaviour.Properties.of().strength(2.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
+            BlockBehaviour.Properties.of().noOcclusion().strength(2.0F).sound(net.minecraft.world.level.block.sounds.BlockSoundSets.METAL)
     );
 
     public static final Block THRUSTER = register(

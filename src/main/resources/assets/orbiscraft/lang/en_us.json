@@ -141,5 +141,10 @@
   "hud.orbiscraft.map.legend_moon": "MOON",
   "message.orbiscraft.pilot_seat.already_seated": "You are already riding something. Dismount first.",
   "message.orbiscraft.pilot_seat.mount_failed": "The pilot seat could not be occupied.",
-  "message.orbiscraft.pilot_seat.mounted": "Pilot seat engaged. Hold Shift to leave the seat."
+  "message.orbiscraft.pilot_seat.mounted": "Pilot seat engaged. Hold Shift to leave the seat.",
+  "hud.orbiscraft.map.selected": "SELECTED: %1$s",
+  "hud.orbiscraft.map.selected_planet": "PLANET",
+  "hud.orbiscraft.map.selected_moon": "MOON",
+  "hud.orbiscraft.map.click_prompt": "CLICK A PLANET OR MOON TO SELECT IT",
+  "hud.orbiscraft.map.close_prompt": "ESC: CLOSE MAP · THEN HOLD SHIFT TO LEAVE THE SEAT"
 }
