@@ -10,6 +10,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -41,7 +42,8 @@ final class ShipEntityCarrier {
         previousLift = lift;
 
         for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof Player || entity.getVehicle() != null) {
+            if (entity instanceof Player || entity instanceof BlockAttachedEntity
+                    || entity.getVehicle() != null) {
                 continue;
             }
             boolean riddenByMe = entity == player.getRootVehicle();

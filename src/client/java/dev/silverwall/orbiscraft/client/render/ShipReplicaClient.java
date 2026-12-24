@@ -27,6 +27,8 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
@@ -146,6 +148,13 @@ public final class ShipReplicaClient {
                 && shouldHideSourceBlock(blockEntity.getBlockPos());
     }
 
+    public static boolean shouldHideSourceEntity(Entity entity) {
+        ReplicaIndex index = ACTIVE;
+        return entity instanceof BlockAttachedEntity
+                && isAscentInCurrentDimension(index)
+                && index.entityIds().contains(entity.getUUID());
+    }
+
     private static boolean isAscentInCurrentDimension(ReplicaIndex index) {
         ShipReplicaPayload payload = index.payload();
         if (payload == null || !payload.ascentActive()) {
@@ -218,13 +227,23 @@ public final class ShipReplicaClient {
                 continue;
             }
 
+            // Grass, leaves, etc. are grayscale textures tinted by their biome.
+            var tintSources = minecraft.getBlockColors().getTintSources(block.state());
+            BlockPos tintPos = replica.anchor().offset(block.relativePos());
+            int[] tints = new int[Math.max(1, tintSources.size())];
+            tints[0] = -1;
+            for (int layer = 0; layer < tintSources.size(); layer++) {
+                tints[layer] = 0xFF000000
+                        | tintSources.get(layer).colorInWorld(block.state(), level, tintPos);
+            }
+
             poseStack.pushPose();
             poseStack.translate(
                     block.relativePos().getX(),
                     block.relativePos().getY(),
                     block.relativePos().getZ()
             );
-            submitBlockModelByMaterialLayer(poseStack, collector, parts);
+            submitBlockModelByMaterialLayer(poseStack, collector, parts, tints);
             poseStack.popPose();
         }
 
@@ -264,6 +283,24 @@ public final class ShipReplicaClient {
             poseStack.popPose();
         }
 
+        // Item frames and paintings stay at the source; draw them riding with the ship.
+        var entityDispatcher = minecraft.getEntityRenderDispatcher();
+        for (UUID entityId : replica.entities()) {
+            Entity sourceEntity = level.getEntity(entityId);
+            if (!(sourceEntity instanceof BlockAttachedEntity) || sourceEntity.isRemoved()) {
+                continue;
+            }
+            entityDispatcher.submit(
+                    entityDispatcher.extractEntity(sourceEntity, 0.0F),
+                    camera,
+                    sourceEntity.getX() - anchor.getX(),
+                    sourceEntity.getY() - anchor.getY(),
+                    sourceEntity.getZ() - anchor.getZ(),
+                    poseStack,
+                    collector
+            );
+        }
+
         poseStack.popPose();
     }
 
@@ -275,7 +312,8 @@ public final class ShipReplicaClient {
     private static void submitBlockModelByMaterialLayer(
             PoseStack poseStack,
             SubmitNodeCollector collector,
-            List<BlockStateModelPart> parts
+            List<BlockStateModelPart> parts,
+            int[] tints
     ) {
         for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
             List<BlockStateModelPart> layerParts = new ArrayList<>();
@@ -293,15 +331,15 @@ public final class ShipReplicaClient {
             switch (layer) {
                 case SOLID -> collector.submitBlockModel(
                         poseStack, RenderTypes.solidMovingBlock(), layerParts,
-                        new int[] {-1}, 0x00F000F0, 0, 0
+                        tints, 0x00F000F0, 0, 0
                 );
                 case CUTOUT -> collector.submitBlockModel(
                         poseStack, RenderTypes.cutoutMovingBlock(), layerParts,
-                        new int[] {-1}, 0x00F000F0, 0, 0
+                        tints, 0x00F000F0, 0, 0
                 );
                 case TRANSLUCENT -> collector.submitBlockModel(
                         poseStack, RenderTypes.translucentMovingBlock(), layerParts,
-                        new int[] {-1}, 0x00F000F0, 0, 0
+                        tints, 0x00F000F0, 0, 0
                 );
             }
         }

@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.EnumMap;
 import java.util.Locale;
@@ -114,6 +116,54 @@ public final class SpaceCelestialManager {
         }
     }
 
+    /**
+     * Returns the sky rotation (yaw, pitch, roll as spin) that carries a body
+     * from where it is now to the given look direction, by the shortest turn.
+     * The order matches the client renderer: Y(-yaw) * X(pitch) * Z(roll).
+     */
+    public static Pose aimSky(Pose sky, Pose body, float lookX, float lookY, float lookZ) {
+        Quaternionf current = rotation(sky);
+        float bodyYaw = (float) Math.toRadians(body.yaw());
+        float bodyPitch = (float) Math.toRadians(body.pitch());
+        Vector3f from = current.transform(new Vector3f(
+                (float) (-Math.sin(bodyYaw) * Math.cos(bodyPitch)),
+                (float) -Math.sin(bodyPitch),
+                (float) (Math.cos(bodyYaw) * Math.cos(bodyPitch))));
+        Quaternionf turned = new Quaternionf()
+                .rotationTo(from, new Vector3f(lookX, lookY, lookZ).normalize())
+                .mul(current);
+
+        Vector3f right = turned.transform(new Vector3f(1.0F, 0.0F, 0.0F));
+        Vector3f up = turned.transform(new Vector3f(0.0F, 1.0F, 0.0F));
+        Vector3f forward = turned.transform(new Vector3f(0.0F, 0.0F, 1.0F));
+        double pitch = Math.asin(Math.max(-1.0, Math.min(1.0, -forward.y)));
+        double yaw;
+        double roll;
+        if (Math.hypot(right.y, up.y) < 1.0E-4) {
+            // Looking straight up or down: keep roll at zero.
+            roll = 0.0;
+            yaw = Math.atan2(right.z, right.x);
+        } else {
+            roll = Math.atan2(right.y, up.y);
+            yaw = Math.atan2(-forward.x, forward.z);
+        }
+        // Stay close to the current roll so the transition does not unwind old spins.
+        float targetRoll = sky.spin() + normalizeYaw((float) Math.toDegrees(roll) - sky.spin());
+        return new Pose((float) Math.toDegrees(yaw), (float) Math.toDegrees(pitch), sky.size(), targetRoll);
+    }
+
+    private static Quaternionf rotation(Pose sky) {
+        return new Quaternionf()
+                .rotateY((float) Math.toRadians(-sky.yaw()))
+                .rotateX((float) Math.toRadians(sky.pitch()))
+                .rotateZ((float) Math.toRadians(sky.spin()));
+    }
+
+    /** Converts a world look direction into the coordinates of the rotated sky. */
+    public static Vector3f toSkyLocal(Pose sky, float x, float y, float z) {
+        return rotation(sky).conjugate().transform(new Vector3f(x, y, z));
+    }
+
     public static float normalizeYaw(float yaw) {
         float normalized = yaw % 360.0F;
         if (normalized > 180.0F) {
@@ -139,7 +189,9 @@ public final class SpaceCelestialManager {
     public enum Body {
         SUN("sun", new Pose(22.48F, -18.77F, 4.80F, 0.00F)),
         EARTH("earth", new Pose(0.00F, 90.00F, 140.00F, -87.00F)),
-        MOON("moon", new Pose(-38.40F, -11.55F, 12.00F, 0.00F));
+        MOON("moon", new Pose(-38.40F, -11.55F, 12.00F, 0.00F)),
+        // Rotates the stars and every planet together; spin is the roll, size is unused.
+        SKYBOX("skybox", new Pose(0.00F, 0.00F, 1.00F, 0.00F));
 
         private final String id;
         private final Pose defaultPose;

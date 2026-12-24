@@ -17,6 +17,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -443,7 +444,10 @@ public final class ShipCollisionManager {
         if (Math.abs(liftDelta) > MIN_LIFT_DELTA) {
             for (UUID entityId : captured) {
                 Entity root = level.getEntity(entityId);
+                // Item frames and paintings snap to the block grid when moved and
+                // then break; they stay at the source and are drawn in the replica.
                 if (root == null || root.isRemoved() || root.getVehicle() != null
+                        || root instanceof BlockAttachedEntity
                         || !isOverShip(payload, root)) {
                     continue;
                 }
@@ -623,7 +627,8 @@ public final class ShipCollisionManager {
         boolean movedAny = false;
         for (UUID id : entityIds) {
             Entity root = level.getEntity(id);
-            if (root == null || root.isRemoved() || root.getVehicle() != null) {
+            if (root == null || root.isRemoved() || root.getVehicle() != null
+                    || root instanceof BlockAttachedEntity) {
                 continue;
             }
 
