@@ -312,12 +312,13 @@ El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al
 ## Fase 5: Mapa (1.1.0)
 
 **5.1 Generación de galaxia (0.23.0+26.4):**
-- Generar 24 sistemas deterministas a partir de la semilla del mundo, con Sol como sistema de origen y 23 sistemas procedurales.
-- Cada sistema contiene identificadores estables, posición 2D de mapa, clase estelar, planetas, órbitas y lunas; los metadatos no crean dimensiones ni chunks por adelantado.
-- Persistir la semilla, la versión del generador y el catálogo completo en `SavedData`; no regenerarlo al reiniciar un mundo ya creado.
-- Probar el catálogo con `/orbiscraft map`, `/orbiscraft map systems`, `/orbiscraft map system <index>` y `/orbiscraft map verify`.
-- Build/CI y validación manual pendientes.
-- **5.1** Generar sistemas y planetas a partir de la semilla.
+- ~~Generar 24 sistemas deterministas a partir de la semilla del mundo, con Sol como sistema de origen y 23 sistemas procedurales.~~
+- ~~Cada sistema contiene identificadores estables, posición 2D de mapa, clase estelar, planetas, órbitas y lunas; los metadatos no crean dimensiones ni chunks por adelantado.~~
+- ~~Persistir la semilla, la versión del generador y el catálogo completo en `SavedData`; no regenerarlo al reiniciar un mundo ya creado.~~
+- ~~Exponer el catálogo con `/orbiscraft map`, `/orbiscraft map systems`, `/orbiscraft map system <index>` y `/orbiscraft map verify`.~~
+- ~~`0.23.0+26.4`: `./gradlew build` y CI aprobadas en push #568, PR #569 (reintento 2) y `main` CI #570 (Java 25); PR #13 integrada en `62dc5e0`; artefacto `orbiscraft-0.23.0-26.4` generado.~~
+- Validación manual pendiente: consultar las 24 entradas y los detalles de Sol; ejecutar `/orbiscraft map verify`; reiniciar el servidor y comprobar que seed, IDs, nombres y coordenadas permanecen iguales; crear otro mundo con una semilla distinta y verificar que se genera otro catálogo. 
+- ~~**5.1** Generar sistemas y planetas a partir de la semilla.~~ Implementado en `0.23.0+26.4`.
 - **5.2** Pantalla del mapa al usar el asiento.
 - **5.3** Convertir la luna de prueba en el primer destino del mapa.
 - **5.4** Añadir tipos de planeta.
