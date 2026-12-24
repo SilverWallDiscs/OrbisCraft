@@ -106,7 +106,8 @@ public final class ShipTravelClient {
                 phaseStarted
         );
 
-        if (startingMaterialization && isSpaceFallRescue(payload)) {
+        if (startingMaterialization && isSpaceFallRescue(payload)
+                && ClientPlayNetworking.canSend(SpaceFallSnapshotAckPayload.TYPE)) {
             // The server waits for this acknowledgement before teleporting,
             // guaranteeing that the source-space frame has been copied.
             ClientPlayNetworking.send(new SpaceFallSnapshotAckPayload());
