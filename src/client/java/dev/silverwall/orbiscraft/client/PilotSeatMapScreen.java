@@ -5,7 +5,7 @@ import java.util.List;
 
 import dev.silverwall.orbiscraft.network.PilotSeatMapPayload;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -185,7 +185,7 @@ public final class PilotSeatMapScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(Click event, boolean doubleClick) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (!event.isLeftMouse()) {
             return super.mouseClicked(event, doubleClick);
         }
