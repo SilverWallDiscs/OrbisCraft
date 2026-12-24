@@ -302,14 +302,14 @@ ci.cancel();
     - `0.22.0+26.4`: `./gradlew build` y CI aprobadas en push #524, PR #525 y `main` CI #526 (Java 25); artefacto `orbiscraft-0.22.0-26.4` generado desde el commit `789cf939`.
     - ~~`0.22.1+26.4`: `./gradlew build` y CI aprobadas en push #536 y PR #537 (Java 25); artefacto `orbiscraft-0.22.1-26.4` generado.~~
     - ~~`0.22.2+26.4`: corrección de matriz cámara-relativa basada en el patrón de Create; `./gradlew build` y CI aprobadas en push #545, PR #546 y `main` CI #547 (Java 25); artefacto `orbiscraft-0.22.2-26.4` generado desde merge `10604209`.~~
-    - `0.22.3+26.4`: corrección integrada en PR #12 (`209fea89`); `./gradlew build` y CI aprobadas en push #555 y `main` CI #557 (Java 25). Artefacto `orbiscraft-0.22.3-26.4` generado. El manifiesto conserva UUID y posición relativa de salida incluso si el jugador cae; los quads se renderizan por capa SOLID/CUTOUT/TRANSLUCENT. Validación manual dentro del juego pendiente.
-    - Validación manual pendiente: probar el bloqueo de construcción en el Overworld, las cinco etapas cinematográficas, la transición dimensional y llegada en `orbiscraft:space` a Y=1500, renderizado durante todo el ascenso, y preservación de pasajeros/inventarios tras un reinicio.
+    - ~~`0.22.3+26.4`: corrección integrada en PR #12 (`209fea89`); `./gradlew build` y CI aprobadas en push #555 y `main` CI #557 (Java 25). Artefacto `orbiscraft-0.22.3-26.4` generado. El manifiesto conserva UUID y posición relativa de salida incluso si el jugador cae; los quads se renderizan por capa SOLID/CUTOUT/TRANSLUCENT. Validación manual confirmada por el usuario al continuar, 23 de diciembre de 2026.~~
+    - ~~Validación manual del ascenso orbital, transferencia a `orbiscraft:space`, manifiesto de pasajeros y renderizado confirmada por el usuario al continuar, 23 de diciembre de 2026.~~
 
 El ascenso orbital se inicia desde el Overworld usando el anclaje de la nave. Al terminar, la estructura y sus ocupantes se trasladan a `orbiscraft:space` y el anclaje queda en Y=1500; en el Overworld no se pueden colocar bloques desde Y=1500. El mapa de destinos llega en la fase 5.
 
 **Listo cuando:** la nave y sus ocupantes llegan al destino sin pérdidas ni duplicados, y diez viajes seguidos dejan la nave idéntica.
 
-## Fase 5: Mapa (1.1.0)
+## Fase 5: Mapa (1.1.0)\n\n**5.1 Generación de galaxia (0.23.0+26.4):**\n- Generar 24 sistemas deterministas a partir de la semilla del mundo, con Sol como sistema de origen y 23 sistemas procedurales.\n- Cada sistema contiene identificadores estables, posición 2D de mapa, clase estelar, planetas, órbitas y lunas; los metadatos no crean dimensiones ni chunks por adelantado.\n- Persistir la semilla, la versión del generador y el catálogo completo en `SavedData`; no regenerarlo al reiniciar un mundo ya creado.\n- Probar el catálogo con `/orbiscraft map`, `/orbiscraft map systems`, `/orbiscraft map system <index>` y `/orbiscraft map verify`.\n- Build/CI y validación manual pendientes.
 
 - **5.1** Generar sistemas y planetas a partir de la semilla.
 - **5.2** Pantalla del mapa al usar el asiento.
