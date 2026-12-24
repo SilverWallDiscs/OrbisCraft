@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Applies reduced gravity to players while they are in OrbisCraft Space. */
 @Mixin(Entity.class)
 public abstract class EntityGravityMixin {
-    @Inject(method = "getDefaultGravity", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getGravity", at = @At("RETURN"), cancellable = true)
     private void orbiscraft$spacePlayerGravity(CallbackInfoReturnable<Double> callback) {
         Entity entity = (Entity) (Object) this;
         if (entity instanceof Player
