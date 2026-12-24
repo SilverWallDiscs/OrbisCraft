@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -56,7 +57,7 @@ public final class PilotSeatController {
             return;
         }
 
-        Entity mount = EntityType.MINECART.create(serverLevel, EntitySpawnReason.TRIGGERED);
+        Entity mount = EntityTypes.MINECART.create(serverLevel, EntitySpawnReason.TRIGGERED);
         if (mount == null) {
             sendMountFailure(serverPlayer);
             return;
@@ -71,7 +72,7 @@ public final class PilotSeatController {
         mount.noPhysics = true;
         mount.setInvisible(true);
         mount.setSilent(true);
-        mount.setInvulnerable(true);
+        mount.setPermanentlyInvulnerable(true);
         mount.addTag("orbiscraft_pilot_seat_mount");
         mount.setDeltaMovement(Vec3.ZERO);
 
