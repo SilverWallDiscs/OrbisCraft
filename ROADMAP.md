@@ -372,7 +372,7 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente la corrección `0.25.1+26.4`: montaje y transporte de vehículos con pasajeros, alineación del asiento, llegada a Space y finalización de la transacción sin errores de chunks. Repetir las pruebas de pantalla de lanzamiento, gravedad espacial y rescate por caída. Cuando todo esté confirmado, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
+Validar manualmente `0.25.2+26.4`: comprobar que el último frame de la cinemática permanece visible durante el cambio de dimensión, sin título, fondo tintado ni pantalla de carga vanilla. Repetir las pruebas físicas y de llegada pendientes de `0.25.1`. Cuando todo esté confirmado, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
 
 
 ## 0.25.0+26.4 — lanzamiento desde cabina y seguridad orbital
@@ -394,3 +394,11 @@ Validar manualmente la corrección `0.25.1+26.4`: montaje y transporte de vehíc
 - [x] Verificar el destino usando las posiciones exactas guardadas en el journal, sin exigir chunks vacíos vecinos.
 - [x] `0.25.1+26.4`: `./gradlew build` y CI aprobadas en push #51495161001, PR #51495177159 y `main` #51495343474 (Java 25); PR #17 fusionada en `141a3e9`; artefacto de `main` generado.
 - [ ] Pruebas manuales del usuario pendientes: Cushions/Boats/Mounts y pasajeros; asiento de piloto; llegada a Space; confirmación de que la nave original desaparece solo después de verificar el destino.
+
+## 0.25.2+26.4 — transición de dimensión invisible
+
+- [x] Capturar el último frame visible de la cinemática antes de que el cliente reciba el cambio de dimensión.
+- [x] Mantener ese frame como imagen a pantalla completa mientras `LevelLoadingScreen` completa su carga real.
+- [x] Quitar el título `Dimension transfer`, el fondo tintado y los overlays de materialización/llegada; no sustituirlos por otra pantalla de texto.
+- [ ] `0.25.2+26.4`: `./gradlew build` y CI de PR/main aprobadas.
+- [ ] Prueba manual pendiente: confirmar que solo se aprecia un pequeño tirón, que la última imagen permanece estable durante el cambio y que el mundo de Space aparece sin parpadeo ni pantalla de carga vanilla.

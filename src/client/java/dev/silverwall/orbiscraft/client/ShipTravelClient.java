@@ -2,6 +2,12 @@ package dev.silverwall.orbiscraft.client;
 
 import java.util.Locale;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import dev.silverwall.orbiscraft.OrbisCraft;
 import dev.silverwall.orbiscraft.network.ShipTravelPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -9,6 +15,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -23,10 +30,11 @@ public final class ShipTravelClient {
             "orbiscraft", "ship_travel"
     );
     private static final long TERMINAL_DISPLAY_TICKS = 90L;
-    private static final long TRANSITION_FADE_TICKS = 16L;
     private static final long ARRIVAL_FADE_TICKS = 36L;
 
     private static volatile TravelState state = TravelState.EMPTY;
+    private static TextureTarget dimensionSnapshot;
+    private static boolean dimensionSnapshotValid;
     private static long clientTicks;
     private static Entity capturedCameraEntity;
     private static boolean capturedCameraWasPlayer;
@@ -40,6 +48,7 @@ public final class ShipTravelClient {
                 clientTicks++;
             }
             if (isTerminal(state.phase())
+                    && !(client.gui.screen() instanceof LevelLoadingScreen)
                     && clientTicks - state.phaseStartedAtClientTick() >= TERMINAL_DISPLAY_TICKS) {
                 clear(client);
             }
@@ -51,6 +60,7 @@ public final class ShipTravelClient {
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             restoreCamera(client);
+            releaseDimensionSnapshot();
             state = TravelState.EMPTY;
             clientTicks = 0L;
         });
@@ -69,6 +79,11 @@ public final class ShipTravelClient {
         boolean changedPhase = !previous.phase().equals(payload.phase());
         if (payload.active() && !previous.active()) {
             captureCamera(minecraft);
+        }
+        if (changedPhase && "MATERIALIZING".equals(payload.phase())) {
+            // Capture before vanilla receives Respawn and replaces the source
+            // world with LevelLoadingScreen. This is the last actual travel frame.
+            captureDimensionSnapshot(minecraft);
         }
 
         long phaseStarted = changedPhase
@@ -119,22 +134,79 @@ public final class ShipTravelClient {
      */
     public static boolean shouldOverrideVanillaLoadingScreen() {
         String phase = state.phase();
-        return "MATERIALIZING".equals(phase) || "ARRIVAL".equals(phase);
+        return dimensionSnapshotValid
+                && ("MATERIALIZING".equals(phase) || "ARRIVAL".equals(phase));
     }
 
     /**
-     * Renders the same OrbisCraft transition in place of vanilla's terrain
-     * loading screen without cancelling the actual chunk-loading lifecycle.
+     * Keeps the last rendered travel frame on screen while Minecraft swaps
+     * dimensions. The loading screen still ticks normally and closes when the
+     * destination level is ready; only its visual output is replaced.
      */
     public static void renderVanillaLoadingScreen(GuiGraphicsExtractor graphics) {
         if (!shouldOverrideVanillaLoadingScreen()) {
             return;
         }
-        Minecraft minecraft = Minecraft.getInstance();
+        TextureTarget snapshot = dimensionSnapshot;
+        if (snapshot == null || snapshot.getColorTextureView() == null) {
+            return;
+        }
 
-        // Fully cover the vanilla panorama/portal background and its progress map.
-        graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xFF050913);
-        renderTransitionOverlay(graphics, minecraft, state);
+        graphics.blit(
+                snapshot.getColorTextureView(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR),
+                0,
+                0,
+                graphics.guiWidth(),
+                graphics.guiHeight(),
+                0.0F,
+                1.0F,
+                0.0F,
+                1.0F
+        );
+    }
+
+    private static void captureDimensionSnapshot(Minecraft minecraft) {
+        try {
+            RenderSystem.assertOnRenderThread();
+            RenderTarget source = minecraft.gameRenderer.mainRenderTarget();
+            if (source.getColorTextureView() == null || source.width <= 0 || source.height <= 0) {
+                throw new IllegalStateException("The main render target has no readable color texture");
+            }
+
+            if (dimensionSnapshot == null
+                    || dimensionSnapshot.width != source.width
+                    || dimensionSnapshot.height != source.height) {
+                releaseDimensionSnapshot();
+                dimensionSnapshot = new TextureTarget(
+                        "OrbisCraft dimension transition frame",
+                        source.width,
+                        source.height,
+                        GpuFormat.RGBA8_UNORM,
+                        null
+                );
+            }
+
+            dimensionSnapshot.copyColorFrom(source);
+            dimensionSnapshotValid = dimensionSnapshot.getColorTextureView() != null;
+            if (!dimensionSnapshotValid) {
+                throw new IllegalStateException("The dimension transition snapshot was not created");
+            }
+        } catch (RuntimeException exception) {
+            dimensionSnapshotValid = false;
+            OrbisCraft.LOGGER.warn(
+                    "Could not capture the last ship-travel frame; the vanilla loading screen will remain available.",
+                    exception
+            );
+        }
+    }
+
+    private static void releaseDimensionSnapshot() {
+        if (dimensionSnapshot != null) {
+            dimensionSnapshot.destroyBuffers();
+            dimensionSnapshot = null;
+        }
+        dimensionSnapshotValid = false;
     }
 
     private static void render(GuiGraphicsExtractor graphics) {
@@ -146,11 +218,10 @@ public final class ShipTravelClient {
 
         switch (current.phase()) {
             case "CINEMATIC" -> renderTravelPanel(graphics, minecraft, current);
-            case "MATERIALIZING" -> renderTransitionOverlay(graphics, minecraft, current);
-            case "ARRIVAL", "COMPLETE", "FAILED" ->
-                    renderTerminalOverlay(graphics, minecraft, current);
+            case "COMPLETE", "FAILED" -> renderTerminalOverlay(graphics, minecraft, current);
             default -> {
-                // Unknown/idle states do not reserve any HUD or camera state.
+                // Dimension materialization is represented by the frozen last
+                // frame, not a title card, dark overlay, or arrival fade.
             }
         }
     }
@@ -227,48 +298,6 @@ public final class ShipTravelClient {
         }
     }
 
-    private static void renderTransitionOverlay(
-            GuiGraphicsExtractor graphics,
-            Minecraft minecraft,
-            TravelState current
-    ) {
-        long phaseTicks = Math.max(0L, clientTicks - current.phaseStartedAtClientTick());
-        float fade = Math.min(1.0F, phaseTicks / (float) TRANSITION_FADE_TICKS);
-        int alpha = Math.max(0, Math.min(232, Math.round(232.0F * smoothstep(fade))));
-        graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), (alpha << 24) | 0x00040A16);
-
-        int panelWidth = 310;
-        int panelHeight = 76;
-        int left = (graphics.guiWidth() - panelWidth) / 2;
-        int top = (graphics.guiHeight() - panelHeight) / 2;
-        graphics.fill(left, top, left + panelWidth, top + panelHeight, (Math.min(220, alpha) << 24) | 0x0010192B);
-        graphics.fill(left, top, left + panelWidth, top + 2, 0xFF79D3F4);
-
-        Component title = Component.translatable("hud.orbiscraft.ship.travel.transition_title");
-        int titleX = (graphics.guiWidth() - minecraft.font.width(title)) / 2;
-        graphics.text(minecraft.font, title, titleX, top + 17, 0xFFFFFFFF, true);
-
-        int dots = (int) ((clientTicks / 5L) % 4L);
-        String suffix = ".".repeat(dots);
-        Component subtitle = Component.translatable(
-                "hud.orbiscraft.ship.travel.transition_subtitle",
-                destinationLabel(current.destinationDimension()) + suffix
-        );
-        int subtitleX = (graphics.guiWidth() - minecraft.font.width(subtitle)) / 2;
-        graphics.text(minecraft.font, subtitle, subtitleX, top + 37, 0xFFD4E7F2, true);
-
-        int railWidth = 172;
-        int railLeft = (graphics.guiWidth() - railWidth) / 2;
-        graphics.fill(railLeft, top + 59, railLeft + railWidth, top + 62, 0xFF303949);
-        int highlightWidth = 42;
-        int travel = (int) ((clientTicks * 3L) % (railWidth + highlightWidth)) - highlightWidth;
-        int highlightLeft = Math.max(railLeft, railLeft + travel);
-        int highlightRight = Math.min(railLeft + railWidth, railLeft + travel + highlightWidth);
-        if (highlightRight > highlightLeft) {
-            graphics.fill(highlightLeft, top + 59, highlightRight, top + 62, 0xFF8BDEF8);
-        }
-    }
-
     private static void renderTerminalOverlay(
             GuiGraphicsExtractor graphics,
             Minecraft minecraft,
@@ -326,6 +355,7 @@ public final class ShipTravelClient {
 
     private static void clear(Minecraft minecraft) {
         restoreCamera(minecraft);
+        releaseDimensionSnapshot();
         state = TravelState.EMPTY;
     }
 
