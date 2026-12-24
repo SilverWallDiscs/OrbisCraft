@@ -384,15 +384,15 @@ public final class ShipCollisionManager {
         double nextLift = liftAt(payload, elapsedTicks);
         boolean entitiesAtSource = active.trackedEntitiesAtSource();
 
+        // Captured vehicle roots are carried by the same swept collision
+        // resolver as nearby entities. Never apply a second positional offset
+        // here: doing so double-moves vehicles and desynchronizes riders.
         resolveNearbyEntities(level, payload, previousLift, nextLift);
 
         double liftDelta = nextLift - previousLift;
-        if (Math.abs(liftDelta) > MIN_LIFT_DELTA) {
-            moveCapturedEntitiesByOffset(level, payload.entities(), liftDelta);
-            if (entitiesAtSource) {
-                entitiesAtSource = false;
-                ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(false);
-            }
+        if (Math.abs(liftDelta) > MIN_LIFT_DELTA && entitiesAtSource) {
+            entitiesAtSource = false;
+            ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(false);
         }
 
         SERVER_SHIPS.put(server, new ServerShip(
