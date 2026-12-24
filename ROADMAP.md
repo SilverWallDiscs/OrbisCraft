@@ -372,7 +372,7 @@ Se usa SemVer (**Mayor.Menor.Parche**) y al final se añade la versión de Minec
 
 ## Siguiente paso
 
-Validar manualmente `0.25.3+26.4`: comprobar que el último frame de la cinemática permanece visible durante el cambio de dimensión y que las entidades de la nave conservan su aspecto durante el ascenso. Repetir las pruebas físicas y de llegada pendientes. Cuando todo esté confirmado, continuar con 5.3: convertir la luna de prueba en el primer destino seleccionable y preparar el viaje desde el mapa.
+Validar manualmente `0.25.4+26.4`: verificar que el piloto permanece montado y llega a Space, que las entidades decorativas conservan su forma y orientación y que la transferencia dimensional finaliza.
 
 
 ## 0.25.0+26.4 — lanzamiento desde cabina y seguridad orbital
@@ -411,3 +411,13 @@ Validar manualmente `0.25.3+26.4`: comprobar que el último frame de la cinemát
 - [x] Retirar el desplazamiento manual de raíces y el reposicionamiento por tick de cada pasajero; mantener intacta la transferencia transaccional al llegar a Space.
 - [ ] `0.25.3+26.4`: `./gradlew build` y CI de PR/main aprobadas.
 - [ ] Prueba manual pendiente: item frames, mobs, armor stands de Cushions y demás entidades visibles deben conservar tamaño, orientación y posición relativa durante todo el ascenso.
+
+
+## 0.25.4+26.4 — transportar únicamente árboles de montura con jugadores
+
+- [x] Mantener item frames, mobs, armor stands y demás entidades decorativas capturadas en su pose de origen durante la cinemática.
+- [x] Mantener activos los ticks de vehículos/árboles que llevan jugadores; mover una sola vez la raíz y recolocar pasajeros con la implementación nativa de cada montura.
+- [x] Registrar el árbol transportado y devolverlo al origen antes de la captura transaccional para materializar la nave en Space; conservar la marca durante un apagado limpio.
+- [x] Aplicar el desplazamiento visual solo a los árboles de montura que realmente acompañan al jugador, evitando sumar dos veces la altura de ascenso a las entidades estáticas.
+- [ ] `0.25.4+26.4`: `./gradlew build` y CI de PR/main aprobadas.
+- [ ] Prueba manual pendiente: despegar sentado en el asiento piloto y en Boats/Mounts; confirmar que el jugador viaja junto con su vehículo, y que item frames/mobs/armor stands conservan su apariencia hasta la llegada a Space.

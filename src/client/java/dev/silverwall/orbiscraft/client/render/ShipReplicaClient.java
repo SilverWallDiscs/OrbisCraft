@@ -277,7 +277,10 @@ public final class ShipReplicaClient {
             }
 
             var renderState = entityDispatcher.extractEntity(sourceEntity, 0.0F);
-            double entityLocalY = sourceEntity.getY() - anchor.getY();
+            double carriedLift = ShipCollisionManager.isInMovingPlayerPassengerTree(sourceEntity)
+                    ? replicaLift
+                    : 0.0;
+            double entityLocalY = sourceEntity.getY() - anchor.getY() - carriedLift;
             entityDispatcher.submit(
                     renderState,
                     camera,

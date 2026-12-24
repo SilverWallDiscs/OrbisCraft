@@ -41,6 +41,8 @@ public final class ShipCollisionManager {
     private static volatile double clientPreviousLift = Double.NaN;
     private static final ThreadLocal<Integer> SOURCE_SHAPE_BYPASS = ThreadLocal.withInitial(() -> 0);
     private static final double MIN_LIFT_DELTA = 1.0E-6;
+    private static final String MOVING_PLAYER_PASSENGER_TREE_TAG =
+            "orbiscraft_moving_player_passenger_tree";
 
     private ShipCollisionManager() {
     }
@@ -57,11 +59,17 @@ public final class ShipCollisionManager {
 
         double lift = liftAt(payload, elapsedTicks);
         ServerLevel level = findLevel(server, payload.dimension());
-        // Captured entities never leave their source pose during the ascent.
-        boolean entitiesAtSource = true;
-
         ShipAscentSavedData savedData = ShipAscentSavedData.get(server);
-        savedData.setTrackedEntitiesAtSource(entitiesAtSource);
+        boolean entitiesAtSource = savedData.trackedEntitiesAtSource();
+
+        // A clean shutdown returns only player-mounted trees to their source
+        // positions and leaves a persistent tag on those trees. Re-apply the
+        // current lift when the ascent resumes after that shutdown.
+        if (level != null && lift > MIN_LIFT_DELTA && entitiesAtSource
+                && moveCapturedEntitiesByOffset(level, payload.entities(), lift, false)) {
+            entitiesAtSource = false;
+            savedData.setTrackedEntitiesAtSource(false);
+        }
         SERVER_SHIPS.put(server, new ServerShip(
                 payload,
                 lift,
@@ -79,7 +87,8 @@ public final class ShipCollisionManager {
                     moveCapturedEntitiesByOffset(
                             level,
                             active.payload().entities(),
-                            -active.lift()
+                            -active.lift(),
+                            true
                     );
                 }
                 carrySupportedPlayers(
@@ -99,7 +108,20 @@ public final class ShipCollisionManager {
         SERVER_SHIPS.remove(server);
     }
 
-    /** True for captured entities, which must not tick while the replica flies. */
+    /** True when an entity belongs to a captured tree carrying a player. */
+    public static boolean isInMovingPlayerPassengerTree(Entity entity) {
+        if (entity == null) {
+            return false;
+        }
+        Entity root = entity;
+        while (root.getVehicle() != null) {
+            root = root.getVehicle();
+        }
+        return root.entityTags().contains(MOVING_PLAYER_PASSENGER_TREE_TAG)
+                || root.getSelfAndPassengers().anyMatch(Player.class::isInstance);
+    }
+
+    /** Freeze decorative captured entities, but keep player-mounted trees live. */
     public static boolean isFrozen(Entity entity) {
         if (entity instanceof Player) {
             return false;
@@ -115,7 +137,8 @@ public final class ShipCollisionManager {
         }
         return payload != null && payload.ascentActive()
                 && payload.dimension().equals(level.dimension().identifier().toString())
-                && payload.entities().contains(entity.getUUID());
+                && payload.entities().contains(entity.getUUID())
+                && !isInMovingPlayerPassengerTree(entity);
     }
 
     /** Call once at the end of every client tick, before resolving the player. */
@@ -170,7 +193,7 @@ public final class ShipCollisionManager {
                         savedData.elapsedTicks(),
                         savedData.durationTicks()
                 );
-        moveCapturedEntitiesByOffset(level, savedData.sourceEntityIds(), -lift);
+        moveCapturedEntitiesByOffset(level, savedData.sourceEntityIds(), -lift, true);
         savedData.setTrackedEntitiesAtSource(true);
         return true;
     }
@@ -187,7 +210,9 @@ public final class ShipCollisionManager {
 
         ServerLevel level = findLevel(server, active.payload().dimension());
         if (level != null) {
-            moveCapturedEntitiesByOffset(level, active.payload().entities(), -active.lift());
+            moveCapturedEntitiesByOffset(
+                    level, active.payload().entities(), -active.lift(), true
+            );
         }
 
         SERVER_SHIPS.put(server, new ServerShip(
@@ -201,8 +226,8 @@ public final class ShipCollisionManager {
     }
 
     /**
-     * Normal shutdown writes captured entities back at the source before the
-     * world save. On restart startServer reapplies the persisted ascent offset.
+     * Normal shutdown writes the moving player tree back at the source but
+     * retains its marker so startServer can put it back on the resumed replica.
      */
     public static void prepareForServerShutdown(MinecraftServer server) {
         ServerShip active = SERVER_SHIPS.get(server);
@@ -212,7 +237,9 @@ public final class ShipCollisionManager {
 
         ServerLevel level = findLevel(server, active.payload().dimension());
         if (level != null) {
-            moveCapturedEntitiesByOffset(level, active.payload().entities(), -active.lift());
+            moveCapturedEntitiesByOffset(
+                    level, active.payload().entities(), -active.lift(), false
+            );
         }
 
         SERVER_SHIPS.put(server, new ServerShip(
@@ -378,7 +405,11 @@ public final class ShipCollisionManager {
         double nextLift = liftAt(payload, elapsedTicks);
         boolean entitiesAtSource = active.trackedEntitiesAtSource();
 
-        resolveNearbyEntities(level, payload, previousLift, nextLift);
+        boolean movedPassengerTree = resolveNearbyEntities(level, payload, previousLift, nextLift);
+        if (movedPassengerTree && entitiesAtSource) {
+            entitiesAtSource = false;
+            ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(false);
+        }
 
         SERVER_SHIPS.put(server, new ServerShip(
                 payload,
@@ -386,17 +417,35 @@ public final class ShipCollisionManager {
                 active.sourceBlockPositions(),
                 entitiesAtSource
         ));
-        if (entitiesAtSource != active.trackedEntitiesAtSource()) {
-            ShipAscentSavedData.get(server).setTrackedEntitiesAtSource(entitiesAtSource);
-        }
     }
 
-    private static void resolveNearbyEntities(
+    private static boolean resolveNearbyEntities(
             ServerLevel level,
             ShipReplicaPayload payload,
             double previousLift,
             double nextLift
     ) {
+        boolean movedPassengerTree = false;
+        double liftDelta = nextLift - previousLift;
+
+        // Only roots carrying a player move physically with the ship. Static
+        // item frames, mobs, armor stands and other captured display entities
+        // remain at their source poses and are rendered through the replica.
+        if (Math.abs(liftDelta) > MIN_LIFT_DELTA) {
+            for (UUID entityId : payload.entities()) {
+                Entity root = level.getEntity(entityId);
+                if (root == null || root.isRemoved() || root.getVehicle() != null
+                        || !isInMovingPlayerPassengerTree(root)) {
+                    continue;
+                }
+
+                resolveEntityAgainstShip(level, payload, root, previousLift, nextLift, true);
+                positionPassengerTree(root);
+                setMovingPassengerTreeTag(root, true);
+                movedPassengerTree = true;
+            }
+        }
+
         Set<UUID> captured = new HashSet<>(payload.entities());
         AABB searchBounds = shipSearchBounds(payload, previousLift, nextLift);
         List<Entity> nearby = level.getEntities(
@@ -413,6 +462,24 @@ public final class ShipCollisionManager {
 
         for (Entity entity : nearby) {
             resolveEntityAgainstShip(level, payload, entity, previousLift, nextLift, false);
+        }
+        return movedPassengerTree;
+    }
+
+    private static void positionPassengerTree(Entity vehicle) {
+        for (Entity passenger : vehicle.getPassengers()) {
+            PilotSeatController.positionPassenger(vehicle, passenger);
+            positionPassengerTree(passenger);
+        }
+    }
+
+    private static void setMovingPassengerTreeTag(Entity root, boolean marked) {
+        for (Entity member : root.getSelfAndPassengers().toList()) {
+            if (marked) {
+                member.addTag(MOVING_PLAYER_PASSENGER_TREE_TAG);
+            } else {
+                member.removeTag(MOVING_PLAYER_PASSENGER_TREE_TAG);
+            }
         }
     }
 
@@ -463,7 +530,7 @@ public final class ShipCollisionManager {
             boolean capturedPassenger
     ) {
         if (entity == null || !entity.isAlive() || entity instanceof Player
-                || (entity.noPhysics && !(entity instanceof ItemEntity))) {
+                || (entity.noPhysics && !(entity instanceof ItemEntity) && !capturedPassenger)) {
             return;
         }
 
@@ -541,34 +608,33 @@ public final class ShipCollisionManager {
         }
     }
 
-    private static void moveCapturedEntitiesByOffset(
+    private static boolean moveCapturedEntitiesByOffset(
             ServerLevel level,
             List<UUID> entityIds,
-            double verticalOffset
+            double verticalOffset,
+            boolean clearTags
     ) {
         if (level == null || Math.abs(verticalOffset) <= MIN_LIFT_DELTA || entityIds.isEmpty()) {
-            return;
+            return false;
         }
 
-        Set<UUID> moved = new HashSet<>();
+        boolean movedAny = false;
         for (UUID id : entityIds) {
             Entity root = level.getEntity(id);
-            if (root == null || root.isRemoved() || root.getVehicle() != null) {
+            if (root == null || root.isRemoved() || root.getVehicle() != null
+                    || !isInMovingPlayerPassengerTree(root)) {
                 continue;
             }
 
-            for (Entity member : root.getSelfAndPassengers().toList()) {
-                if (!moved.add(member.getUUID()) || member.isRemoved()) {
-                    continue;
-                }
-                member.setPos(
-                        member.getX(),
-                        member.getY() + verticalOffset,
-                        member.getZ()
-                );
-                ((EntityMotionSyncInvoker) (Object) member).orbiscraft$markHurt();
-            }
+            // Move the vehicle root once and let each vehicle position its
+            // passengers natively. Never setPos() every passenger independently.
+            root.setPos(root.getX(), root.getY() + verticalOffset, root.getZ());
+            ((EntityMotionSyncInvoker) (Object) root).orbiscraft$markHurt();
+            positionPassengerTree(root);
+            setMovingPassengerTreeTag(root, !clearTags);
+            movedAny = true;
         }
+        return movedAny;
     }
 
     private static ServerLevel findLevel(MinecraftServer server, String dimension) {
