@@ -19,6 +19,7 @@ import dev.silverwall.orbiscraft.block.ShipReplicaController;
 import dev.silverwall.orbiscraft.registry.ModBlocks;
 import dev.silverwall.orbiscraft.registry.ModDimensions;
 import dev.silverwall.orbiscraft.space.SpaceCelestialManager;
+import dev.silverwall.orbiscraft.space.StarSystemSavedData;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -71,6 +72,7 @@ public final class OrbisCraftCommands {
                                         })
                                 )
                                 .then(spaceCommand())
+                                .then(mapCommand())
                                 .then(Commands.literal("ship")
                                         .then(ascentCommand())
                                         .then(Commands.literal("copy")
@@ -377,6 +379,123 @@ public final class OrbisCraftCommands {
         );
     }
 
+
+    /**
+     * Read-only diagnostics for the seed-generated galaxy. The future map GUI
+     * reads the same persistent catalogue directly from StarSystemSavedData.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> mapCommand() {
+        return Commands.literal("map")
+                .executes(context -> showMapSummary(context.getSource()))
+                .then(Commands.literal("systems")
+                        .executes(context -> showMapSystems(context.getSource()))
+                )
+                .then(Commands.literal("system")
+                        .then(Commands.argument("index",
+                                        IntegerArgument.integer(0, StarSystemSavedData.SYSTEM_COUNT - 1))
+                                .executes(context -> showMapSystem(
+                                        context.getSource(),
+                                        IntegerArgument.getInteger(context, "index")
+                                ))
+                        )
+                )
+                .then(Commands.literal("verify")
+                        .executes(context -> {
+                            CommandSourceStack source = context.getSource();
+                            StarSystemSavedData catalogue =
+                                    StarSystemSavedData.initialize(source.getServer());
+                            if (!catalogue.verifyDeterminism()) {
+                                source.sendFailure(Component.literal(
+                                        "Galaxy catalogue verification failed: saved data differs from the seed generator."));
+                                return 0;
+                            }
+                            source.sendSuccess(() -> Component.literal(
+                                    "Galaxy catalogue verified: seed, generator version, systems, planets and moons match."),
+                                    false);
+                            return 1;
+                        })
+                );
+    }
+
+    private static int showMapSummary(CommandSourceStack source) {
+        StarSystemSavedData catalogue = StarSystemSavedData.initialize(source.getServer());
+        source.sendSuccess(() -> Component.literal(String.format(
+                Locale.ROOT,
+                "OrbisCraft galaxy | seed %d | generator v%d | %d systems | %d planets | %d moons",
+                catalogue.worldSeed(),
+                catalogue.generatorVersion(),
+                catalogue.systems().size(),
+                catalogue.planetCount(),
+                catalogue.moonCount()
+        )), false);
+        source.sendSuccess(() -> Component.literal(
+                "Use /orbiscraft map systems, /orbiscraft map system <index>, or /orbiscraft map verify."),
+                false);
+        return catalogue.isGenerated() ? 1 : 0;
+    }
+
+    private static int showMapSystems(CommandSourceStack source) {
+        StarSystemSavedData catalogue = StarSystemSavedData.initialize(source.getServer());
+        source.sendSuccess(() -> Component.literal("Generated star systems:"), false);
+        for (int index = 0; index < catalogue.systems().size(); index++) {
+            final int systemIndex = index;
+            StarSystemSavedData.StarSystem system = catalogue.systems().get(index);
+            source.sendSuccess(() -> Component.literal(String.format(
+                    Locale.ROOT,
+                    "#%02d %s [%s] map=(%d,%d) planets=%d moons=%d",
+                    systemIndex,
+                    system.name(),
+                    system.starClass(),
+                    system.mapX(),
+                    system.mapZ(),
+                    system.planets().size(),
+                    system.moonCount()
+            )), false);
+        }
+        return catalogue.systems().size();
+    }
+
+    private static int showMapSystem(CommandSourceStack source, int index) {
+        StarSystemSavedData catalogue = StarSystemSavedData.initialize(source.getServer());
+        StarSystemSavedData.StarSystem system = catalogue.system(index);
+        if (system == null) {
+            source.sendFailure(Component.literal("Unknown star system index: " + index));
+            return 0;
+        }
+
+        source.sendSuccess(() -> Component.literal(String.format(
+                Locale.ROOT,
+                "%s (%s) | id=%s | map=(%d,%d)",
+                system.name(),
+                system.starClass(),
+                system.id(),
+                system.mapX(),
+                system.mapZ()
+        )), false);
+
+        for (StarSystemSavedData.Planet planet : system.planets()) {
+            source.sendSuccess(() -> Component.literal(String.format(
+                    Locale.ROOT,
+                    "  %s | orbit %d | radius %d | moons %d | id=%s",
+                    planet.name(),
+                    planet.orbitIndex(),
+                    planet.orbitRadius(),
+                    planet.moons().size(),
+                    planet.id()
+            )), false);
+            for (StarSystemSavedData.Moon moon : planet.moons()) {
+                source.sendSuccess(() -> Component.literal(String.format(
+                        Locale.ROOT,
+                        "    - %s | orbit %d | radius %d | id=%s",
+                        moon.name(),
+                        moon.orbitIndex(),
+                        moon.orbitRadius(),
+                        moon.id()
+                )), false);
+            }
+        }
+        return 1;
+    }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> spaceCommand() {
         return Commands.literal("space")
