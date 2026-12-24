@@ -9,9 +9,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * Right-clicking the pilot seat validates the connected spacecraft footprint.
- */
+/** Right-click to sit and open the map; Shift-right-click validates the ship. */
 public final class PilotSeatBlock extends Block {
     public PilotSeatBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -28,8 +26,7 @@ public final class PilotSeatBlock extends Block {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-
-        ShipValidator.validateAndNotify(level, pos, player);
+        PilotSeatController.use(level, pos, player);
         return InteractionResult.CONSUME;
     }
 }

@@ -6,7 +6,9 @@ import dev.silverwall.orbiscraft.block.OxygenatorBlockEntity;
 import dev.silverwall.orbiscraft.block.RoomScanTracker;
 import dev.silverwall.orbiscraft.client.render.ShipReplicaClient;
 import dev.silverwall.orbiscraft.client.ShipTravelClient;
+import dev.silverwall.orbiscraft.client.PilotSeatMapClient;
 import dev.silverwall.orbiscraft.client.SpaceMoveClient;
+import dev.silverwall.orbiscraft.client.SpaceSurvivalClient;
 import dev.silverwall.orbiscraft.client.hud.AirBarHud;
 import dev.silverwall.orbiscraft.client.render.LaunchPlatformBlockEntityRenderer;
 import dev.silverwall.orbiscraft.client.render.LaunchPlatformRenderState;
@@ -39,6 +41,7 @@ public final class OrbisCraftClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath(OrbisCraft.MOD_ID, "air_bar"), AirBarHud::render);
         ShipReplicaClient.register();
         ShipTravelClient.register();
+        PilotSeatMapClient.register();
         SpaceMoveClient.register();
         SpaceSurvivalClient.register();
         OrbisCraft.LOGGER.info("OrbisCraft client initialized.");
