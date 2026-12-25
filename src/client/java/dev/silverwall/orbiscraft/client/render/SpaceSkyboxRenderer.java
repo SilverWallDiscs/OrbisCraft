@@ -26,6 +26,7 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -291,6 +292,7 @@ public final class SpaceSkyboxRenderer {
         if (!manual) {
             renderSimulation(renderPass, skyModelView, course, time, opacity,
                     travelActive, travelProgress);
+            renderStreaks(renderPass, skyModelViewStack, course, time, opacity);
             return true;
         }
         for (int body = 0; body < CELESTIAL_BODY_COUNT; body++) {
@@ -312,6 +314,43 @@ public final class SpaceSkyboxRenderer {
         }
 
         return true;
+    }
+
+    /** Polvo que pasa de delante hacia atrás mientras la nave avanza (frente = -Z). */
+    private static void renderStreaks(
+            RenderPass renderPass,
+            Matrix4fc view,
+            OrbitalModel.Course course,
+            double time,
+            float opacity
+    ) {
+        float strength = (float) OrbitalModel.thrust(course, time) * opacity;
+        if (strength <= 0.01F) {
+            return;
+        }
+        TextureHandle texture = SIM_TEXTURES[OrbitalModel.Body.LUNA.ordinal()];
+        renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
+        for (int i = 0; i < 70; i++) {
+            double turn = i * 2.399963; // ángulo áureo: reparte sin agruparse
+            double phase = (time * 0.025 + i * 0.618034) % 1.0;
+            double theta = Math.toRadians(4 + 140 * phase * phase);
+            float cos = (float) Math.cos(turn);
+            float sin = (float) Math.sin(turn);
+            float st = (float) Math.sin(theta);
+            float ct = (float) Math.cos(theta);
+            float length = (float) (0.3 + 5.0 * phase) * strength;
+            // Columnas: ancho, largo (alejándose del frente) y dirección.
+            Matrix4f model = new Matrix4f(view).mul(new Matrix4f(
+                    -sin, cos, 0, 0,
+                    ct * cos, ct * sin, st, 0,
+                    st * cos, st * sin, -ct, 0,
+                    0, 0, 0, 1)).scale(0.22F, length, 1.0F);
+            float alpha = strength * (float) Math.min(1.0, 4 * phase * (1 - phase));
+            renderPass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms()
+                    .writeTransform(model, new Vector4f(1.5F, 1.7F, 2.0F, alpha),
+                            ZERO, IDENTITY_TEXTURE));
+            renderPass.drawIndexed(INDICES_PER_QUAD, 1, SIM_QUAD * INDICES_PER_QUAD, 0, 0);
+        }
     }
 
     private static boolean manualSky() {

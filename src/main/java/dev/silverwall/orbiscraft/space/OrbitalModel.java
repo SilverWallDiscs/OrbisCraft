@@ -127,46 +127,119 @@ public final class OrbitalModel {
         return new Frame(forward.cross(up), up, forward);
     }
 
+    // Fases del viaje: apuntar (0 - TURN), avanzar (TURN - ARRIVE), entrar en órbita (ARRIVE - 1).
+    private static final double TURN = 0.2;
+    private static final double ARRIVE = 0.75;
+
+    private static Vec centre(Place place, double time) {
+        return place.body() == null ? position(place, time) : position(place.body(), time);
+    }
+
+    /** Punto recto delante del destino donde termina el avance. */
+    private static Vec approach(Course course, double time) {
+        Vec target = centre(course.to(), time);
+        if (course.to().body() == null) return target;
+        Vec in = target.sub(position(course.from(), time)).normalize();
+        return target.sub(in.mul(course.to().body().radius * 2.2));
+    }
+
     public static Vec shipPosition(Course course, double time) {
         if (!course.travelling(time)) return position(course.to(), time);
-        double s = smooth(course.progress(time));
-        Body a = course.from().body();
-        Body b = course.to().body();
-        // Dentro de un mismo sistema (p. ej. Tierra-Luna) se rodea al planeta; si no, al Sol.
-        Body centre = a != null && b != null && a.root() == b.root() ? a.root() : Body.SUN;
+        double s = course.progress(time);
+        Vec from = position(course.from(), time);
+        if (s <= TURN) return from;
+        Vec near = approach(course, time);
+        Vec end = position(course.to(), time);
+        if (s < ARRIVE) {
+            double f = smooth((s - TURN) / (ARRIVE - TURN));
+            return avoid(from.add(near.sub(from).mul(f)), from, end, course.to().body(), time);
+        }
+        if (course.to().body() == null) return avoid(near, from, end, null, time);
+        // Del punto de llegada a la órbita, rodeando el cuerpo sin atravesarlo.
+        double u = smooth((s - ARRIVE) / (1 - ARRIVE));
+        Vec target = centre(course.to(), time);
+        Vec a = near.sub(target);
+        Vec b = end.sub(target);
+        double arrival = course.start() + course.duration() * ARRIVE;
+        Vec a0 = approach(course, arrival).sub(centre(course.to(), arrival));
+        Vec b0 = position(course.to(), arrival).sub(centre(course.to(), arrival));
+        double turn0 = wrap(angle(b0) - angle(a0));
+        double turn = turn0 + wrap(angle(b) - angle(a) - turn0);
+        double theta = angle(a) + turn * u;
+        double r = a.length() + (b.length() - a.length()) * u;
+        Vec p = target.add(new Vec(Math.cos(theta) * r, 0, Math.sin(theta) * r));
+        return avoid(p, from, end, course.to().body(), time);
+    }
 
-        Vec fromNow = position(course.from(), time).sub(position(centre, time));
-        Vec toNow = position(course.to(), time).sub(position(centre, time));
-        Vec fromStart = position(course.from(), course.start()).sub(position(centre, course.start()));
-        Vec toStart = position(course.to(), course.start()).sub(position(centre, course.start()));
-
-        double startTurn = wrap(angle(toStart) - angle(fromStart));
-        // Se desenrolla respecto a la salida para que no haya saltos a mitad de viaje.
-        double turn = startTurn + wrap(angle(toNow) - angle(fromNow) - startTurn);
-        double theta = angle(fromNow) + turn * s;
-        double r = fromNow.length() + (toNow.length() - fromNow.length()) * s;
-        Vec p = position(centre, time).add(new Vec(Math.cos(theta) * r, 0, Math.sin(theta) * r));
-
-        // Si un cuerpo está en medio, la nave pasa por encima con un arco suave.
+    /** Si un cuerpo (que no sea el destino) está en medio, la nave pasa por encima. */
+    private static Vec avoid(Vec p, Vec from, Vec end, Body destination, double time) {
         double lift = 0;
         for (Body body : Body.values()) {
+            if (body == destination) continue;
             Vec offset = p.sub(position(body, time));
             double reach = body.radius * 2.2;
             double k = 1 - (offset.x() * offset.x() + offset.z() * offset.z()) / (reach * reach);
-            if (k > 0) lift = Math.max(lift, body.radius * 1.25 * k * k);
+            if (k <= 0) continue;
+            // Vale cero al salir y al llegar, para enlazar con las órbitas.
+            double edge = body.radius * 0.3;
+            double window = Math.min(1, p.sub(from).length() / edge)
+                    * Math.min(1, p.sub(end).length() / edge);
+            lift = Math.max(lift, body.radius * 1.25 * k * k * window);
         }
-        // Vale cero al salir y al llegar, para enlazar con la órbita.
-        double window = Math.min(1.0, 16 * s * (1 - s));
-        return p.add(new Vec(0, lift * window, 0));
+        return p.add(new Vec(0, lift, 0));
+    }
+
+    /** Morro (frente del asiento) hacia el destino, a nivel con la eclíptica. */
+    private static Frame aim(Vec forward) {
+        Vec f = forward.normalize();
+        Vec up = new Vec(0, 1, 0).sub(f.mul(f.y())).normalize();
+        return new Frame(f.cross(up), up, f);
     }
 
     public static Frame shipFrame(Course course, double time) {
         if (!course.travelling(time)) return frame(course.to(), time);
-        double s = smooth(course.progress(time));
-        double[] from0 = quaternion(frame(course.from(), course.start()));
-        double[] to0 = quaternion(frame(course.to(), course.start()));
-        double[] from = sameSide(quaternion(frame(course.from(), time)), from0);
-        double[] to = sameSide(quaternion(frame(course.to(), time)), to0);
+        double s = course.progress(time);
+        double begin = course.start();
+        Frame heading = aim(centre(course.to(), time).sub(position(course.from(), time)));
+        if (s < TURN) {
+            return blend(frame(course.from(), time), heading,
+                    frame(course.from(), begin),
+                    aim(centre(course.to(), begin).sub(position(course.from(), begin))),
+                    smooth(s / TURN));
+        }
+        if (s < ARRIVE) {
+            // Se mira desde la posición real para que el destino quede siempre delante.
+            Vec ahead = centre(course.to(), time).sub(shipPosition(course, time));
+            if (course.to().body() != null || ahead.length() > 3) {
+                double f = (s - TURN) / (ARRIVE - TURN);
+                // En los extremos coincide con el rumbo recto.
+                Vec direction = heading.forward();
+                Vec tracked = ahead.normalize();
+                double w = smooth(Math.min(1, 5 * Math.min(f, 1 - f)));
+                return aim(direction.mul(1 - w).add(tracked.mul(w)));
+            }
+            return heading;
+        }
+        double arrival = begin + course.duration() * ARRIVE;
+        Frame in = aim(centre(course.to(), time).sub(position(course.from(), time)));
+        Frame in0 = aim(centre(course.to(), arrival).sub(position(course.from(), arrival)));
+        return blend(in, frame(course.to(), time), in0, frame(course.to(), arrival),
+                smooth((s - ARRIVE) / (1 - ARRIVE)));
+    }
+
+    /** Intensidad del avance (0 quieto, 1 a toda velocidad). */
+    public static double thrust(Course course, double time) {
+        if (!course.travelling(time)) return 0;
+        double f = (course.progress(time) - TURN) / (ARRIVE - TURN);
+        return f <= 0 || f >= 1 ? 0 : Math.min(1, 6 * f * (1 - f));
+    }
+
+    /** Giro suave entre dos orientaciones; a0/b0 fijan el sentido para que no cambie a mitad. */
+    private static Frame blend(Frame a, Frame b, Frame a0, Frame b0, double s) {
+        double[] from0 = quaternion(a0);
+        double[] to0 = quaternion(b0);
+        double[] from = sameSide(quaternion(a), from0);
+        double[] to = sameSide(quaternion(b), to0);
         if (dot(from0, to0) < 0) to = negate(to);
 
         double d = Math.max(-1.0, Math.min(1.0, dot(from, to)));
@@ -196,7 +269,7 @@ public final class OrbitalModel {
     /** Duración del viaje: de 10 a 60 segundos según la distancia. */
     public static long travelTicks(Place from, Place to, long time) {
         double distance = position(to, time).sub(position(from, time)).length();
-        return Math.round(Math.max(200, Math.min(1200, 200 + distance * 3.5)));
+        return Math.round(Math.max(260, Math.min(1200, 260 + distance * 3.5)));
     }
 
     private static double[] quaternion(Frame f) {
