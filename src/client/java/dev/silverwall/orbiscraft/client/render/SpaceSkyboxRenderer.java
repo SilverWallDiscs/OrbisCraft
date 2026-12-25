@@ -240,8 +240,8 @@ public final class SpaceSkyboxRenderer {
         double time = client.level == null ? 0.0 : client.level.getGameTime()
                 + client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         OrbitalModel.Course course = ShipCourseClient.course(client);
-        Matrix4f skyModelView = new Matrix4f(skyModelViewStack).rotate(manual
-                ? skyRotation()
+        Matrix4f skyModelView = new Matrix4f(skyModelViewStack).mul(manual
+                ? new Matrix4f().rotation(skyRotation())
                 : shipRotation(OrbitalModel.shipFrame(course, time)));
 
         if (!renderLogWritten) {
