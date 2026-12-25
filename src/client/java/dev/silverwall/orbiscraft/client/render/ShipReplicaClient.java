@@ -28,6 +28,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
@@ -74,6 +75,7 @@ public final class ShipReplicaClient {
             if (client.player != null && client.level != null && !client.isPaused()) {
                 ShipCollisionManager.advanceClientClock(client.level);
                 ShipPlayerCollider.tick(client.player, client.level, ACTIVE.payload());
+                ShipEntityCarrier.tick(client.player, client.level, ACTIVE.payload());
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(ShipReplicaPayload.TYPE, (payload, context) ->
@@ -90,6 +92,7 @@ public final class ShipReplicaClient {
         ACTIVE = next;
         ShipCollisionManager.setClientPayload(next.payload());
         ShipPlayerCollider.reset();
+        ShipEntityCarrier.reset();
         refreshSourceSections(minecraft, previous, next);
     }
 
@@ -147,7 +150,9 @@ public final class ShipReplicaClient {
 
     public static boolean shouldHideSourceEntity(Entity entity) {
         ReplicaIndex index = ACTIVE;
-        return isAscentInCurrentDimension(index) && index.entityIds().contains(entity.getUUID());
+        return entity instanceof BlockAttachedEntity
+                && isAscentInCurrentDimension(index)
+                && index.entityIds().contains(entity.getUUID());
     }
 
     private static boolean isAscentInCurrentDimension(ReplicaIndex index) {
@@ -222,13 +227,23 @@ public final class ShipReplicaClient {
                 continue;
             }
 
+            // Grass, leaves, etc. are grayscale textures tinted by their biome.
+            var tintSources = minecraft.getBlockColors().getTintSources(block.state());
+            BlockPos tintPos = replica.anchor().offset(block.relativePos());
+            int[] tints = new int[Math.max(1, tintSources.size())];
+            tints[0] = -1;
+            for (int layer = 0; layer < tintSources.size(); layer++) {
+                tints[layer] = 0xFF000000
+                        | tintSources.get(layer).colorInWorld(block.state(), level, tintPos);
+            }
+
             poseStack.pushPose();
             poseStack.translate(
                     block.relativePos().getX(),
                     block.relativePos().getY(),
                     block.relativePos().getZ()
             );
-            submitBlockModelByMaterialLayer(poseStack, collector, parts);
+            submitBlockModelByMaterialLayer(poseStack, collector, parts, tints);
             poseStack.popPose();
         }
 
@@ -268,24 +283,18 @@ public final class ShipReplicaClient {
             poseStack.popPose();
         }
 
-        // Render tracked ship entities as visual ghosts. The real instances stay in the source world.
+        // Item frames and paintings stay at the source; draw them riding with the ship.
         var entityDispatcher = minecraft.getEntityRenderDispatcher();
         for (UUID entityId : replica.entities()) {
             Entity sourceEntity = level.getEntity(entityId);
-            if (sourceEntity == null || sourceEntity.isRemoved()) {
+            if (!(sourceEntity instanceof BlockAttachedEntity) || sourceEntity.isRemoved()) {
                 continue;
             }
-
-            var renderState = entityDispatcher.extractEntity(sourceEntity, 0.0F);
-            double carriedLift = ShipCollisionManager.isInMovingPlayerPassengerTree(sourceEntity)
-                    ? replicaLift
-                    : 0.0;
-            double entityLocalY = sourceEntity.getY() - anchor.getY() - carriedLift;
             entityDispatcher.submit(
-                    renderState,
+                    entityDispatcher.extractEntity(sourceEntity, 0.0F),
                     camera,
                     sourceEntity.getX() - anchor.getX(),
-                    entityLocalY,
+                    sourceEntity.getY() - anchor.getY(),
                     sourceEntity.getZ() - anchor.getZ(),
                     poseStack,
                     collector
@@ -303,7 +312,8 @@ public final class ShipReplicaClient {
     private static void submitBlockModelByMaterialLayer(
             PoseStack poseStack,
             SubmitNodeCollector collector,
-            List<BlockStateModelPart> parts
+            List<BlockStateModelPart> parts,
+            int[] tints
     ) {
         for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
             List<BlockStateModelPart> layerParts = new ArrayList<>();
@@ -321,15 +331,15 @@ public final class ShipReplicaClient {
             switch (layer) {
                 case SOLID -> collector.submitBlockModel(
                         poseStack, RenderTypes.solidMovingBlock(), layerParts,
-                        new int[] {-1}, 0x00F000F0, 0, 0
+                        tints, 0x00F000F0, 0, 0
                 );
                 case CUTOUT -> collector.submitBlockModel(
                         poseStack, RenderTypes.cutoutMovingBlock(), layerParts,
-                        new int[] {-1}, 0x00F000F0, 0, 0
+                        tints, 0x00F000F0, 0, 0
                 );
                 case TRANSLUCENT -> collector.submitBlockModel(
                         poseStack, RenderTypes.translucentMovingBlock(), layerParts,
-                        new int[] {-1}, 0x00F000F0, 0, 0
+                        tints, 0x00F000F0, 0, 0
                 );
             }
         }

@@ -1,0 +1,396 @@
+diff --git a/src/client/java/dev/silverwall/orbiscraft/client/render/ShipEntityCarrier.java b/src/client/java/dev/silverwall/orbiscraft/client/render/ShipEntityCarrier.java
+index 109a649..423c521 100644
+--- a/src/client/java/dev/silverwall/orbiscraft/client/render/ShipEntityCarrier.java
++++ b/src/client/java/dev/silverwall/orbiscraft/client/render/ShipEntityCarrier.java
+@@ -10,6 +10,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.client.player.LocalPlayer;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntityTypes;
++import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+ import net.minecraft.world.entity.player.Player;
+ 
+ /**
+@@ -41,7 +42,8 @@ final class ShipEntityCarrier {
+         previousLift = lift;
+ 
+         for (Entity entity : level.entitiesForRendering()) {
+-            if (entity instanceof Player || entity.getVehicle() != null) {
++            if (entity instanceof Player || entity instanceof BlockAttachedEntity
++                    || entity.getVehicle() != null) {
+                 continue;
+             }
+             boolean riddenByMe = entity == player.getRootVehicle();
+diff --git a/src/client/java/dev/silverwall/orbiscraft/client/render/ShipReplicaClient.java b/src/client/java/dev/silverwall/orbiscraft/client/render/ShipReplicaClient.java
+index b5c632f..8ccfb5d 100644
+--- a/src/client/java/dev/silverwall/orbiscraft/client/render/ShipReplicaClient.java
++++ b/src/client/java/dev/silverwall/orbiscraft/client/render/ShipReplicaClient.java
+@@ -27,6 +27,8 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
+ import net.minecraft.client.renderer.state.level.CameraRenderState;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.util.RandomSource;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ 
+ /**
+@@ -146,6 +148,13 @@ public final class ShipReplicaClient {
+                 && shouldHideSourceBlock(blockEntity.getBlockPos());
+     }
+ 
++    public static boolean shouldHideSourceEntity(Entity entity) {
++        ReplicaIndex index = ACTIVE;
++        return entity instanceof BlockAttachedEntity
++                && isAscentInCurrentDimension(index)
++                && index.entityIds().contains(entity.getUUID());
++    }
++
+     private static boolean isAscentInCurrentDimension(ReplicaIndex index) {
+         ShipReplicaPayload payload = index.payload();
+         if (payload == null || !payload.ascentActive()) {
+@@ -218,13 +227,23 @@ public final class ShipReplicaClient {
+                 continue;
+             }
+ 
++            // Grass, leaves, etc. are grayscale textures tinted by their biome.
++            var tintSources = minecraft.getBlockColors().getTintSources(block.state());
++            BlockPos tintPos = replica.anchor().offset(block.relativePos());
++            int[] tints = new int[Math.max(1, tintSources.size())];
++            tints[0] = -1;
++            for (int layer = 0; layer < tintSources.size(); layer++) {
++                tints[layer] = 0xFF000000
++                        | tintSources.get(layer).colorInWorld(block.state(), level, tintPos);
++            }
++
+             poseStack.pushPose();
+             poseStack.translate(
+                     block.relativePos().getX(),
+                     block.relativePos().getY(),
+                     block.relativePos().getZ()
+             );
+-            submitBlockModelByMaterialLayer(poseStack, collector, parts);
++            submitBlockModelByMaterialLayer(poseStack, collector, parts, tints);
+             poseStack.popPose();
+         }
+ 
+@@ -264,6 +283,24 @@ public final class ShipReplicaClient {
+             poseStack.popPose();
+         }
+ 
++        // Item frames and paintings stay at the source; draw them riding with the ship.
++        var entityDispatcher = minecraft.getEntityRenderDispatcher();
++        for (UUID entityId : replica.entities()) {
++            Entity sourceEntity = level.getEntity(entityId);
++            if (!(sourceEntity instanceof BlockAttachedEntity) || sourceEntity.isRemoved()) {
++                continue;
++            }
++            entityDispatcher.submit(
++                    entityDispatcher.extractEntity(sourceEntity, 0.0F),
++                    camera,
++                    sourceEntity.getX() - anchor.getX(),
++                    sourceEntity.getY() - anchor.getY(),
++                    sourceEntity.getZ() - anchor.getZ(),
++                    poseStack,
++                    collector
++            );
++        }
++
+         poseStack.popPose();
+     }
+ 
+@@ -275,7 +312,8 @@ public final class ShipReplicaClient {
+     private static void submitBlockModelByMaterialLayer(
+             PoseStack poseStack,
+             SubmitNodeCollector collector,
+-            List<BlockStateModelPart> parts
++            List<BlockStateModelPart> parts,
++            int[] tints
+     ) {
+         for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+             List<BlockStateModelPart> layerParts = new ArrayList<>();
+@@ -293,15 +331,15 @@ public final class ShipReplicaClient {
+             switch (layer) {
+                 case SOLID -> collector.submitBlockModel(
+                         poseStack, RenderTypes.solidMovingBlock(), layerParts,
+-                        new int[] {-1}, 0x00F000F0, 0, 0
++                        tints, 0x00F000F0, 0, 0
+                 );
+                 case CUTOUT -> collector.submitBlockModel(
+                         poseStack, RenderTypes.cutoutMovingBlock(), layerParts,
+-                        new int[] {-1}, 0x00F000F0, 0, 0
++                        tints, 0x00F000F0, 0, 0
+                 );
+                 case TRANSLUCENT -> collector.submitBlockModel(
+                         poseStack, RenderTypes.translucentMovingBlock(), layerParts,
+-                        new int[] {-1}, 0x00F000F0, 0, 0
++                        tints, 0x00F000F0, 0, 0
+                 );
+             }
+         }
+diff --git a/src/client/java/dev/silverwall/orbiscraft/client/render/SpaceSkyboxRenderer.java b/src/client/java/dev/silverwall/orbiscraft/client/render/SpaceSkyboxRenderer.java
+index acfd0dc..3aa9181 100644
+--- a/src/client/java/dev/silverwall/orbiscraft/client/render/SpaceSkyboxRenderer.java
++++ b/src/client/java/dev/silverwall/orbiscraft/client/render/SpaceSkyboxRenderer.java
+@@ -218,7 +218,8 @@ public final class SpaceSkyboxRenderer {
+         }
+ 
+         String missing = describeMissingResources();
+-        Matrix4f skyModelView = new Matrix4f(skyModelViewStack);
++        // Applied to the base matrix, so the planets follow the stars.
++        Matrix4f skyModelView = new Matrix4f(skyModelViewStack).rotate(skyRotation());
+ 
+         if (!renderLogWritten) {
+             renderLogWritten = true;
+@@ -285,6 +286,20 @@ public final class SpaceSkyboxRenderer {
+         return true;
+     }
+ 
++    /** Server-controlled rotation of the whole sky, used to simulate the ship turning. */
++    private static Quaternionf skyRotation() {
++        float partialTick = Minecraft.getInstance().getDeltaTracker()
++                .getGameTimeDeltaPartialTick(false);
++        SpaceMoveClient.Pose pose = SpaceMoveClient.pose("skybox", partialTick);
++        if (pose == null) {
++            return new Quaternionf();
++        }
++        return new Quaternionf()
++                .rotateY((float) Math.toRadians(-pose.yaw()))
++                .rotateX((float) Math.toRadians(pose.pitch()))
++                .rotateZ((float) Math.toRadians(pose.spin()));
++    }
++
+     /**
+      * Applies the live server-controlled pose to a celestial billboard. During
+      * travel, only Earth's size is animated from 200 to its orbital default;
+diff --git a/src/client/java/dev/silverwall/orbiscraft/mixin/ShipLevelExtractorMixin.java b/src/client/java/dev/silverwall/orbiscraft/mixin/ShipLevelExtractorMixin.java
+index 7a9131c..5a7dc64 100644
+--- a/src/client/java/dev/silverwall/orbiscraft/mixin/ShipLevelExtractorMixin.java
++++ b/src/client/java/dev/silverwall/orbiscraft/mixin/ShipLevelExtractorMixin.java
+@@ -6,6 +6,10 @@ import dev.silverwall.orbiscraft.client.render.ShipReplicaClient;
+ import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+ import net.minecraft.client.renderer.extract.LevelExtractor;
++import net.minecraft.client.renderer.culling.Frustum;
++import net.minecraft.world.entity.Entity;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -17,6 +21,22 @@ import org.spongepowered.asm.mixin.injection.At;
+  */
+ @Mixin(LevelExtractor.class)
+ public abstract class ShipLevelExtractorMixin {
++    @Inject(method = "isEntityVisible", at = @At("HEAD"), cancellable = true)
++    private void orbiscraft$hideSourceHangingEntities(
++            Entity entity,
++            Frustum frustum,
++            double cameraX,
++            double cameraY,
++            double cameraZ,
++            float partialTicks,
++            long chunkFadeDuration,
++            CallbackInfoReturnable<Boolean> callback
++    ) {
++        if (ShipReplicaClient.shouldHideSourceEntity(entity)) {
++            callback.setReturnValue(false);
++        }
++    }
++
+     @WrapOperation(
+             method = "extractVisibleBlockEntities",
+             at = @At(
+diff --git a/src/main/java/dev/silverwall/orbiscraft/block/ShipCollisionManager.java b/src/main/java/dev/silverwall/orbiscraft/block/ShipCollisionManager.java
+index cf13e6b..d9d6582 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/block/ShipCollisionManager.java
++++ b/src/main/java/dev/silverwall/orbiscraft/block/ShipCollisionManager.java
+@@ -17,6 +17,7 @@ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+ import net.minecraft.world.entity.item.ItemEntity;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.level.BlockGetter;
+@@ -443,7 +444,10 @@ public final class ShipCollisionManager {
+         if (Math.abs(liftDelta) > MIN_LIFT_DELTA) {
+             for (UUID entityId : captured) {
+                 Entity root = level.getEntity(entityId);
++                // Item frames and paintings snap to the block grid when moved and
++                // then break; they stay at the source and are drawn in the replica.
+                 if (root == null || root.isRemoved() || root.getVehicle() != null
++                        || root instanceof BlockAttachedEntity
+                         || !isOverShip(payload, root)) {
+                     continue;
+                 }
+@@ -623,7 +627,8 @@ public final class ShipCollisionManager {
+         boolean movedAny = false;
+         for (UUID id : entityIds) {
+             Entity root = level.getEntity(id);
+-            if (root == null || root.isRemoved() || root.getVehicle() != null) {
++            if (root == null || root.isRemoved() || root.getVehicle() != null
++                    || root instanceof BlockAttachedEntity) {
+                 continue;
+             }
+ 
+diff --git a/src/main/java/dev/silverwall/orbiscraft/command/OrbisCraftCommands.java b/src/main/java/dev/silverwall/orbiscraft/command/OrbisCraftCommands.java
+index 0ee9cf4..7204b92 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/command/OrbisCraftCommands.java
++++ b/src/main/java/dev/silverwall/orbiscraft/command/OrbisCraftCommands.java
+@@ -530,12 +530,16 @@ public final class OrbisCraftCommands {
+                         .then(spaceBodyCommand(SpaceCelestialManager.Body.EARTH))
+                         .then(spaceBodyCommand(SpaceCelestialManager.Body.MOON))
+                         .then(spaceBodyCommand(SpaceCelestialManager.Body.SUN))
++                        .then(spaceBodyCommand(SpaceCelestialManager.Body.SKYBOX)
++                                .then(skyboxAimCommand(SpaceCelestialManager.Body.MOON))
++                                .then(skyboxAimCommand(SpaceCelestialManager.Body.EARTH))
++                                .then(skyboxAimCommand(SpaceCelestialManager.Body.SUN)))
+                 );
+     }
+ 
+     /**
+      * Minecraft 26.4 requires serializable native command arguments. The body
+-     * is therefore a literal node (earth/moon/sun), not a Brigadier string argument.
++     * is therefore a literal node (earth/moon/sun/skybox), not a Brigadier string argument.
+      */
+     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> spaceBodyCommand(
+             SpaceCelestialManager.Body body
+@@ -609,6 +613,13 @@ public final class OrbisCraftCommands {
+                                         return 0;
+                                     }
+                                     var look = player.getLookAngle();
++                                    // Planets are placed relative to the sky, so undo its rotation.
++                                    if (body != SpaceCelestialManager.Body.SKYBOX) {
++                                        var local = SpaceCelestialManager.toSkyLocal(
++                                                currentSpacePose(source, SpaceCelestialManager.Body.SKYBOX),
++                                                (float) look.x, (float) look.y, (float) look.z);
++                                        look = new net.minecraft.world.phys.Vec3(local.x, local.y, local.z);
++                                    }
+                                     float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
+                                     float pitch = (float) Math.toDegrees(Math.asin(
+                                             -Math.max(-1.0D, Math.min(1.0D, look.y))));
+@@ -648,6 +659,46 @@ public final class OrbisCraftCommands {
+                 );
+     }
+ 
++    /** "skybox <body> here": turns the whole sky until that body is where the player looks. */
++    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> skyboxAimCommand(
++            SpaceCelestialManager.Body body
++    ) {
++        return Commands.literal(body.id())
++                .then(Commands.literal("here")
++                        .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
++                                .executes(context -> {
++                                    CommandSourceStack source = context.getSource();
++                                    if (!(source.getEntity() instanceof ServerPlayer player)) {
++                                        source.sendFailure(Component.literal(
++                                                "Este comando necesita que lo ejecute un jugador."));
++                                        return 0;
++                                    }
++                                    var look = player.getLookAngle();
++                                    SpaceCelestialManager.Pose sky = currentSpacePose(
++                                            source, SpaceCelestialManager.Body.SKYBOX);
++                                    SpaceCelestialManager.Pose pose = currentSpacePose(source, body);
++                                    SpaceCelestialManager.Pose target = SpaceCelestialManager.aimSky(
++                                            sky, pose,
++                                            (float) look.x, (float) look.y, (float) look.z);
++                                    int result = applySpaceMove(source, SpaceCelestialManager.Body.SKYBOX,
++                                            target, IntegerArgument.getInteger(context, "durationTicks"));
++                                    if (result > 0) {
++                                        source.sendSuccess(() -> Component.literal(String.format(
++                                                Locale.ROOT,
++                                                "%s quedará donde miras: yaw %.2f°, pitch %.2f°, size %.2f.",
++                                                body.id(),
++                                                Math.toDegrees(Math.atan2(-look.x, look.z)),
++                                                Math.toDegrees(Math.asin(
++                                                        -Math.max(-1.0D, Math.min(1.0D, look.y)))),
++                                                pose.size()
++                                        )), false);
++                                    }
++                                    return result;
++                                })
++                        )
++                );
++    }
++
+     private static SpaceCelestialManager.Pose currentSpacePose(
+             CommandSourceStack source,
+             SpaceCelestialManager.Body body
+diff --git a/src/main/java/dev/silverwall/orbiscraft/space/SpaceCelestialManager.java b/src/main/java/dev/silverwall/orbiscraft/space/SpaceCelestialManager.java
+index b69567e..8e3c6a5 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/space/SpaceCelestialManager.java
++++ b/src/main/java/dev/silverwall/orbiscraft/space/SpaceCelestialManager.java
+@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerPlayer;
++import org.joml.Quaternionf;
++import org.joml.Vector3f;
+ 
+ import java.util.EnumMap;
+ import java.util.Locale;
+@@ -114,6 +116,54 @@ public final class SpaceCelestialManager {
+         }
+     }
+ 
++    /**
++     * Returns the sky rotation (yaw, pitch, roll as spin) that carries a body
++     * from where it is now to the given look direction, by the shortest turn.
++     * The order matches the client renderer: Y(-yaw) * X(pitch) * Z(roll).
++     */
++    public static Pose aimSky(Pose sky, Pose body, float lookX, float lookY, float lookZ) {
++        Quaternionf current = rotation(sky);
++        float bodyYaw = (float) Math.toRadians(body.yaw());
++        float bodyPitch = (float) Math.toRadians(body.pitch());
++        Vector3f from = current.transform(new Vector3f(
++                (float) (-Math.sin(bodyYaw) * Math.cos(bodyPitch)),
++                (float) -Math.sin(bodyPitch),
++                (float) (Math.cos(bodyYaw) * Math.cos(bodyPitch))));
++        Quaternionf turned = new Quaternionf()
++                .rotationTo(from, new Vector3f(lookX, lookY, lookZ).normalize())
++                .mul(current);
++
++        Vector3f right = turned.transform(new Vector3f(1.0F, 0.0F, 0.0F));
++        Vector3f up = turned.transform(new Vector3f(0.0F, 1.0F, 0.0F));
++        Vector3f forward = turned.transform(new Vector3f(0.0F, 0.0F, 1.0F));
++        double pitch = Math.asin(Math.max(-1.0, Math.min(1.0, -forward.y)));
++        double yaw;
++        double roll;
++        if (Math.hypot(right.y, up.y) < 1.0E-4) {
++            // Looking straight up or down: keep roll at zero.
++            roll = 0.0;
++            yaw = Math.atan2(right.z, right.x);
++        } else {
++            roll = Math.atan2(right.y, up.y);
++            yaw = Math.atan2(-forward.x, forward.z);
++        }
++        // Stay close to the current roll so the transition does not unwind old spins.
++        float targetRoll = sky.spin() + normalizeYaw((float) Math.toDegrees(roll) - sky.spin());
++        return new Pose((float) Math.toDegrees(yaw), (float) Math.toDegrees(pitch), sky.size(), targetRoll);
++    }
++
++    private static Quaternionf rotation(Pose sky) {
++        return new Quaternionf()
++                .rotateY((float) Math.toRadians(-sky.yaw()))
++                .rotateX((float) Math.toRadians(sky.pitch()))
++                .rotateZ((float) Math.toRadians(sky.spin()));
++    }
++
++    /** Converts a world look direction into the coordinates of the rotated sky. */
++    public static Vector3f toSkyLocal(Pose sky, float x, float y, float z) {
++        return rotation(sky).conjugate().transform(new Vector3f(x, y, z));
++    }
++
+     public static float normalizeYaw(float yaw) {
+         float normalized = yaw % 360.0F;
+         if (normalized > 180.0F) {
+@@ -139,7 +189,9 @@ public final class SpaceCelestialManager {
+     public enum Body {
+         SUN("sun", new Pose(22.48F, -18.77F, 4.80F, 0.00F)),
+         EARTH("earth", new Pose(0.00F, 90.00F, 140.00F, -87.00F)),
+-        MOON("moon", new Pose(-38.40F, -11.55F, 12.00F, 0.00F));
++        MOON("moon", new Pose(-38.40F, -11.55F, 12.00F, 0.00F)),
++        // Rotates the stars and every planet together; spin is the roll, size is unused.
++        SKYBOX("skybox", new Pose(0.00F, 0.00F, 1.00F, 0.00F));
+ 
+         private final String id;
+         private final Pose defaultPose;

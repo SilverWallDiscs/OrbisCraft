@@ -218,7 +218,8 @@ public final class SpaceSkyboxRenderer {
         }
 
         String missing = describeMissingResources();
-        Matrix4f skyModelView = new Matrix4f(skyModelViewStack);
+        // Applied to the base matrix, so the planets follow the stars.
+        Matrix4f skyModelView = new Matrix4f(skyModelViewStack).rotate(skyRotation());
 
         if (!renderLogWritten) {
             renderLogWritten = true;
@@ -283,6 +284,20 @@ public final class SpaceSkyboxRenderer {
         }
 
         return true;
+    }
+
+    /** Server-controlled rotation of the whole sky, used to simulate the ship turning. */
+    private static Quaternionf skyRotation() {
+        float partialTick = Minecraft.getInstance().getDeltaTracker()
+                .getGameTimeDeltaPartialTick(false);
+        SpaceMoveClient.Pose pose = SpaceMoveClient.pose("skybox", partialTick);
+        if (pose == null) {
+            return new Quaternionf();
+        }
+        return new Quaternionf()
+                .rotateY((float) Math.toRadians(-pose.yaw()))
+                .rotateX((float) Math.toRadians(pose.pitch()))
+                .rotateZ((float) Math.toRadians(pose.spin()));
     }
 
     /**

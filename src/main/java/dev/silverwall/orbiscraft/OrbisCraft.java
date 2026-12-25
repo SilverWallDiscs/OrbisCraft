@@ -21,6 +21,7 @@ import dev.silverwall.orbiscraft.registry.ModSounds;
 import dev.silverwall.orbiscraft.survival.PlayerAirSystem;
 import dev.silverwall.orbiscraft.space.SpaceCelestialManager;
 import dev.silverwall.orbiscraft.space.SpaceFallSafety;
+import dev.silverwall.orbiscraft.space.SpaceFreezer;
 import dev.silverwall.orbiscraft.space.StarSystemSavedData;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -57,6 +58,7 @@ public final class OrbisCraft implements ModInitializer {
         ShipReplicaController.register();
         ShipTravelSavedData.register();
         PlayerAirSystem.register();
+        SpaceFreezer.register();
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) ->
                 RoomScanTracker.onChunkLoaded(world, chunk));
         LOGGER.info("OrbisCraft {} initialized for Minecraft 26.4.", VERSION);

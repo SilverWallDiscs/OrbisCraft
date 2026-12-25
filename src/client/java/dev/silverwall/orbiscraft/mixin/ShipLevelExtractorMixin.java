@@ -5,24 +5,24 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.silverwall.orbiscraft.client.render.ShipReplicaClient;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.extract.LevelExtractor;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.entity.Entity;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Hides the source ship's tracked entities and block-entity render states while
+ * Hides the source ship's block-entity render states while
  * their visual copies move together in the ascent replica.
  */
 @Mixin(LevelExtractor.class)
 public abstract class ShipLevelExtractorMixin {
     @Inject(method = "isEntityVisible", at = @At("HEAD"), cancellable = true)
-    private void orbiscraft$hideSourceShipEntities(
+    private void orbiscraft$hideSourceHangingEntities(
             Entity entity,
             Frustum frustum,
             double cameraX,

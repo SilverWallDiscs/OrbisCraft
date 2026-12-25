@@ -530,12 +530,16 @@ public final class OrbisCraftCommands {
                         .then(spaceBodyCommand(SpaceCelestialManager.Body.EARTH))
                         .then(spaceBodyCommand(SpaceCelestialManager.Body.MOON))
                         .then(spaceBodyCommand(SpaceCelestialManager.Body.SUN))
+                        .then(spaceBodyCommand(SpaceCelestialManager.Body.SKYBOX)
+                                .then(skyboxAimCommand(SpaceCelestialManager.Body.MOON))
+                                .then(skyboxAimCommand(SpaceCelestialManager.Body.EARTH))
+                                .then(skyboxAimCommand(SpaceCelestialManager.Body.SUN)))
                 );
     }
 
     /**
      * Minecraft 26.4 requires serializable native command arguments. The body
-     * is therefore a literal node (earth/moon/sun), not a Brigadier string argument.
+     * is therefore a literal node (earth/moon/sun/skybox), not a Brigadier string argument.
      */
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> spaceBodyCommand(
             SpaceCelestialManager.Body body
@@ -609,6 +613,13 @@ public final class OrbisCraftCommands {
                                         return 0;
                                     }
                                     var look = player.getLookAngle();
+                                    // Planets are placed relative to the sky, so undo its rotation.
+                                    if (body != SpaceCelestialManager.Body.SKYBOX) {
+                                        var local = SpaceCelestialManager.toSkyLocal(
+                                                currentSpacePose(source, SpaceCelestialManager.Body.SKYBOX),
+                                                (float) look.x, (float) look.y, (float) look.z);
+                                        look = new net.minecraft.world.phys.Vec3(local.x, local.y, local.z);
+                                    }
                                     float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
                                     float pitch = (float) Math.toDegrees(Math.asin(
                                             -Math.max(-1.0D, Math.min(1.0D, look.y))));
@@ -645,6 +656,46 @@ public final class OrbisCraftCommands {
                                 body.defaultPose(),
                                 100
                         ))
+                );
+    }
+
+    /** "skybox <body> here": turns the whole sky until that body is where the player looks. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> skyboxAimCommand(
+            SpaceCelestialManager.Body body
+    ) {
+        return Commands.literal(body.id())
+                .then(Commands.literal("here")
+                        .then(Commands.argument("durationTicks", IntegerArgument.integer(1, 72000))
+                                .executes(context -> {
+                                    CommandSourceStack source = context.getSource();
+                                    if (!(source.getEntity() instanceof ServerPlayer player)) {
+                                        source.sendFailure(Component.literal(
+                                                "Este comando necesita que lo ejecute un jugador."));
+                                        return 0;
+                                    }
+                                    var look = player.getLookAngle();
+                                    SpaceCelestialManager.Pose sky = currentSpacePose(
+                                            source, SpaceCelestialManager.Body.SKYBOX);
+                                    SpaceCelestialManager.Pose pose = currentSpacePose(source, body);
+                                    SpaceCelestialManager.Pose target = SpaceCelestialManager.aimSky(
+                                            sky, pose,
+                                            (float) look.x, (float) look.y, (float) look.z);
+                                    int result = applySpaceMove(source, SpaceCelestialManager.Body.SKYBOX,
+                                            target, IntegerArgument.getInteger(context, "durationTicks"));
+                                    if (result > 0) {
+                                        source.sendSuccess(() -> Component.literal(String.format(
+                                                Locale.ROOT,
+                                                "%s quedará donde miras: yaw %.2f°, pitch %.2f°, size %.2f.",
+                                                body.id(),
+                                                Math.toDegrees(Math.atan2(-look.x, look.z)),
+                                                Math.toDegrees(Math.asin(
+                                                        -Math.max(-1.0D, Math.min(1.0D, look.y)))),
+                                                pose.size()
+                                        )), false);
+                                    }
+                                    return result;
+                                })
+                        )
                 );
     }
 

@@ -1,0 +1,940 @@
+diff --git a/src/client/java/dev/silverwall/orbiscraft/client/PilotSeatMapScreen.java b/src/client/java/dev/silverwall/orbiscraft/client/PilotSeatMapScreen.java
+index 192bdd1..2bb646a 100644
+--- a/src/client/java/dev/silverwall/orbiscraft/client/PilotSeatMapScreen.java
++++ b/src/client/java/dev/silverwall/orbiscraft/client/PilotSeatMapScreen.java
+@@ -7,8 +7,10 @@ import dev.silverwall.orbiscraft.network.PilotSeatMapPayload;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.input.MouseButtonEvent;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
++import net.minecraft.client.gui.GuiPipeline;
+ import net.minecraft.client.gui.screens.Screen;
+ import net.minecraft.network.chat.Component;
++import net.minecraft.resources.Identifier;
+ 
+ /**
+  * Interactive cockpit map. Using a real Screen releases the captured game
+@@ -20,6 +22,10 @@ public final class PilotSeatMapScreen extends Screen {
+             0xFFB7A1D7, 0xFF79B6A3, 0xFFD39C62, 0xFF9B9FCB
+     };
+ 
++    private static final Identifier SUN_TEXTURE = planetTexture("sun");
++    private static final Identifier EARTH_TEXTURE = planetTexture("earth");
++    private static final Identifier MOON_TEXTURE = planetTexture("moon");
++
+     private final PilotSeatMapPayload map;
+     private String selectedBody;
+     private boolean selectedMoon;
+@@ -76,12 +82,7 @@ public final class PilotSeatMapScreen extends Screen {
+                     planet.orbitRadius(), 0x765B829A, 10);
+         }
+ 
+-        graphics.fill(layout.centerX() - 14, layout.centerY() - 14,
+-                layout.centerX() + 14, layout.centerY() + 14, 0x36FFB64C);
+-        graphics.fill(layout.centerX() - 9, layout.centerY() - 9,
+-                layout.centerX() + 9, layout.centerY() + 9, 0xFFFFB84F);
+-        graphics.fill(layout.centerX() - 5, layout.centerY() - 5,
+-                layout.centerX() + 5, layout.centerY() + 5, 0xFFFFE5A0);
++        drawBody(graphics, SUN_TEXTURE, layout.centerX(), layout.centerY(), 22, 0xFFFFFFFF);
+         graphics.text(font, Component.literal("SOL"),
+                 layout.centerX() + 13, layout.centerY() - 5, 0xFFFFD994, true);
+ 
+@@ -93,10 +94,7 @@ public final class PilotSeatMapScreen extends Screen {
+                 graphics.fill(moon.x() - 5, moon.y() - 5,
+                         moon.x() + 6, moon.y() + 6, 0xFF5BE2F6);
+             }
+-            graphics.fill(moon.x() - 2, moon.y() - 2,
+-                    moon.x() + 2, moon.y() + 2, 0xFFE3EAF1);
+-            graphics.fill(moon.x() - 1, moon.y() - 1,
+-                    moon.x() + 1, moon.y() + 1, 0xFFFFFFFF);
++            drawBody(graphics, MOON_TEXTURE, moon.x(), moon.y(), 7, 0xFFFFFFFF);
+         }
+ 
+         for (PlanetNode planet : layout.planets()) {
+@@ -111,14 +109,10 @@ public final class PilotSeatMapScreen extends Screen {
+                         selected ? 0xFFB5EEFF : 0xFF56849A);
+             }
+ 
+-            graphics.fill(planet.x() - half - 1, planet.y() - half - 1,
+-                    planet.x() + half + 1, planet.y() + half + 1, 0xFF172536);
+-            graphics.fill(planet.x() - half, planet.y() - half,
+-                    planet.x() - half + planet.size(),
+-                    planet.y() - half + planet.size(), color);
+-            graphics.fill(planet.x() - half, planet.y() - half,
+-                    planet.x() - half + planet.size(),
+-                    planet.y() - half + 2, 0x66FFFFFF);
++            // Only Terra has its own art; the other planets reuse the moon tinted.
++            boolean terra = planet.planet().name().equalsIgnoreCase("Terra");
++            drawBody(graphics, terra ? EARTH_TEXTURE : MOON_TEXTURE,
++                    planet.x(), planet.y(), planet.size() + 2, terra ? 0xFFFFFFFF : color);
+             graphics.text(font, Component.literal(planet.planet().name()),
+                     planet.x() + half + 4, planet.y() + half + 1, 0xFFE2EDF4, true);
+         }
+@@ -195,19 +189,7 @@ public final class PilotSeatMapScreen extends Screen {
+         int earthY = layout.panelY() + layout.panelHeight() / 2 + 4;
+         int radius = Math.max(42, Math.min(72, layout.panelHeight() / 5));
+         drawDottedOrbit(graphics, earthX, earthY, radius + 8, 0xA95DC7E8, 8);
+-        graphics.fill(earthX - radius - 4, earthY - radius - 4, earthX + radius + 5, earthY + radius + 5, 0xFF18364A);
+-        for (int dy = -radius; dy <= radius; dy++) {
+-            int halfWidth = (int) Math.floor(Math.sqrt(radius * radius - dy * dy));
+-            int shade = dy < -radius / 3 ? 0xFF3288C0 : 0xFF216DAA;
+-            graphics.fill(earthX - halfWidth, earthY + dy, earthX + halfWidth + 1, earthY + dy + 1, shade);
+-        }
+-        graphics.fill(earthX - radius / 2, earthY - radius / 3, earthX - radius / 7, earthY + radius / 8, 0xFF58A66C);
+-        graphics.fill(earthX - radius / 3, earthY + radius / 10, earthX - radius / 8, earthY + radius / 2, 0xFF4B9863);
+-        graphics.fill(earthX + radius / 7, earthY - radius / 2, earthX + radius / 2, earthY - radius / 5, 0xFF65AC6E);
+-        graphics.fill(earthX + radius / 5, earthY - radius / 8, earthX + radius / 2, earthY + radius / 4, 0xFF4B9863);
+-        graphics.fill(earthX - radius / 2, earthY - radius / 5, earthX - radius / 4, earthY - radius / 7, 0x99E6F5FF);
+-        graphics.fill(earthX + radius / 5, earthY + radius / 3, earthX + radius / 2, earthY + radius / 2, 0x88E6F5FF);
+-        graphics.fill(earthX - radius - 1, earthY - radius - 1, earthX + radius + 2, earthY - radius + 2, 0xFF9BDCF4);
++        drawBody(graphics, EARTH_TEXTURE, earthX, earthY, radius * 2, 0xFFFFFFFF);
+ 
+         int shipX = earthX;
+         int shipY = earthY - radius - 25;
+@@ -366,6 +348,22 @@ public final class PilotSeatMapScreen extends Screen {
+         }
+     }
+ 
++    private static Identifier planetTexture(String name) {
++        return Identifier.fromNamespaceAndPath(
++                "orbiscraft", "textures/environment/planets/" + name + ".png");
++    }
++
++    /** Draws a 64x64 planet asset; its body covers the central 48x48 pixels. */
++    private static void drawBody(
++            GuiGraphicsExtractor graphics, Identifier texture,
++            int centerX, int centerY, int bodySize, int tint
++    ) {
++        int size = Math.round(bodySize * 4.0F / 3.0F);
++        graphics.blit(GuiPipeline.TEXTURED, texture,
++                centerX - size / 2, centerY - size / 2, 0.0F, 0.0F,
++                size, size, 64, 64, 64, 64, tint);
++    }
++
+     private static void drawShipMarker(GuiGraphicsExtractor graphics, int x, int y) {
+         graphics.fill(x - 1, y - 1, x + 8, y + 6, 0xFF14384A);
+         graphics.fill(x + 1, y, x + 6, y + 4, 0xFF58DDF7);
+diff --git a/src/client/java/dev/silverwall/orbiscraft/client/ShipTravelClient.java b/src/client/java/dev/silverwall/orbiscraft/client/ShipTravelClient.java
+index 3eaf21a..a424e06 100644
+--- a/src/client/java/dev/silverwall/orbiscraft/client/ShipTravelClient.java
++++ b/src/client/java/dev/silverwall/orbiscraft/client/ShipTravelClient.java
+@@ -177,12 +177,11 @@ public final class ShipTravelClient {
+                 0,
+                 graphics.guiWidth(),
+                 graphics.guiHeight(),
+-                // Rotate only the captured image by 180 degrees. The destination
+-                // rectangle remains upright, so the vanilla loading screen itself
+-                // is never transformed.
+-                1.0F,
++                // u0, u1, v0, v1: a render target is stored bottom-up, so
++                // only the vertical axis has to be flipped.
+                 0.0F,
+                 1.0F,
++                1.0F,
+                 0.0F
+         );
+     }
+diff --git a/src/client/java/dev/silverwall/orbiscraft/client/render/ShipEntityCarrier.java b/src/client/java/dev/silverwall/orbiscraft/client/render/ShipEntityCarrier.java
+new file mode 100644
+index 0000000..109a649
+--- /dev/null
++++ b/src/client/java/dev/silverwall/orbiscraft/client/render/ShipEntityCarrier.java
+@@ -0,0 +1,71 @@
++package dev.silverwall.orbiscraft.client.render;
++
++import java.util.HashMap;
++import java.util.Map;
++import java.util.UUID;
++
++import dev.silverwall.orbiscraft.block.ShipCollisionManager;
++import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
++import net.minecraft.client.multiplayer.ClientLevel;
++import net.minecraft.client.player.LocalPlayer;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.EntityTypes;
++import net.minecraft.world.entity.player.Player;
++
++/**
++ * Lifts the ship's vehicles, mobs and chairs on the client with the same clock
++ * as the deck. Boats and horses are simulated by their rider's client, so the
++ * server alone cannot carry them.
++ */
++final class ShipEntityCarrier {
++    /** Height of each entity relative to the lifted ship. */
++    private static final Map<UUID, Double> LOCAL_Y = new HashMap<>();
++    private static double previousLift = Double.NaN;
++
++    private ShipEntityCarrier() {
++    }
++
++    static void reset() {
++        LOCAL_Y.clear();
++        previousLift = Double.NaN;
++    }
++
++    static void tick(LocalPlayer player, ClientLevel level, ShipReplicaPayload payload) {
++        if (payload == null || !payload.ascentActive()
++                || !payload.dimension().equals(level.dimension().identifier().toString())) {
++            return;
++        }
++
++        double lift = ShipCollisionManager.clientLift(level, payload);
++        double delta = Double.isNaN(previousLift) ? 0.0 : lift - previousLift;
++        previousLift = lift;
++
++        for (Entity entity : level.entitiesForRendering()) {
++            if (entity instanceof Player || entity.getVehicle() != null) {
++                continue;
++            }
++            boolean riddenByMe = entity == player.getRootVehicle();
++            // Chairs spawned mid-flight are Interaction entities outside the captured list.
++            if (!riddenByMe && !payload.entities().contains(entity.getUUID())
++                    && entity.getType() != EntityTypes.INTERACTION) {
++                continue;
++            }
++            if (!ShipCollisionManager.isOverShip(payload, entity)) {
++                LOCAL_Y.remove(entity.getUUID());
++                continue;
++            }
++
++            if (riddenByMe && entity.getControllingPassenger() == player) {
++                // I steer it: keep my own movement and just add the ship's.
++                entity.setPos(entity.getX(), entity.getY() + delta, entity.getZ());
++                LOCAL_Y.put(entity.getUUID(), entity.getY() - lift);
++            } else {
++                double localY = LOCAL_Y.computeIfAbsent(entity.getUUID(), id -> entity.getY() - lift);
++                entity.setPos(entity.getX(), localY + lift, entity.getZ());
++            }
++            for (Entity passenger : entity.getPassengers()) {
++                entity.positionRider(passenger);
++            }
++        }
++    }
++}
+diff --git a/src/client/java/dev/silverwall/orbiscraft/client/render/ShipReplicaClient.java b/src/client/java/dev/silverwall/orbiscraft/client/render/ShipReplicaClient.java
+index d5a4482..b5c632f 100644
+--- a/src/client/java/dev/silverwall/orbiscraft/client/render/ShipReplicaClient.java
++++ b/src/client/java/dev/silverwall/orbiscraft/client/render/ShipReplicaClient.java
+@@ -27,7 +27,6 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
+ import net.minecraft.client.renderer.state.level.CameraRenderState;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.util.RandomSource;
+-import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ 
+ /**
+@@ -74,6 +73,7 @@ public final class ShipReplicaClient {
+             if (client.player != null && client.level != null && !client.isPaused()) {
+                 ShipCollisionManager.advanceClientClock(client.level);
+                 ShipPlayerCollider.tick(client.player, client.level, ACTIVE.payload());
++                ShipEntityCarrier.tick(client.player, client.level, ACTIVE.payload());
+             }
+         });
+         ClientPlayNetworking.registerGlobalReceiver(ShipReplicaPayload.TYPE, (payload, context) ->
+@@ -90,6 +90,7 @@ public final class ShipReplicaClient {
+         ACTIVE = next;
+         ShipCollisionManager.setClientPayload(next.payload());
+         ShipPlayerCollider.reset();
++        ShipEntityCarrier.reset();
+         refreshSourceSections(minecraft, previous, next);
+     }
+ 
+@@ -145,11 +146,6 @@ public final class ShipReplicaClient {
+                 && shouldHideSourceBlock(blockEntity.getBlockPos());
+     }
+ 
+-    public static boolean shouldHideSourceEntity(Entity entity) {
+-        ReplicaIndex index = ACTIVE;
+-        return isAscentInCurrentDimension(index) && index.entityIds().contains(entity.getUUID());
+-    }
+-
+     private static boolean isAscentInCurrentDimension(ReplicaIndex index) {
+         ShipReplicaPayload payload = index.payload();
+         if (payload == null || !payload.ascentActive()) {
+@@ -268,30 +264,6 @@ public final class ShipReplicaClient {
+             poseStack.popPose();
+         }
+ 
+-        // Render tracked ship entities as visual ghosts. The real instances stay in the source world.
+-        var entityDispatcher = minecraft.getEntityRenderDispatcher();
+-        for (UUID entityId : replica.entities()) {
+-            Entity sourceEntity = level.getEntity(entityId);
+-            if (sourceEntity == null || sourceEntity.isRemoved()) {
+-                continue;
+-            }
+-
+-            var renderState = entityDispatcher.extractEntity(sourceEntity, 0.0F);
+-            double carriedLift = ShipCollisionManager.isInMovingPlayerPassengerTree(sourceEntity)
+-                    ? replicaLift
+-                    : 0.0;
+-            double entityLocalY = sourceEntity.getY() - anchor.getY() - carriedLift;
+-            entityDispatcher.submit(
+-                    renderState,
+-                    camera,
+-                    sourceEntity.getX() - anchor.getX(),
+-                    entityLocalY,
+-                    sourceEntity.getZ() - anchor.getZ(),
+-                    poseStack,
+-                    collector
+-            );
+-        }
+-
+         poseStack.popPose();
+     }
+ 
+diff --git a/src/client/java/dev/silverwall/orbiscraft/mixin/ShipLevelExtractorMixin.java b/src/client/java/dev/silverwall/orbiscraft/mixin/ShipLevelExtractorMixin.java
+index f5a5118..7a9131c 100644
+--- a/src/client/java/dev/silverwall/orbiscraft/mixin/ShipLevelExtractorMixin.java
++++ b/src/client/java/dev/silverwall/orbiscraft/mixin/ShipLevelExtractorMixin.java
+@@ -5,38 +5,18 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+ import dev.silverwall.orbiscraft.client.render.ShipReplicaClient;
+ import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+-import net.minecraft.client.renderer.culling.Frustum;
+ import net.minecraft.client.renderer.extract.LevelExtractor;
+ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+-import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ /**
+- * Hides the source ship's tracked entities and block-entity render states while
++ * Hides the source ship's block-entity render states while
+  * their visual copies move together in the ascent replica.
+  */
+ @Mixin(LevelExtractor.class)
+ public abstract class ShipLevelExtractorMixin {
+-    @Inject(method = "isEntityVisible", at = @At("HEAD"), cancellable = true)
+-    private void orbiscraft$hideSourceShipEntities(
+-            Entity entity,
+-            Frustum frustum,
+-            double cameraX,
+-            double cameraY,
+-            double cameraZ,
+-            float partialTicks,
+-            long chunkFadeDuration,
+-            CallbackInfoReturnable<Boolean> callback
+-    ) {
+-        if (ShipReplicaClient.shouldHideSourceEntity(entity)) {
+-            callback.setReturnValue(false);
+-        }
+-    }
+-
+     @WrapOperation(
+             method = "extractVisibleBlockEntities",
+             at = @At(
+diff --git a/src/main/java/dev/silverwall/orbiscraft/OrbisCraft.java b/src/main/java/dev/silverwall/orbiscraft/OrbisCraft.java
+index 541ba38..e84475d 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/OrbisCraft.java
++++ b/src/main/java/dev/silverwall/orbiscraft/OrbisCraft.java
+@@ -21,6 +21,7 @@ import dev.silverwall.orbiscraft.registry.ModSounds;
+ import dev.silverwall.orbiscraft.survival.PlayerAirSystem;
+ import dev.silverwall.orbiscraft.space.SpaceCelestialManager;
+ import dev.silverwall.orbiscraft.space.SpaceFallSafety;
++import dev.silverwall.orbiscraft.space.SpaceFreezer;
+ import dev.silverwall.orbiscraft.space.StarSystemSavedData;
+ import net.fabricmc.api.ModInitializer;
+ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+@@ -57,6 +58,7 @@ public final class OrbisCraft implements ModInitializer {
+         ShipReplicaController.register();
+         ShipTravelSavedData.register();
+         PlayerAirSystem.register();
++        SpaceFreezer.register();
+         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) ->
+                 RoomScanTracker.onChunkLoaded(world, chunk));
+         LOGGER.info("OrbisCraft {} initialized for Minecraft 26.4.", VERSION);
+diff --git a/src/main/java/dev/silverwall/orbiscraft/block/PilotSeatController.java b/src/main/java/dev/silverwall/orbiscraft/block/PilotSeatController.java
+index 9fe2562..04fa7df 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/block/PilotSeatController.java
++++ b/src/main/java/dev/silverwall/orbiscraft/block/PilotSeatController.java
+@@ -2,6 +2,7 @@ package dev.silverwall.orbiscraft.block;
+ 
+ import java.util.HashMap;
+ import java.util.Iterator;
++import java.util.List;
+ import java.util.Map;
+ import java.util.UUID;
+ 
+@@ -10,9 +11,14 @@ import dev.silverwall.orbiscraft.registry.ModBlocks;
+ import dev.silverwall.orbiscraft.space.StarSystemSavedData;
+ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
++import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.network.chat.Component;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.world.InteractionHand;
++import net.minecraft.world.InteractionResult;
++import net.minecraft.world.phys.AABB;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.Entity;
+@@ -26,9 +32,11 @@ import net.minecraft.world.phys.Vec3;
+ /** Server-side mounting and map synchronization for the pilot chair. */
+ public final class PilotSeatController {
+     public static final String PILOT_SEAT_MOUNT_TAG = "orbiscraft_pilot_seat_mount";
+-    private static final double MOUNT_Y_OFFSET = 1.0D;
+-    // Blockbench cushion top: 7.5 / 16 blocks; cushion center is at Z=7 / 16.
+-    private static final double SEAT_SURFACE_Y_OFFSET = 7.5D / 16.0D;
++    public static final String PILOT_SEAT_HANDLE_TAG = "orbiscraft_pilot_seat_handle";
++    // Vanilla seats a player 0.6 blocks below the top of the 1-block-tall
++    // Interaction mount, on both sides. Lower the mount so the hips rest on
++    // the cushion (7.5 / 16 high, centered at Z = 7 / 16).
++    private static final double MOUNT_Y_OFFSET = 7.5D / 16.0D - 1.0D;
+     private static final double SEAT_CENTER_Z_OFFSET = 7.0D / 16.0D;
+     private static final Map<UUID, Entity> ACTIVE_MOUNTS = new HashMap<>();
+ 
+@@ -40,12 +48,22 @@ public final class PilotSeatController {
+     }
+ 
+     public static BlockPos seatBlockPosition(Entity mount) {
+-        return BlockPos.containing(mount.getX(), mount.getY() - MOUNT_Y_OFFSET, mount.getZ());
++        return BlockPos.containing(mount.getX(), mount.getY() - MOUNT_Y_OFFSET + 0.01D, mount.getZ());
+     }
+ 
+     public static void register() {
+-        ServerTickEvents.END_SERVER_TICK.register(server -> tickMounts());
++        ServerTickEvents.END_SERVER_TICK.register(PilotSeatController::tickMounts);
+         ServerLifecycleEvents.SERVER_STOPPING.register(server -> clearMounts());
++        // Right-clicking the chair's entity (also while the ship is flying) sits you down.
++        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
++            if (level.isClientSide() || hand != InteractionHand.MAIN_HAND || player.isSpectator()
++                    || player.isShiftKeyDown() || player.isPassenger()
++                    || !isPilotSeatMount(entity) || !entity.getPassengers().isEmpty()) {
++                return InteractionResult.PASS;
++            }
++            return player.startRiding(entity, true, true)
++                    ? InteractionResult.SUCCESS : InteractionResult.PASS;
++        });
+     }
+ 
+     public static void use(Level level, BlockPos seatPos, Player player) {
+@@ -70,37 +88,18 @@ public final class PilotSeatController {
+             return;
+         }
+ 
+-        Entity mount = EntityTypes.INTERACTION.create(serverLevel, EntitySpawnReason.TRIGGERED);
++        Entity mount = createMount(serverLevel, seatPos, 0.0D);
+         if (mount == null) {
+             sendMountFailure(serverPlayer);
+             return;
+         }
+ 
+-        // The Blockbench chair faces north. Its invisible mount is kept still
+-        // so directional input cannot drive the player away from the seat.
+-        mount.setPos(seatPos.getX() + 0.5D, seatPos.getY() + 1.0D, seatPos.getZ() + 0.5D);
+-        mount.setYRot(180.0F);
+-        mount.setXRot(0.0F);
+-        mount.setNoGravity(true);
+-        mount.noPhysics = true;
+-        mount.setInvisible(true);
+-        mount.setSilent(true);
+-        mount.setPermanentlyInvulnerable(true);
+-        mount.addTag(PILOT_SEAT_MOUNT_TAG);
+-        mount.setDeltaMovement(Vec3.ZERO);
+-
+-        if (!serverLevel.addFreshEntity(mount)) {
+-            sendMountFailure(serverPlayer);
+-            return;
+-        }
+-
+         if (!serverPlayer.startRiding(mount, true, true)) {
+             mount.discard();
+             sendMountFailure(serverPlayer);
+             return;
+         }
+ 
+-        positionPassenger(mount, serverPlayer);
+         serverPlayer.setYRot(180.0F);
+         serverPlayer.setXRot(0.0F);
+         ACTIVE_MOUNTS.put(mount.getUUID(), mount);
+@@ -133,45 +132,73 @@ public final class PilotSeatController {
+         );
+     }
+ 
++    private static Entity createMount(ServerLevel level, BlockPos seatPos, double lift) {
++        Entity mount = EntityTypes.INTERACTION.create(level, EntitySpawnReason.TRIGGERED);
++        if (mount == null) return null;
++
++        // The Blockbench chair faces north. Its invisible mount is kept still
++        // so directional input cannot drive the player away from the seat.
++        mount.setPos(seatPos.getX() + 0.5D, seatPos.getY() + MOUNT_Y_OFFSET + lift,
++                seatPos.getZ() + SEAT_CENTER_Z_OFFSET);
++        mount.setYRot(180.0F);
++        mount.setXRot(0.0F);
++        mount.setNoGravity(true);
++        mount.noPhysics = true;
++        mount.setInvisible(true);
++        mount.setSilent(true);
++        mount.setPermanentlyInvulnerable(true);
++        mount.addTag(PILOT_SEAT_MOUNT_TAG);
++        mount.setDeltaMovement(Vec3.ZERO);
++        return level.addFreshEntity(mount) ? mount : null;
++    }
++
++    /** Makes sure every chair of a flying ship has a clickable entity at its lifted position. */
++    static void ensureSeatHandle(ServerLevel level, BlockPos seatPos, double lift) {
++        AABB area = new AABB(seatPos).move(0.0D, lift, 0.0D).inflate(0.0D, 1.0D, 0.0D);
++        List<Entity> existing = level.getEntities((Entity) null, area,
++                entity -> entity.isAlive() && isPilotSeatMount(entity));
++        if (!existing.isEmpty()) {
++            existing.forEach(mount -> ACTIVE_MOUNTS.putIfAbsent(mount.getUUID(), mount));
++            return;
++        }
++        Entity mount = createMount(level, seatPos, lift);
++        if (mount != null) {
++            mount.addTag(PILOT_SEAT_HANDLE_TAG);
++            ACTIVE_MOUNTS.put(mount.getUUID(), mount);
++        }
++    }
++
++    static List<UUID> mountIds(ServerLevel level) {
++        return ACTIVE_MOUNTS.values().stream()
++                .filter(mount -> mount.level() == level)
++                .map(Entity::getUUID)
++                .toList();
++    }
++
+     private static void sendMountFailure(ServerPlayer player) {
+         player.sendSystemMessage(
+                 Component.translatable("message.orbiscraft.pilot_seat.mount_failed"), true
+         );
+     }
+ 
+-    private static void tickMounts() {
++    private static void tickMounts(MinecraftServer server) {
++        // Empty chairs must survive a flight so passengers can sit back down.
++        boolean flying = ShipAscentSavedData.get(server).isActive();
+         Iterator<Map.Entry<UUID, Entity>> iterator = ACTIVE_MOUNTS.entrySet().iterator();
+         while (iterator.hasNext()) {
+             Entity mount = iterator.next().getValue();
+-            if (!mount.isAlive() || mount.getPassengers().isEmpty()) {
++            if (!mount.isAlive() || (!flying && mount.getPassengers().isEmpty())) {
+                 if (mount.isAlive()) mount.discard();
+                 iterator.remove();
+             } else {
+                 mount.setDeltaMovement(Vec3.ZERO);
+-                for (Entity passenger : mount.getPassengers()) {
+-                    positionPassenger(mount, passenger);
+-                }
+             }
+         }
+     }
+ 
+-    /**
+-     * Preserves native riding for all vehicles and pins the pilot mount's rider
+-     * to the modeled cushion rather than Interaction's generic passenger height.
+-     */
++    /** Seats use vanilla passenger placement, so client and server always agree. */
+     public static void positionPassenger(Entity mount, Entity passenger) {
+-        if (isPilotSeatMount(mount)) {
+-            BlockPos seatPos = seatBlockPosition(mount);
+-            passenger.setPos(
+-                    seatPos.getX() + 0.5D,
+-                    seatPos.getY() + SEAT_SURFACE_Y_OFFSET,
+-                    seatPos.getZ() + SEAT_CENTER_Z_OFFSET
+-            );
+-            passenger.setDeltaMovement(Vec3.ZERO);
+-            passenger.fallDistance = 0.0F;
+-        } else {
+-            mount.positionRider(passenger);
+-        }
++        mount.positionRider(passenger);
+         ((dev.silverwall.orbiscraft.mixin.EntityMotionSyncInvoker) (Object) passenger)
+                 .orbiscraft$markHurt();
+     }
+diff --git a/src/main/java/dev/silverwall/orbiscraft/block/ShipBlueprint.java b/src/main/java/dev/silverwall/orbiscraft/block/ShipBlueprint.java
+index dbec6e5..245b9ca 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/block/ShipBlueprint.java
++++ b/src/main/java/dev/silverwall/orbiscraft/block/ShipBlueprint.java
+@@ -1843,6 +1843,7 @@ public final class ShipBlueprint {
+                 shipBounds.inflate(0.0, 0.25, 0.0),
+                 entity -> !(entity instanceof Player)
+                         && entity.getVehicle() == null
++                        && !entity.entityTags().contains(PilotSeatController.PILOT_SEAT_HANDLE_TAG)
+                         && entity.shouldBeSaved()
+         );
+ 
+diff --git a/src/main/java/dev/silverwall/orbiscraft/block/ShipCollisionManager.java b/src/main/java/dev/silverwall/orbiscraft/block/ShipCollisionManager.java
+index d6976d2..cf13e6b 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/block/ShipCollisionManager.java
++++ b/src/main/java/dev/silverwall/orbiscraft/block/ShipCollisionManager.java
+@@ -11,6 +11,7 @@ import java.util.WeakHashMap;
+ import dev.silverwall.orbiscraft.mixin.EntityMotionSyncInvoker;
+ import dev.silverwall.orbiscraft.network.ShipPlayerMotionPayload;
+ import dev.silverwall.orbiscraft.network.ShipReplicaPayload;
++import dev.silverwall.orbiscraft.registry.ModBlocks;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerLevel;
+@@ -41,8 +42,6 @@ public final class ShipCollisionManager {
+     private static volatile double clientPreviousLift = Double.NaN;
+     private static final ThreadLocal<Integer> SOURCE_SHAPE_BYPASS = ThreadLocal.withInitial(() -> 0);
+     private static final double MIN_LIFT_DELTA = 1.0E-6;
+-    private static final String MOVING_PLAYER_PASSENGER_TREE_TAG =
+-            "orbiscraft_moving_player_passenger_tree";
+ 
+     private ShipCollisionManager() {
+     }
+@@ -66,7 +65,7 @@ public final class ShipCollisionManager {
+         // positions and leaves a persistent tag on those trees. Re-apply the
+         // current lift when the ascent resumes after that shutdown.
+         if (level != null && lift > MIN_LIFT_DELTA && entitiesAtSource
+-                && moveCapturedEntitiesByOffset(level, payload.entities(), lift, false)) {
++                && moveCapturedEntitiesByOffset(level, payload.entities(), lift)) {
+             entitiesAtSource = false;
+             savedData.setTrackedEntitiesAtSource(false);
+         }
+@@ -87,8 +86,7 @@ public final class ShipCollisionManager {
+                     moveCapturedEntitiesByOffset(
+                             level,
+                             active.payload().entities(),
+-                            -active.lift(),
+-                            true
++                            -active.lift()
+                     );
+                 }
+                 carrySupportedPlayers(
+@@ -108,37 +106,38 @@ public final class ShipCollisionManager {
+         SERVER_SHIPS.remove(server);
+     }
+ 
+-    /** True when an entity belongs to a captured tree carrying a player. */
+-    public static boolean isInMovingPlayerPassengerTree(Entity entity) {
+-        if (entity == null) {
+-            return false;
+-        }
+-        Entity root = entity;
+-        while (root.getVehicle() != null) {
+-            root = root.getVehicle();
+-        }
+-        return root.entityTags().contains(MOVING_PLAYER_PASSENGER_TREE_TAG)
+-                || root.getSelfAndPassengers().anyMatch(Player.class::isInstance);
+-    }
+-
+-    /** Freeze decorative captured entities, but keep player-mounted trees live. */
++    /**
++     * Freezes captured entities that nobody is riding so they cannot fall through
++     * the deck. The client never freezes them, so they stay clickable and in place.
++     */
+     public static boolean isFrozen(Entity entity) {
+-        if (entity instanceof Player) {
++        if (entity instanceof Player || !(entity.level() instanceof ServerLevel level)) {
+             return false;
+         }
+-        Level level = entity.level();
+-        ShipReplicaPayload payload = null;
+-        if (level.isClientSide()) {
+-            ClientShip active = CLIENT_SHIP;
+-            payload = active == null ? null : active.payload();
+-        } else if (level instanceof ServerLevel serverLevel) {
+-            ServerShip active = SERVER_SHIPS.get(serverLevel.getServer());
+-            payload = active == null ? null : active.payload();
++        ServerShip active = SERVER_SHIPS.get(level.getServer());
++        if (active == null) {
++            return false;
+         }
+-        return payload != null && payload.ascentActive()
++        ShipReplicaPayload payload = active.payload();
++        return payload.ascentActive()
+                 && payload.dimension().equals(level.dimension().identifier().toString())
+                 && payload.entities().contains(entity.getUUID())
+-                && !isInMovingPlayerPassengerTree(entity);
++                && entity.getSelfAndPassengers().noneMatch(Player.class::isInstance)
++                && isOverShip(payload, entity);
++    }
++
++    /** False once a vehicle has been ridden off the ship's footprint. */
++    public static boolean isOverShip(ShipReplicaPayload payload, Entity entity) {
++        double x = entity.getX() - payload.anchor().getX();
++        double z = entity.getZ() - payload.anchor().getZ();
++        for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
++            BlockPos pos = block.relativePos();
++            if (x >= pos.getX() - 0.5 && x <= pos.getX() + 1.5
++                    && z >= pos.getZ() - 0.5 && z <= pos.getZ() + 1.5) {
++                return true;
++            }
++        }
++        return false;
+     }
+ 
+     /** Call once at the end of every client tick, before resolving the player. */
+@@ -193,7 +192,7 @@ public final class ShipCollisionManager {
+                         savedData.elapsedTicks(),
+                         savedData.durationTicks()
+                 );
+-        moveCapturedEntitiesByOffset(level, savedData.sourceEntityIds(), -lift, true);
++        moveCapturedEntitiesByOffset(level, savedData.sourceEntityIds(), -lift);
+         savedData.setTrackedEntitiesAtSource(true);
+         return true;
+     }
+@@ -211,7 +210,7 @@ public final class ShipCollisionManager {
+         ServerLevel level = findLevel(server, active.payload().dimension());
+         if (level != null) {
+             moveCapturedEntitiesByOffset(
+-                    level, active.payload().entities(), -active.lift(), true
++                    level, active.payload().entities(), -active.lift()
+             );
+         }
+ 
+@@ -238,7 +237,7 @@ public final class ShipCollisionManager {
+         ServerLevel level = findLevel(server, active.payload().dimension());
+         if (level != null) {
+             moveCapturedEntitiesByOffset(
+-                    level, active.payload().entities(), -active.lift(), false
++                    level, active.payload().entities(), -active.lift()
+             );
+         }
+ 
+@@ -405,6 +404,15 @@ public final class ShipCollisionManager {
+         double nextLift = liftAt(payload, elapsedTicks);
+         boolean entitiesAtSource = active.trackedEntitiesAtSource();
+ 
++        if (level.getGameTime() % 10L == 0L) {
++            for (ShipReplicaPayload.BlockEntry block : payload.blocks()) {
++                if (block.state().is(ModBlocks.PILOT_SEAT)) {
++                    PilotSeatController.ensureSeatHandle(
++                            level, payload.anchor().offset(block.relativePos()), previousLift);
++                }
++            }
++        }
++
+         boolean movedPassengerTree = resolveNearbyEntities(level, payload, previousLift, nextLift);
+         if (movedPassengerTree && entitiesAtSource) {
+             entitiesAtSource = false;
+@@ -428,25 +436,30 @@ public final class ShipCollisionManager {
+         boolean movedPassengerTree = false;
+         double liftDelta = nextLift - previousLift;
+ 
+-        // Only roots carrying a player move physically with the ship. Static
+-        // item frames, mobs, armor stands and other captured display entities
+-        // remain at their source poses and are rendered through the replica.
++        // Every captured vehicle, mob and chair really moves with the ship, so it
++        // can be clicked, mounted and dismounted during the whole flight.
++        Set<UUID> captured = new HashSet<>(payload.entities());
++        captured.addAll(PilotSeatController.mountIds(level));
+         if (Math.abs(liftDelta) > MIN_LIFT_DELTA) {
+-            for (UUID entityId : payload.entities()) {
++            for (UUID entityId : captured) {
+                 Entity root = level.getEntity(entityId);
+                 if (root == null || root.isRemoved() || root.getVehicle() != null
+-                        || !isInMovingPlayerPassengerTree(root)) {
++                        || !isOverShip(payload, root)) {
+                     continue;
+                 }
+ 
+-                resolveEntityAgainstShip(level, payload, root, previousLift, nextLift, true);
++                if (root.getSelfAndPassengers().anyMatch(Player.class::isInstance)
++                        && !PilotSeatController.isPilotSeatMount(root)) {
++                    resolveEntityAgainstShip(level, payload, root, previousLift, nextLift, true);
++                } else {
++                    root.setPos(root.getX(), root.getY() + liftDelta, root.getZ());
++                    ((EntityMotionSyncInvoker) (Object) root).orbiscraft$markHurt();
++                }
+                 positionPassengerTree(root);
+-                setMovingPassengerTreeTag(root, true);
+                 movedPassengerTree = true;
+             }
+         }
+ 
+-        Set<UUID> captured = new HashSet<>(payload.entities());
+         AABB searchBounds = shipSearchBounds(payload, previousLift, nextLift);
+         List<Entity> nearby = level.getEntities(
+                 (Entity) null,
+@@ -473,16 +486,6 @@ public final class ShipCollisionManager {
+         }
+     }
+ 
+-    private static void setMovingPassengerTreeTag(Entity root, boolean marked) {
+-        for (Entity member : root.getSelfAndPassengers().toList()) {
+-            if (marked) {
+-                member.addTag(MOVING_PLAYER_PASSENGER_TREE_TAG);
+-            } else {
+-                member.removeTag(MOVING_PLAYER_PASSENGER_TREE_TAG);
+-            }
+-        }
+-    }
+-
+     private static AABB shipSearchBounds(
+             ShipReplicaPayload payload,
+             double previousLift,
+@@ -611,8 +614,7 @@ public final class ShipCollisionManager {
+     private static boolean moveCapturedEntitiesByOffset(
+             ServerLevel level,
+             List<UUID> entityIds,
+-            double verticalOffset,
+-            boolean clearTags
++            double verticalOffset
+     ) {
+         if (level == null || Math.abs(verticalOffset) <= MIN_LIFT_DELTA || entityIds.isEmpty()) {
+             return false;
+@@ -621,8 +623,7 @@ public final class ShipCollisionManager {
+         boolean movedAny = false;
+         for (UUID id : entityIds) {
+             Entity root = level.getEntity(id);
+-            if (root == null || root.isRemoved() || root.getVehicle() != null
+-                    || !isInMovingPlayerPassengerTree(root)) {
++            if (root == null || root.isRemoved() || root.getVehicle() != null) {
+                 continue;
+             }
+ 
+@@ -631,7 +632,6 @@ public final class ShipCollisionManager {
+             root.setPos(root.getX(), root.getY() + verticalOffset, root.getZ());
+             ((EntityMotionSyncInvoker) (Object) root).orbiscraft$markHurt();
+             positionPassengerTree(root);
+-            setMovingPassengerTreeTag(root, !clearTags);
+             movedAny = true;
+         }
+         return movedAny;
+diff --git a/src/main/java/dev/silverwall/orbiscraft/block/ShipPlayerTransfer.java b/src/main/java/dev/silverwall/orbiscraft/block/ShipPlayerTransfer.java
+index fd09d88..20ad4ce 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/block/ShipPlayerTransfer.java
++++ b/src/main/java/dev/silverwall/orbiscraft/block/ShipPlayerTransfer.java
+@@ -388,7 +388,10 @@ public final class ShipPlayerTransfer {
+ 
+             if (PilotSeatController.isPilotSeatMount(destinationVehicle)) {
+                 passenger.stopRiding();
+-                PilotSeatController.positionPassenger(destinationVehicle, passenger);
++                if (!passenger.startRiding(destinationVehicle, true, true)) {
++                    movedPlayers.remove(snapshot.playerId());
++                    continue;
++                }
+                 passenger.setYRot(snapshot.yaw());
+                 passenger.setXRot(snapshot.pitch());
+                 passenger.setOnGround(true);
+diff --git a/src/main/java/dev/silverwall/orbiscraft/mixin/LevelMixin.java b/src/main/java/dev/silverwall/orbiscraft/mixin/LevelMixin.java
+index a027256..5c1ead2 100644
+--- a/src/main/java/dev/silverwall/orbiscraft/mixin/LevelMixin.java
++++ b/src/main/java/dev/silverwall/orbiscraft/mixin/LevelMixin.java
+@@ -1,6 +1,7 @@
+ package dev.silverwall.orbiscraft.mixin;
+ 
+ import dev.silverwall.orbiscraft.block.RoomScanTracker;
++import dev.silverwall.orbiscraft.space.SpaceFreezer;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.block.state.BlockState;
+@@ -46,6 +47,7 @@ public abstract class LevelMixin {
+     ) {
+         if (callback.getReturnValue()) {
+             RoomScanTracker.onBlockChanged((Level) (Object) this, pos, state);
++            SpaceFreezer.onBlockChanged((Level) (Object) this, pos, state);
+         }
+     }
+ }
+diff --git a/src/main/java/dev/silverwall/orbiscraft/space/SpaceFreezer.java b/src/main/java/dev/silverwall/orbiscraft/space/SpaceFreezer.java
+new file mode 100644
+index 0000000..c6792a0
+--- /dev/null
++++ b/src/main/java/dev/silverwall/orbiscraft/space/SpaceFreezer.java
+@@ -0,0 +1,107 @@
++package dev.silverwall.orbiscraft.space;
++
++import java.util.LinkedHashSet;
++import java.util.List;
++import java.util.Set;
++
++import dev.silverwall.orbiscraft.block.ShipMaterializationSavedData;
++import dev.silverwall.orbiscraft.registry.ModDimensions;
++import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
++import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
++import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.SectionPos;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.tags.FluidTags;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.block.state.properties.BlockStateProperties;
++import net.minecraft.world.level.chunk.LevelChunk;
++import net.minecraft.world.level.chunk.LevelChunkSection;
++
++/**
++ * The cold of space: water freezes, lava turns to obsidian and cauldrons empty.
++ * Changes are queued and applied at the end of the same server tick, never in
++ * the middle of another block update or a ship materialization.
++ */
++public final class SpaceFreezer {
++    private static final Set<BlockPos> PENDING = new LinkedHashSet<>();
++
++    private SpaceFreezer() {
++    }
++
++    public static void register() {
++        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> scan(level, chunk));
++        ServerTickEvents.END_SERVER_TICK.register(SpaceFreezer::tick);
++        ServerLifecycleEvents.SERVER_STOPPING.register(server -> PENDING.clear());
++    }
++
++    public static void onBlockChanged(Level level, BlockPos pos, BlockState state) {
++        if (level instanceof ServerLevel && level.dimension().equals(ModDimensions.SPACE)
++                && frozen(state) != state) {
++            PENDING.add(pos.immutable());
++        }
++    }
++
++    private static BlockState frozen(BlockState state) {
++        if (state.is(Blocks.WATER_CAULDRON) || state.is(Blocks.LAVA_CAULDRON)
++                || state.is(Blocks.POWDER_SNOW_CAULDRON)) {
++            return Blocks.CAULDRON.defaultBlockState();
++        }
++        if (state.hasProperty(BlockStateProperties.WATERLOGGED)
++                && state.getValue(BlockStateProperties.WATERLOGGED)) {
++            return state.setValue(BlockStateProperties.WATERLOGGED, false);
++        }
++        if (state.getFluidState().is(FluidTags.WATER)) {
++            return Blocks.ICE.defaultBlockState();
++        }
++        if (state.getFluidState().is(FluidTags.LAVA)) {
++            return Blocks.OBSIDIAN.defaultBlockState();
++        }
++        return state;
++    }
++
++    private static void scan(ServerLevel level, LevelChunk chunk) {
++        if (!level.dimension().equals(ModDimensions.SPACE)) return;
++        LevelChunkSection[] sections = chunk.getSections();
++        for (int index = 0; index < sections.length; index++) {
++            LevelChunkSection section = sections[index];
++            if (!section.maybeHas(state -> frozen(state) != state)) continue;
++            int baseY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(index));
++            for (int x = 0; x < 16; x++) {
++                for (int y = 0; y < 16; y++) {
++                    for (int z = 0; z < 16; z++) {
++                        BlockState state = section.getBlockState(x, y, z);
++                        if (frozen(state) != state) {
++                            PENDING.add(new BlockPos(chunk.getPos().getMinBlockX() + x,
++                                    baseY + y, chunk.getPos().getMinBlockZ() + z));
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    private static void tick(MinecraftServer server) {
++        if (PENDING.isEmpty() || ShipMaterializationSavedData.get(server).isActive()) return;
++        ServerLevel level = server.getLevel(ModDimensions.SPACE);
++        if (level == null) {
++            PENDING.clear();
++            return;
++        }
++        List<BlockPos> batch = List.copyOf(PENDING);
++        PENDING.clear();
++        for (BlockPos pos : batch) {
++            // Unloaded positions are found again by the chunk scan.
++            if (!level.hasChunkAt(pos)) continue;
++            BlockState state = level.getBlockState(pos);
++            BlockState result = frozen(state);
++            if (result != state) {
++                level.setBlock(pos, result, Block.UPDATE_ALL);
++            }
++        }
++    }
++}
