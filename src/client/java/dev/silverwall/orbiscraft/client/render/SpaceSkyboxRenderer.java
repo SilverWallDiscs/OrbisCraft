@@ -43,9 +43,18 @@ public final class SpaceSkyboxRenderer {
     private static final double SPACE_FADE_END_Y = 600.0;
     private static final int FACE_COUNT = 6;
     private static final int CELESTIAL_BODY_COUNT = 3;
-    private static final int QUAD_COUNT = FACE_COUNT + CELESTIAL_BODY_COUNT + 1;
+    private static final int QUAD_COUNT = FACE_COUNT + CELESTIAL_BODY_COUNT + 1 + 6;
     /** Cuad unitario que se orienta y escala para cada cuerpo simulado. */
     private static final int SIM_QUAD = FACE_COUNT + CELESTIAL_BODY_COUNT;
+    private static final int CUBE_QUADS = SIM_QUAD + 1;
+    /** Mitad del lado del cubo, en radios; las esquinas quedan por debajo de la órbita de la nave. */
+    private static final double CUBE_HALF = 0.68;
+    /** Normal y "arriba" de cada cara; mismo orden que la textura (3x2). */
+    private static final float[][][] CUBE_FACES = {
+            {{1, 0, 0}, {0, 1, 0}}, {{-1, 0, 0}, {0, 1, 0}}, {{0, 1, 0}, {0, 0, -1}},
+            {{0, -1, 0}, {0, 0, 1}}, {{0, 0, 1}, {0, 1, 0}}, {{0, 0, -1}, {0, 1, 0}}
+    };
+    private static TextureHandle dustTexture;
     private static final int VERTICES_PER_QUAD = 4;
     private static final int INDICES_PER_QUAD = 6;
     private static final int TOTAL_INDEX_COUNT = QUAD_COUNT * INDICES_PER_QUAD;
@@ -197,8 +206,10 @@ public final class SpaceSkyboxRenderer {
 
         for (OrbitalModel.Body body : OrbitalModel.Body.values()) {
             SIM_TEXTURES[body.ordinal()] = minecraft.getTextureManager()
-                    .getTexture(celestialTexture(body.texture));
+                    .getTexture(celestialTexture(
+                            "cube/" + body.name().toLowerCase(java.util.Locale.ROOT)));
         }
+        dustTexture = minecraft.getTextureManager().getTexture(celestialTexture("moon"));
 
         if (!prepareLogWritten) {
             prepareLogWritten = true;
@@ -328,7 +339,140 @@ public final class SpaceSkyboxRenderer {
         if (strength <= 0.01F) {
             return;
         }
-        TextureHandle texture = SIM_TEXTURES[OrbitalModel.Body.LUNA.ordinal()];
+        TextureHandle texture = dustTexture;
+        renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
+        for (int i = 0; i < 70; i++) {
+            double turn = i * 2.399963; // ángulo áureo: reparte sin agruparse
+            double phase = (time * 0.025 + i * 0.618034) % 1.0;
+            double theta = Math.toRadians(4 + 140 * phase * phase);
+            float cos = (float) Math.cos(turn);
+            float sin = (float) Math.sin(turn);
+            float st = (float) Math.sin(theta);
+            float ct = (float) Math.cos(theta);
+            float length = (float) (0.3 + 5.0 * phase) * strength;
+            // Columnas: ancho, largo (alejándose del frente) y dirección.
+            Matrix4f model = new Matrix4f(view).mul(new Matrix4f(
+                    -sin, cos, 0, 0,
+                    ct * cos, ct * sin, st, 0,
+                    st * cos, st * sin, -ct, 0,
+                    0, 0, 0, 1)).scale(0.22F, length, 1.0F);
+            float alpha = strength * (float) Math.min(1.0, 4 * phase * (1 - phase));
+            renderPass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms()
+                    .writeTransform(model, new Vector4f(1.5F, 1.7F, 2.0F, alpha),
+                            ZERO, IDENTITY_TEXTURE));
+            renderPass.drawIndexed(INDICES_PER_QUAD, 1, SIM_QUAD * INDICES_PER_QUAD, 0, 0);
+        }
+    }
+
+    private static boolean manualSky() {
+        for (SpaceCelestialManager.Body body : SpaceCelestialManager.Body.values()) {
+            SpaceMoveClient.Pose pose = SpaceMoveClient.pose(body.id(), 1.0F);
+            if (pose == null) {
+                continue;
+            }
+            SpaceCelestialManager.Pose base = body.defaultPose();
+            if (Math.abs(pose.yaw() - base.yaw()) > 0.01F
+                    || Math.abs(pose.pitch() - base.pitch()) > 0.01F
+                    || Math.abs(pose.size() - base.size()) > 0.01F
+                    || Math.abs(pose.spin() - base.spin()) > 0.01F) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Rotación sistema -> mundo: derecha=+X, arriba=+Y, frente=-Z. */
+    private static Matrix4f shipRotation(OrbitalModel.Frame frame) {
+        OrbitalModel.Vec r = frame.right();
+        OrbitalModel.Vec u = frame.up();
+        OrbitalModel.Vec f = frame.forward();
+        // JOML recibe columnas; los ejes de la nave son las filas.
+        return new Matrix4f(
+                (float) r.x(), (float) u.x(), (float) -f.x(), 0,
+                (float) r.y(), (float) u.y(), (float) -f.y(), 0,
+                (float) r.z(), (float) u.z(), (float) -f.z(), 0,
+                0, 0, 0, 1);
+    }
+
+    /** Dibuja de lejos a cerca, así el cuerpo más cercano tapa a los demás. */
+    private static void renderSimulation(
+            RenderPass renderPass,
+            Matrix4f skyModelView,
+            OrbitalModel.Course course,
+            double time,
+            float opacity,
+            boolean cinematic,
+            float cinematicProgress
+    ) {
+        OrbitalModel.Vec ship = OrbitalModel.shipPosition(course, time);
+        OrbitalModel.Body[] bodies = OrbitalModel.Body.values().clone();
+        Arrays.sort(bodies, Comparator.comparingDouble(
+                (OrbitalModel.Body body) -> OrbitalModel.position(body, time).sub(ship).length())
+                .reversed());
+
+        OrbitalModel.Vec sun = OrbitalModel.position(OrbitalModel.Body.SUN, time);
+        for (OrbitalModel.Body body : bodies) {
+            OrbitalModel.Vec centre = OrbitalModel.position(body, time);
+            OrbitalModel.Vec offset = centre.sub(ship);
+            double distance = offset.length();
+            // El cubo se acerca hasta la bóveda conservando la perspectiva.
+            double scale = CELESTIAL_DISTANCE / Math.max(1.0E-6, distance);
+            double half = body.radius * CUBE_HALF;
+            if (cinematic && body == OrbitalModel.Body.TERRA) {
+                // Durante el ascenso la Tierra se encoge hasta su tamaño de órbita.
+                double eased = cinematicProgress * cinematicProgress * (3 - 2 * cinematicProgress);
+                half *= 1.0 + 0.2 * (1.0 - eased);
+            }
+            // Muy lejos se ve al menos como un punto.
+            float size = (float) Math.max(half * scale, CELESTIAL_DISTANCE * 0.004);
+            OrbitalModel.Vec place = offset.normalize().mul(CELESTIAL_DISTANCE);
+
+            // Rotación propia sobre un eje inclinado.
+            float spin = (float) (Math.PI * 2.0 * (time % body.spinPeriod) / body.spinPeriod);
+            Matrix4f rotation = new Matrix4f()
+                    .rotateZ((float) Math.toRadians(body.tilt))
+                    .rotateY(spin);
+            OrbitalModel.Vec light = sun.sub(centre).normalize();
+            TextureHandle texture = SIM_TEXTURES[body.ordinal()];
+            renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
+
+            for (int face = 0; face < CUBE_FACES.length; face++) {
+                float[] n = CUBE_FACES[face][0];
+                Vector3f normal = rotation.transformDirection(new Vector3f(n[0], n[1], n[2]));
+                // Sin buffer de profundidad: solo se dibujan las caras que miran a la nave.
+                double facing = -(normal.x * offset.x() + normal.y * offset.y()
+                        + normal.z * offset.z());
+                if (facing <= half) {
+                    continue;
+                }
+                float shade = body == OrbitalModel.Body.SUN ? 1.0F : (float) (0.3 + 0.7 * Math.max(0.0,
+                        normal.x * light.x() + normal.y * light.y() + normal.z * light.z()));
+                Matrix4f model = new Matrix4f(skyModelView)
+                        .translate((float) place.x(), (float) place.y(), (float) place.z())
+                        .mul(rotation)
+                        .scale(size);
+                renderPass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms()
+                        .writeTransform(model, new Vector4f(shade, shade, shade, opacity),
+                                ZERO, IDENTITY_TEXTURE));
+                renderPass.drawIndexed(INDICES_PER_QUAD, 1,
+                        (CUBE_QUADS + face) * INDICES_PER_QUAD, 0, 0);
+            }
+        }
+    }
+
+    /** Polvo que pasa de delante hacia atrás mientras la nave avanza (frente = -Z). */
+    private static void renderStreaks(
+            RenderPass renderPass,
+            Matrix4fc view,
+            OrbitalModel.Course course,
+            double time,
+            float opacity
+    ) {
+        float strength = (float) OrbitalModel.thrust(course, time) * opacity;
+        if (strength <= 0.01F) {
+            return;
+        }
+        TextureHandle texture = dustTexture;
         renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
         for (int i = 0; i < 70; i++) {
             double turn = i * 2.399963; // ángulo áureo: reparte sin agruparse
@@ -613,6 +757,9 @@ public final class SpaceSkyboxRenderer {
             writeFace(builder,
                     -1, -1, CELESTIAL_DISTANCE, 1, -1, CELESTIAL_DISTANCE,
                     1, 1, CELESTIAL_DISTANCE, -1, 1, CELESTIAL_DISTANCE);
+            for (int face = 0; face < CUBE_FACES.length; face++) {
+                writeCubeFace(builder, face);
+            }
 
             try (MeshData mesh = builder.buildOrThrow()) {
                 return RenderSystem.getDevice().createBuffer(
@@ -657,6 +804,21 @@ public final class SpaceSkyboxRenderer {
         vertex(buffer, x2, y2, z2, 1.0F, 1.0F);
         vertex(buffer, x3, y3, z3, 1.0F, 0.0F);
         vertex(buffer, x4, y4, z4, 0.0F, 0.0F);
+    }
+
+    private static void writeCubeFace(VertexConsumer buffer, int face) {
+        float[] n = CUBE_FACES[face][0];
+        float[] t = CUBE_FACES[face][1];
+        // derecha = arriba x normal, vista desde fuera
+        float[] r = {t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]};
+        float u0 = (face % 3) / 3.0F;
+        float u1 = u0 + 1.0F / 3.0F;
+        float v0 = (face / 3) / 2.0F;
+        float v1 = v0 + 0.5F;
+        vertex(buffer, n[0] - r[0] - t[0], n[1] - r[1] - t[1], n[2] - r[2] - t[2], u0, v1);
+        vertex(buffer, n[0] + r[0] - t[0], n[1] + r[1] - t[1], n[2] + r[2] - t[2], u1, v1);
+        vertex(buffer, n[0] + r[0] + t[0], n[1] + r[1] + t[1], n[2] + r[2] + t[2], u1, v0);
+        vertex(buffer, n[0] - r[0] + t[0], n[1] - r[1] + t[1], n[2] - r[2] + t[2], u0, v0);
     }
 
     private static void vertex(VertexConsumer buffer, float x, float y, float z, float u, float v) {

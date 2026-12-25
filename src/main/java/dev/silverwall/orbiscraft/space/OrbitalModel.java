@@ -36,6 +36,11 @@ public final class OrbitalModel {
         public final double radius;
         public final double shipPeriod;
 
+        /** Ticks por giro sobre su eje. Las lunas muestran siempre la misma cara. */
+        public final double spinPeriod;
+        /** Inclinación del eje, en grados. */
+        public final double tilt;
+
         Body(String label, String texture, int color, Body parent, double orbit,
              double period, double phase, double radius, double shipPeriod) {
             this.label = label;
@@ -47,6 +52,19 @@ public final class OrbitalModel {
             this.phase = phase;
             this.radius = radius;
             this.shipPeriod = shipPeriod;
+            this.spinPeriod = switch (name()) {
+                case "SUN" -> 6000;
+                case "TERRA" -> 2400;
+                case "MARS" -> 2600;
+                case "JUPITER" -> 1500;
+                default -> period;
+            };
+            this.tilt = switch (name()) {
+                case "TERRA" -> 23;
+                case "MARS" -> 25;
+                case "JUPITER" -> 3;
+                default -> 0;
+            };
         }
 
         public Body root() {
