@@ -145,7 +145,7 @@
   "hud.orbiscraft.map.selected": "SELECCIONADO: %1$s",
   "hud.orbiscraft.map.selected_planet": "PLANETA",
   "hud.orbiscraft.map.selected_moon": "LUNA",
-  "hud.orbiscraft.map.click_prompt": "HAZ CLIC EN UN PLANETA O LUNA PARA SELECCIONAR",
+  "hud.orbiscraft.map.click_prompt": "HAZ CLIC EN UN CUERPO O EN EL ESPACIO PARA VIAJAR",
   "hud.orbiscraft.map.close_prompt": "ESC: CERRAR MAPA · DESPUÉS MANTÉN SHIFT PARA BAJAR",
   "gui.orbiscraft.pilot_seat.ship_above": "NAVE",
   "gui.orbiscraft.pilot_seat.earth": "TIERRA",

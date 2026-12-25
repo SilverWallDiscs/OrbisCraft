@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.silverwall.orbiscraft.network.PilotSeatMapPayload;
+import dev.silverwall.orbiscraft.space.OrbitalModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -117,22 +118,21 @@ public final class PilotSeatMapScreen extends Screen {
                     planet.x() + half + 4, planet.y() + half + 1, 0xFFE2EDF4, true);
         }
 
-        PlanetNode shipPlanet = layout.planets().stream()
-                .filter(planet -> planet.planet().name().equalsIgnoreCase("Terra"))
-                .findFirst()
-                .orElse(layout.planets().isEmpty() ? null : layout.planets().getFirst());
-
-        if (shipPlanet != null) {
-            int shipOrbit = 18;
-            drawDottedOrbit(graphics, shipPlanet.x(), shipPlanet.y(),
-                    shipOrbit, 0xAA50D9F2, 12);
-            double shipAngle = animationTime * 0.018D + 2.35D;
-            int shipX = shipPlanet.x() + (int) Math.round(Math.cos(shipAngle) * shipOrbit);
-            int shipY = shipPlanet.y() + (int) Math.round(Math.sin(shipAngle) * shipOrbit);
-            drawShipMarker(graphics, shipX, shipY);
-            graphics.text(font, Component.translatable("hud.orbiscraft.map.ship"),
-                    shipX + 7, shipY - 4, 0xFF8CEBFF, true);
+        OrbitalModel.Course course = ShipCourseClient.course(Minecraft.getInstance());
+        OrbitalModel.Vec ship = OrbitalModel.shipPosition(course, animationTime);
+        int shipX = layout.centerX() + (int) Math.round(ship.x() * layout.scale());
+        int shipY = layout.centerY() + (int) Math.round(ship.z() * layout.scale());
+        // Cerca de un cuerpo el marcador se separa para no quedar tapado.
+        if (!course.travelling(animationTime) && course.to().body() != null) {
+            OrbitalModel.Body body = course.to().body();
+            OrbitalModel.Vec centre = OrbitalModel.position(body, animationTime);
+            OrbitalModel.Vec out = ship.sub(centre).normalize();
+            shipX = layout.centerX() + (int) Math.round(centre.x() * layout.scale() + out.x() * 14);
+            shipY = layout.centerY() + (int) Math.round(centre.z() * layout.scale() + out.z() * 14);
         }
+        drawShipMarker(graphics, shipX - 3, shipY - 2);
+        graphics.text(font, Component.translatable("hud.orbiscraft.map.ship"),
+                shipX + 8, shipY - 4, 0xFF8CEBFF, true);
 
         int infoX = layout.panelX() + layout.panelWidth() - 218;
         int infoY = layout.panelY() + 58;
@@ -251,26 +251,48 @@ public final class PilotSeatMapScreen extends Screen {
             return super.mouseClicked(event, doubleClick);
         }
 
-        // Moons are drawn before their parent planet, so test them first.
+        // Las lunas van primero porque quedan encima de su planeta.
         for (int index = layout.moons().size() - 1; index >= 0; index--) {
             MoonNode moon = layout.moons().get(index);
-            if (contains(clickX, clickY, moon.x(), moon.y(), 6)) {
-                selectedBody = moon.moon().name();
-                selectedMoon = true;
-                return true;
+            if (contains(clickX, clickY, moon.x(), moon.y(), 5)) {
+                return setCourse(moon.moon().name());
             }
         }
-
         for (int index = layout.planets().size() - 1; index >= 0; index--) {
             PlanetNode planet = layout.planets().get(index);
-            if (contains(clickX, clickY, planet.x(), planet.y(), planet.size() + 5)) {
-                selectedBody = planet.planet().name();
-                selectedMoon = false;
+            if (contains(clickX, clickY, planet.x(), planet.y(), planet.size() / 2 + 3)) {
+                return setCourse(planet.planet().name());
+            }
+        }
+        if (contains(clickX, clickY, layout.centerX(), layout.centerY(), 12)) {
+            return setCourse("Sol");
+        }
+
+        // Cualquier otro punto del mapa (no el panel de información) es un destino libre.
+        if (clickX > layout.panelX() + 8 && clickX < layout.panelX() + layout.panelWidth() - 232
+                && clickY > layout.panelY() + 44
+                && clickY < layout.panelY() + layout.panelHeight() - 48) {
+            double x = (clickX - layout.centerX()) / layout.scale();
+            double z = (clickY - layout.centerY()) / layout.scale();
+            if (Math.hypot(x, z) <= 320) {
+                ShipCourseClient.travel(OrbitalModel.Place.point(x, z));
+                onClose();
                 return true;
             }
         }
 
         return super.mouseClicked(event, doubleClick);
+    }
+
+    private boolean setCourse(String name) {
+        for (OrbitalModel.Body body : OrbitalModel.Body.values()) {
+            if (body.label.equalsIgnoreCase(name)) {
+                ShipCourseClient.travel(OrbitalModel.Place.orbit(body));
+                onClose();
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -305,11 +327,9 @@ public final class PilotSeatMapScreen extends Screen {
         for (int index = 0; index < map.planets().size(); index++) {
             PilotSeatMapPayload.PlanetData planet = map.planets().get(index);
             int orbitRadius = Math.max(18, Math.round(planet.orbitRadius() * orbitScale));
-            double angle = animationTime
-                    * (0.0065D / Math.sqrt(Math.max(1, planet.orbitRadius() / 100.0D)))
-                    + index * 1.13D;
-            int planetX = centerX + (int) Math.round(Math.cos(angle) * orbitRadius);
-            int planetY = centerY + (int) Math.round(Math.sin(angle) * orbitRadius);
+            OrbitalModel.Vec at = OrbitalModel.position(modelBody(planet.name()), animationTime);
+            int planetX = centerX + (int) Math.round(at.x() * orbitScale);
+            int planetY = centerY + (int) Math.round(at.z() * orbitScale);
             int size = index == 0 ? 11 : (index == 2 ? 13 : 9);
             PlanetNode node = new PlanetNode(planet, planetX, planetY, size, orbitRadius, index);
             planets.add(node);
@@ -317,16 +337,24 @@ public final class PilotSeatMapScreen extends Screen {
             for (int moonIndex = 0; moonIndex < planet.moons().size(); moonIndex++) {
                 PilotSeatMapPayload.MoonData moon = planet.moons().get(moonIndex);
                 int moonRadius = 7 + Math.max(3, Math.round(moon.orbitRadius() * 0.32F));
-                double moonAngle = animationTime * 0.042D
-                        + moonIndex * 1.8D + index * 0.63D;
-                int moonX = planetX + (int) Math.round(Math.cos(moonAngle) * moonRadius);
-                int moonY = planetY + (int) Math.round(Math.sin(moonAngle) * moonRadius);
+                OrbitalModel.Body moonBody = modelBody(moon.name());
+                OrbitalModel.Vec local = OrbitalModel.position(moonBody, animationTime)
+                        .sub(OrbitalModel.position(moonBody.parent, animationTime)).normalize();
+                int moonX = planetX + (int) Math.round(local.x() * moonRadius);
+                int moonY = planetY + (int) Math.round(local.z() * moonRadius);
                 moons.add(new MoonNode(moon, planetX, planetY, moonX, moonY, moonRadius));
             }
         }
 
         return new MapLayout(panelX, panelY, panelWidth, panelHeight,
-                centerX, centerY, planets, moons);
+                centerX, centerY, orbitScale, planets, moons);
+    }
+
+    private static OrbitalModel.Body modelBody(String name) {
+        for (OrbitalModel.Body body : OrbitalModel.Body.values()) {
+            if (body.label.equalsIgnoreCase(name)) return body;
+        }
+        return OrbitalModel.Body.TERRA;
     }
 
     private static boolean contains(double mouseX, double mouseY, int centerX, int centerY, int radius) {
@@ -402,6 +430,7 @@ public final class PilotSeatMapScreen extends Screen {
             int panelHeight,
             int centerX,
             int centerY,
+            float scale,
             List<PlanetNode> planets,
             List<MoonNode> moons
     ) {

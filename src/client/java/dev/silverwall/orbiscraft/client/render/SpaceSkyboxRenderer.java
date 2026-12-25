@@ -15,9 +15,12 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import dev.silverwall.orbiscraft.OrbisCraft;
+import dev.silverwall.orbiscraft.client.ShipCourseClient;
 import dev.silverwall.orbiscraft.client.ShipTravelClient;
 import dev.silverwall.orbiscraft.client.SpaceMoveClient;
 import dev.silverwall.orbiscraft.registry.ModDimensions;
+import dev.silverwall.orbiscraft.space.OrbitalModel;
+import dev.silverwall.orbiscraft.space.SpaceCelestialManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.texture.TextureHandle;
@@ -28,6 +31,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Optional;
 
 public final class SpaceSkyboxRenderer {
@@ -37,7 +42,9 @@ public final class SpaceSkyboxRenderer {
     private static final double SPACE_FADE_END_Y = 600.0;
     private static final int FACE_COUNT = 6;
     private static final int CELESTIAL_BODY_COUNT = 3;
-    private static final int QUAD_COUNT = FACE_COUNT + CELESTIAL_BODY_COUNT;
+    private static final int QUAD_COUNT = FACE_COUNT + CELESTIAL_BODY_COUNT + 1;
+    /** Cuad unitario que se orienta y escala para cada cuerpo simulado. */
+    private static final int SIM_QUAD = FACE_COUNT + CELESTIAL_BODY_COUNT;
     private static final int VERTICES_PER_QUAD = 4;
     private static final int INDICES_PER_QUAD = 6;
     private static final int TOTAL_INDEX_COUNT = QUAD_COUNT * INDICES_PER_QUAD;
@@ -99,6 +106,9 @@ public final class SpaceSkyboxRenderer {
     private static final TextureHandle[] TEXTURES = new TextureHandle[FACE_COUNT];
     private static final TextureHandle[] CELESTIAL_TEXTURES =
             new TextureHandle[CELESTIAL_BODY_COUNT];
+
+    private static final TextureHandle[] SIM_TEXTURES =
+            new TextureHandle[OrbitalModel.Body.values().length];
 
     // The vertex data is immutable and uploaded once, before Minecraft opens the sky pass.
     private static GpuBuffer vertexBuffer;
@@ -184,6 +194,11 @@ public final class SpaceSkyboxRenderer {
                     .getTexture(CELESTIAL_BODIES[body].texture());
         }
 
+        for (OrbitalModel.Body body : OrbitalModel.Body.values()) {
+            SIM_TEXTURES[body.ordinal()] = minecraft.getTextureManager()
+                    .getTexture(celestialTexture(body.texture));
+        }
+
         if (!prepareLogWritten) {
             prepareLogWritten = true;
             OrbisCraft.LOGGER.info(
@@ -219,7 +234,15 @@ public final class SpaceSkyboxRenderer {
 
         String missing = describeMissingResources();
         // Applied to the base matrix, so the planets follow the stars.
-        Matrix4f skyModelView = new Matrix4f(skyModelViewStack).rotate(skyRotation());
+        // Con /orbiscraft space move se usa el cielo manual; si no, la simulación.
+        boolean manual = manualSky();
+        Minecraft client = Minecraft.getInstance();
+        double time = client.level == null ? 0.0 : client.level.getGameTime()
+                + client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        OrbitalModel.Course course = ShipCourseClient.course(client);
+        Matrix4f skyModelView = new Matrix4f(skyModelViewStack).rotate(manual
+                ? skyRotation()
+                : shipRotation(OrbitalModel.shipFrame(course, time)));
 
         if (!renderLogWritten) {
             renderLogWritten = true;
@@ -265,6 +288,11 @@ public final class SpaceSkyboxRenderer {
         float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         boolean travelActive = ShipTravelClient.isActiveInCurrentDimension(minecraft);
         float travelProgress = ShipTravelClient.progress(minecraft, partialTick);
+        if (!manual) {
+            renderSimulation(renderPass, skyModelView, course, time, opacity,
+                    travelActive, travelProgress);
+            return true;
+        }
         for (int body = 0; body < CELESTIAL_BODY_COUNT; body++) {
             TextureHandle texture = CELESTIAL_TEXTURES[body];
             Matrix4f bodyModelView = celestialModelView(
@@ -284,6 +312,88 @@ public final class SpaceSkyboxRenderer {
         }
 
         return true;
+    }
+
+    private static boolean manualSky() {
+        for (SpaceCelestialManager.Body body : SpaceCelestialManager.Body.values()) {
+            SpaceMoveClient.Pose pose = SpaceMoveClient.pose(body.id(), 1.0F);
+            if (pose == null) {
+                continue;
+            }
+            SpaceCelestialManager.Pose base = body.defaultPose();
+            if (Math.abs(pose.yaw() - base.yaw()) > 0.01F
+                    || Math.abs(pose.pitch() - base.pitch()) > 0.01F
+                    || Math.abs(pose.size() - base.size()) > 0.01F
+                    || Math.abs(pose.spin() - base.spin()) > 0.01F) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Rotación sistema -> mundo: derecha=+X, arriba=+Y, frente=-Z. */
+    private static Matrix4f shipRotation(OrbitalModel.Frame frame) {
+        OrbitalModel.Vec r = frame.right();
+        OrbitalModel.Vec u = frame.up();
+        OrbitalModel.Vec f = frame.forward();
+        // JOML recibe columnas; los ejes de la nave son las filas.
+        return new Matrix4f(
+                (float) r.x(), (float) u.x(), (float) -f.x(), 0,
+                (float) r.y(), (float) u.y(), (float) -f.y(), 0,
+                (float) r.z(), (float) u.z(), (float) -f.z(), 0,
+                0, 0, 0, 1);
+    }
+
+    /** Dibuja de lejos a cerca, así el cuerpo más cercano tapa a los demás. */
+    private static void renderSimulation(
+            RenderPass renderPass,
+            Matrix4f skyModelView,
+            OrbitalModel.Course course,
+            double time,
+            float opacity,
+            boolean cinematic,
+            float cinematicProgress
+    ) {
+        OrbitalModel.Vec ship = OrbitalModel.shipPosition(course, time);
+        OrbitalModel.Body[] bodies = OrbitalModel.Body.values().clone();
+        Arrays.sort(bodies, Comparator.comparingDouble(
+                (OrbitalModel.Body body) -> OrbitalModel.position(body, time).sub(ship).length())
+                .reversed());
+
+        for (OrbitalModel.Body body : bodies) {
+            OrbitalModel.Vec offset = OrbitalModel.position(body, time).sub(ship);
+            double angle = OrbitalModel.angularRadius(body, offset.length());
+            if (cinematic && body == OrbitalModel.Body.TERRA) {
+                // Durante el ascenso la Tierra se encoge hasta su tamaño de órbita.
+                double eased = cinematicProgress * cinematicProgress * (3 - 2 * cinematicProgress);
+                angle = Math.toRadians(60) + (angle - Math.toRadians(60)) * eased;
+            }
+            // El disco ocupa 48 de los 64 píxeles (el Sol, 44).
+            float margin = body == OrbitalModel.Body.SUN ? 64.0F / 44.0F : 4.0F / 3.0F;
+            float half = (float) Math.tan(angle) * CELESTIAL_DISTANCE * margin;
+
+            OrbitalModel.Vec dir = offset.normalize();
+            OrbitalModel.Vec reference = Math.abs(dir.y()) > 0.95
+                    ? new OrbitalModel.Vec(1, 0, 0) : new OrbitalModel.Vec(0, 1, 0);
+            OrbitalModel.Vec right = dir.cross(reference).normalize();
+            OrbitalModel.Vec up = right.cross(dir);
+            Matrix4f model = new Matrix4f(skyModelView).mul(new Matrix4f(
+                    (float) right.x(), (float) right.y(), (float) right.z(), 0,
+                    (float) up.x(), (float) up.y(), (float) up.z(), 0,
+                    (float) dir.x(), (float) dir.y(), (float) dir.z(), 0,
+                    0, 0, 0, 1)).scale(half, half, 1.0F);
+
+            Vector4f tint = new Vector4f(
+                    (body.color >> 16 & 255) / 255.0F,
+                    (body.color >> 8 & 255) / 255.0F,
+                    (body.color & 255) / 255.0F,
+                    opacity);
+            TextureHandle texture = SIM_TEXTURES[body.ordinal()];
+            renderPass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms()
+                    .writeTransform(model, tint, ZERO, IDENTITY_TEXTURE));
+            renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
+            renderPass.drawIndexed(INDICES_PER_QUAD, 1, SIM_QUAD * INDICES_PER_QUAD, 0, 0);
+        }
     }
 
     /** Server-controlled rotation of the whole sky, used to simulate the ship turning. */
@@ -461,6 +571,9 @@ public final class SpaceSkyboxRenderer {
             for (CelestialBody body : CELESTIAL_BODIES) {
                 writeCelestialQuad(builder, body);
             }
+            writeFace(builder,
+                    -1, -1, CELESTIAL_DISTANCE, 1, -1, CELESTIAL_DISTANCE,
+                    1, 1, CELESTIAL_DISTANCE, -1, 1, CELESTIAL_DISTANCE);
 
             try (MeshData mesh = builder.buildOrThrow()) {
                 return RenderSystem.getDevice().createBuffer(

@@ -43,6 +43,7 @@ public final class OrbisCraftClient implements ClientModInitializer {
         ShipTravelClient.register();
         PilotSeatMapClient.register();
         SpaceMoveClient.register();
+        ShipCourseClient.register();
         SpaceSurvivalClient.register();
         OrbisCraft.LOGGER.info("OrbisCraft client initialized.");
     }
